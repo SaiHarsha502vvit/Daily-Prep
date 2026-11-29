@@ -1320,12 +1320,14 @@ AGENTS.md,META,meta,high,agent instructions
 AGENT_HANDOFF.md,META,meta,high,agent instructions
 PATH_FRONTEND.md,META,index,high,superseded by START_HERE.md
 PATH_JAVA_BACKEND.md,META,index,high,superseded by START_HERE.md
+START_HERE.md,META,index,high,single entry point
 WHERE_TO_START.md,META,index,high,superseded by START_HERE.md
 _Curriculum/00_AGENT_START.md,META,meta,high,curriculum infrastructure
 _Curriculum/01_FILE_MAP.md,META,meta,high,curriculum infrastructure
 _Curriculum/02_KNOWN_ISSUES.md,META,meta,high,curriculum infrastructure
 _Curriculum/03_BUILDOUT_PLAN.md,META,meta,high,curriculum infrastructure
 _Curriculum/NEXT_SESSION_PROMPT.md,META,meta,high,curriculum infrastructure
+_Curriculum/PROGRAMME.md,META,meta,high,curriculum infrastructure
 _Curriculum/S01/CSE101_Discrete_Mathematics/01_Propositional_Logic.md,B1-DISC,lecture,high,course folder CSE101
 _Curriculum/S01/CSE101_Discrete_Mathematics/02_Predicate_Logic_Quantifiers.md,B1-DISC,lecture,high,course folder CSE101
 _Curriculum/S01/CSE101_Discrete_Mathematics/03_Proof_Techniques.md,B1-DISC,lecture,high,course folder CSE101
@@ -1425,6 +1427,10 @@ _Curriculum/S03/CSE304_Numerical_Methods/12_FFT_Applications.md,B5-NUM,lecture,h
 _Curriculum/S03/CSE304_Numerical_Methods/README.md,B5-NUM,index,high,folder index
 _Curriculum/S03/README.md,META,index,high,folder index
 _Curriculum/S04/CSE401_Operating_Systems/README.md,B3-OS,index,high,folder index
+_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET2_Threads_And_Locks.md,B3-OS,exercise,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/labs/LAB2_Races_And_Locks.md,B3-OS,lab,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L04_Mutual_Exclusion_And_Locks.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/reference/previous_week_plan_2026-10.md,B3-OS,reference,high,course folder CSE401
 _Curriculum/S04/CSE402_Computer_Networks/README.md,B4-NET,index,high,folder index
 _Curriculum/S04/CSE403_Cryptography_And_Security/01_Classical_Ciphers_Cryptanalysis.md,B3-SEC,lecture,high,course folder CSE403
 _Curriculum/S04/CSE403_Cryptography_And_Security/02_Perfect_Secrecy_One_Time_Pad.md,B3-SEC,lecture,high,course folder CSE403
@@ -1590,6 +1596,11 @@ _archive/audits/13_Developer_Essentials_AUDIT.md,ARCHIVE,archive,high,
 _archive/audits/13_Developer_Essentials_DIAGRAM_INVENTORY.md,ARCHIVE,archive,high,
 _archive/audits/14_Mental_Models_AUDIT.md,ARCHIVE,archive,high,
 _archive/audits/15_React_Frontend_PR_UPGRADE_LOG.md,ARCHIVE,archive,high,
+_archive/entry_points_2026-11/00_MASTER_INDEX.md,ARCHIVE,archive,high,
+_archive/entry_points_2026-11/00_TEXTBOOK_PREFACE.md,ARCHIVE,archive,high,
+_archive/entry_points_2026-11/PATH_FRONTEND.md,ARCHIVE,archive,high,
+_archive/entry_points_2026-11/PATH_JAVA_BACKEND.md,ARCHIVE,archive,high,
+_archive/entry_points_2026-11/WHERE_TO_START.md,ARCHIVE,archive,high,
 _archive/reality_check_stubs/03_Algorithms__06_Math_Geometry.md,ARCHIVE,archive,high,
 _archive/reality_check_stubs/03_Algorithms__07a_Advanced_DS_Segment_Tree.md,ARCHIVE,archive,high,
 _archive/reality_check_stubs/03_Algorithms__07b_Advanced_DS_Tries.md,ARCHIVE,archive,high,

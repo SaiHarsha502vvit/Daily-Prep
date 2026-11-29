@@ -121,7 +121,9 @@ def classify(rel):
     m = re.match(r"_Curriculum/S0\d/(CSE\d{3})", rel)
     if m:
         c = CSE_TO_PROGRAMME.get(m.group(1), "META")
-        return c, (role or ("index" if rel.endswith("README.md") else "lecture")), "high", note or f"course folder {m.group(1)}"
+        sub = rel.split("/")[3] if rel.count("/") >= 4 else ""
+        kind = {"labs": "lab", "exercises": "exercise", "exam": "exercise", "project": "project", "reference": "reference"}.get(sub)
+        return c, (kind or role or ("index" if rel.endswith("README.md") else "lecture")), "high", note or f"course folder {m.group(1)}"
     if rel.startswith("_Curriculum/"):
         return "META", role or "meta", "high", note or "curriculum infrastructure"
     if course is None and role is not None:          # index override without a course: inherit folder course

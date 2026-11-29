@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-29T15:21:45.269273+00:00",
+  "generatedAt": "2026-11-29T15:36:42.487880+00:00",
   "repoRoot": "E:\\Dev_World\\04_Practice\\Daily-Prep",
-  "activeFileCount": 1516,
+  "activeFileCount": 1520,
   "files": [
     {
       "path": ".github/agents/diagram-audit.agent.md",
@@ -29260,13 +29260,87 @@
       ]
     },
     {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET2_Threads_And_Locks.md",
+      "folder": "_Curriculum",
+      "title": "Exercise Sheet 2 — Threads, Races and Locks",
+      "role": "Active repository Markdown content",
+      "sha256": "e5653ad2075498feb8bbb74a6b08d5acddf5130fc91d132dc16434955e9e5aec",
+      "shortHash": "e5653ad20754",
+      "bytes": 11795,
+      "headings": 10,
+      "codeFences": 4,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "dsa/algo",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/labs/LAB2_Races_And_Locks.md",
+      "folder": "_Curriculum",
+      "title": "Lab 2 — Races and Locks",
+      "role": "Active repository Markdown content",
+      "sha256": "32664baf381d8a299740ffab270f26e83652eeea339123dbea4e615d987d6a9a",
+      "shortHash": "32664baf381d",
+      "bytes": 7204,
+      "headings": 10,
+      "codeFences": 26,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L04_Mutual_Exclusion_And_Locks.md",
+      "folder": "_Curriculum",
+      "title": "L04 — Mutual Exclusion and Locks",
+      "role": "Active repository Markdown content",
+      "sha256": "d9cada3c003882d0c68704aa70e7a9131707341513fe84c02450de0c801fbcff",
+      "shortHash": "d9cada3c0038",
+      "bytes": 26677,
+      "headings": 13,
+      "codeFences": 24,
+      "codeFencesBalanced": true,
+      "challengeCount": 10,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
       "path": "_Curriculum/S04/CSE401_Operating_Systems/README.md",
+      "folder": "_Curriculum",
+      "title": "B3-OS — Operating Systems and System Software",
+      "role": "Active repository Markdown content",
+      "sha256": "7b6c46e8ba826652c2fd527391d6ed6f261caffd397be5ebbe7dc3754afceb49",
+      "shortHash": "7b6c46e8ba82",
+      "bytes": 7550,
+      "headings": 7,
+      "codeFences": 0,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "devops"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/reference/previous_week_plan_2026-10.md",
       "folder": "_Curriculum",
       "title": "CSE401 — Operating Systems",
       "role": "Active repository Markdown content",
-      "sha256": "401a77eb737fef0043adad0f91f5b5725a6910f9896b14cb8e01e430ed5aaf81",
-      "shortHash": "401a77eb737f",
-      "bytes": 76839,
+      "sha256": "ac815125dce3bb08da08c2e3cd9e2b01d2c2718a1766cf12ef19c33616e10038",
+      "shortHash": "ac815125dce3",
+      "bytes": 76860,
       "headings": 35,
       "codeFences": 40,
       "codeFencesBalanced": true,
