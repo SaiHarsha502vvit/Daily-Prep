@@ -37,22 +37,26 @@ Reading: *Operating Systems: Three Easy Pieces* (OSTEP, free at https://pages.cs
 
 | Week | Lecture | Existing material it uses | OSTEP reading | Lab / sheet | State |
 | --- | --- | --- | --- | --- | --- |
-| 1 | L01 The operating system and the system-call boundary | [I01](../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md) (syscalls, vDSO, `strace`) | Ch 2 Introduction, Ch 6 Direct Execution | Sheet 1 | Reuse I01; lecture wrapper to write |
-| 2 | L02 Processes: `fork`, `exec`, `wait`, signals, PID 1 | [I01](../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md) | Ch 4 Processes, Ch 5 Process API | Lab 1 (mini shell) | Reuse I01; lab to write |
+| 1 | L01 The operating system and the system-call boundary | [I01](../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md) (syscalls, vDSO, `strace`) | Ch 2 Introduction, Ch 6 Direct Execution | Sheet 1 (part) | Reuse I01; lecture wrapper to write |
+| 2 | L02 Processes: `fork`, `exec`, `wait`, signals, PID 1 | [I01](../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md) | Ch 4 Processes, Ch 5 Process API | Lab 1 (mini shell), Sheet 1 | Reuse I01; lab to write |
 | 3 | L03 Threads: what is shared and what is not | [13/19 Concurrency models](../../../13_Developer_Essentials/19_Concurrency_Models_Coroutines.md) | Ch 26 Concurrency and Threads, Ch 27 Thread API | Sheet 2 (part) | To write |
 | 4 | **[L04 Mutual exclusion and locks](lectures/L04_Mutual_Exclusion_And_Locks.md)** | — | Ch 28 Locks, Ch 29 Locked Data Structures | **[Lab 2](labs/LAB2_Races_And_Locks.md)**, **[Sheet 2](exercises/SHEET2_Threads_And_Locks.md)** | ✅ Done |
-| 5 | L05 Condition variables, semaphores and deadlock | — | Ch 30 Condition Variables, Ch 31 Semaphores, Ch 32 Concurrency Bugs | Lab 3 (producer–consumer, deadlock) | To write |
+| 5 | L05 Condition variables, semaphores and deadlock | — | Ch 30 Condition Variables, Ch 31 Semaphores, Ch 32 Concurrency Bugs | Lab 3 (producer–consumer, deadlock), Sheet 3 (part) | To write |
 | 6 | L06 CPU scheduling | — (new; this lecture is the repository's single home for scheduling, and `22_DevOps` links here) | Ch 7 CPU Scheduling, Ch 8 Multi-level Feedback, Ch 9 Lottery Scheduling, Ch 10 Multi-CPU Scheduling | Lab 4 (scheduler simulator), Sheet 3 | To write |
-| 7 | L07 Address spaces, paging and the TLB | — (new; single home for virtual memory, linked from `22_DevOps`) | Ch 13 Address Spaces, Ch 15 Address Translation, Ch 18 Introduction to Paging, Ch 19 Translation Lookaside Buffers, Ch 20 Advanced Page Tables | Lab 5 (page-table walk), Sheet 4 | To write |
-| 8 | L08 Page faults, copy-on-write, swapping and memory pressure | — | Ch 21 Swapping: Mechanisms, Ch 22 Swapping: Policies, Ch 23 Complete VM Systems | Lab 5 (part 2) | To write |
-| 9 | L09 Files, descriptors, the VFS and the page cache | [I02](../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md) | Ch 39 Files and Directories | Lab 6 (from the I02 lab) | Reuse I02 |
-| 10 | L10 File-system implementation and crash consistency | [I02](../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md) Part 7 | Ch 40 File System Implementation, Ch 42 FSCK and Journaling | Sheet 5 | Partly exists |
-| 11 | L11 I/O devices, interrupts and storage | — | Ch 36 I/O Devices, Ch 37 Hard Disk Drives, Ch 38 RAID | Sheet 5 (part) | To write |
+| 7 | L07 Address spaces, paging and the TLB | — (new; single home for virtual memory, linked from `22_DevOps`) | Ch 13 Address Spaces, Ch 15 Address Translation, Ch 18 Introduction to Paging, Ch 19 Translation Lookaside Buffers, Ch 20 Advanced Page Tables | Lab 5 (page-table walk), Sheet 4 (part) | To write |
+| 8 | L08 Page faults, copy-on-write, swapping and memory pressure | — | Ch 21 Swapping: Mechanisms, Ch 22 Swapping: Policies, Ch 23 Complete VM Systems | Lab 5 (part 2), Sheet 4 | To write |
+| 9 | L09 Files, descriptors, the VFS and the page cache | [I02](../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md) | Ch 39 Files and Directories | Lab 6 (files, page cache, durability), Sheet 5 (part) | Reuse I02 |
+| 10 | L10 File-system implementation and crash consistency | [I02](../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md) Part 7 | Ch 40 File System Implementation, Ch 42 FSCK and Journaling | Sheet 5 (part) | Partly exists |
+| 11 | L11 I/O devices, interrupts and storage | — | Ch 36 I/O Devices, Ch 37 Hard Disk Drives, Ch 38 RAID | Sheet 5 | To write |
 | 12 | L12 Isolation: virtual machines and containers | [16 Linux administration](../../../22_DevOps/16_Linux_Administration.md) | Appendix "Virtual Machines" | Lab 7 (a container by hand with `unshare`), Sheet 6 | To write |
 | 13 | Project work | — | — | Project | To write |
 | 14 | Review and exam | — | — | Exam | To write |
 
 Chapter numbers and titles are as listed on the OSTEP page (checked 2026-11-29).
+
+## Course files
+
+Exact paths for every artifact (lectures `lectures/L01_…`–`L12_…`; labs `labs/LAB1_…`–`LAB7_…` each with a `labs/labN/` folder holding its scripts, starter `labN_student.py` and grader `check_labN.py`; sheets `exercises/SHEET1_…`–`SHEET6_…`; `project/`; `exam/EXAM.md`). Sheets cover: 1 = L01–L02, 2 = L03–L04, 3 = L05–L06, 4 = L07–L08, 5 = L09–L11, 6 = L12. Authoring rules: [course_authoring_guide.md](../../TEMPLATES/course_authoring_guide.md).
 
 ## Assessment
 
