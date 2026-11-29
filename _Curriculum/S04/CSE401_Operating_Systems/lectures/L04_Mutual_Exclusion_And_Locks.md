@@ -111,7 +111,7 @@ A **lock** (mutex) is an object with two operations, `acquire` and `release`, pl
 | **Progress** | If no thread is inside and some want to enter, one of them gets in; the decision is not postponed forever | The system stops although nobody holds the lock |
 | **Bounded waiting** (fairness) | A thread that asks will get in after a bounded number of other entries | One thread can starve forever |
 
-And one engineering requirement that the classical list leaves out: **performance** — the cost of acquire and release when there is no contention, when there is a little, and when there are many threads on many cores. OSTEP evaluates every lock design by correctness, fairness and performance in exactly this way.
+And one engineering requirement that the classical list leaves out: **performance** — the cost of acquire and release when there is no contention, when there is a little, and when there are many threads on many cores. Judge every lock design below on all four.
 
 ## 4. Two attempts that fail
 
@@ -235,7 +235,7 @@ Every row is exact. Taking the lock once per 1,000 additions instead of once per
 
 1. **Share less.** Keep data private to a thread or process and combine at the end (this is how parallel sums, map-reduce and per-CPU counters in kernels work).
 2. **Hold locks briefly and rarely.** Do the work outside the critical section; inside it, only update the shared state.
-3. **Lock finer when sharing is unavoidable.** One lock for a whole hash table makes every operation wait for every other; one lock *per bucket* lets operations on different buckets proceed in parallel. OSTEP Ch 29 builds a concurrent counter, list, queue and hash table this way and measures the effect.
+3. **Lock finer when sharing is unavoidable.** One lock for a whole hash table makes every operation wait for every other; one lock *per bucket* lets operations on different buckets proceed in parallel. The reading for this section is OSTEP Ch 29, *Locked Data Structures*.
 
 The trade-off is real: the batched counter is **not up to date** in the middle of the run (the shared value lags behind by up to a batch per worker), and finer locks mean more locks to get right — and more ways to deadlock, which is the subject of L05. Choosing the granularity is choosing how stale, how fast and how complex you are willing to be.
 
@@ -305,5 +305,7 @@ This is **priority inversion**: the high-priority task is blocked on a lock held
 
 ## Reading
 
-- OSTEP Ch 28 *Locks*: the evaluation criteria, spin locks from test-and-set and compare-and-swap, ticket locks, and the futex-based approach on Linux.
-- OSTEP Ch 29 *Locked Data Structures*: concurrent counters (including approximate counters), lists, queues and hash tables, with measurements.
+- OSTEP Ch 28 *Locks* (read before Lab 2).
+- OSTEP Ch 29 *Locked Data Structures* (read before Exercise 8 of Sheet 2).
+
+Chapter numbers and titles were checked against the OSTEP page (version 1.10); the contents summaries in this lecture are this course's own, not the book's.

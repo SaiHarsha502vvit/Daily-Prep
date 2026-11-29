@@ -139,7 +139,7 @@ RESULT: ALL PASS
 exit=0
 ```
 
-The checker was tested three ways: the empty starter fails all three checks, an implementation without a lock fails (it returned 272,169 and 269,338), and the reference solution passes.
+The checker was tested three ways: the empty starter fails all three checks, an implementation without a lock fails (it returned 272,169 and 269,338), and the reference solution passes. The speed rule has a wide margin: the reference solution was about 70–120× faster on 12 cores, about 20× when limited to 2 cores (`taskset -c 0,1`) and about 14× on a single core.
 
 <details><summary>Reference solution (open only after your checker passes or after a real attempt)</summary>
 

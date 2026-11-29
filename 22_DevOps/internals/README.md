@@ -25,6 +25,8 @@ Every chapter follows the same eight-part spine, so you always know where to loo
 - **No version-fog.** Kernel / tool versions are named when behaviour depends on them (e.g. cgroup v1 vs v2, EEVDF vs CFS, iptables vs nftables).
 - **Enterprise framing.** Each "when to use" part covers scale, security, compliance, cost and operability — not only "does it work".
 
+> **Single home (D015, 2026-11-29).** Virtual memory (planned as I03) and scheduling (planned as I04) are written as lectures L06–L08 of the operating-systems course [B3-OS](../../_Curriculum/S04/CSE401_Operating_Systems/README.md), so the material exists once; this series links to them. I01 and I02 stay here and are used as B3-OS lectures.
+
 ## Chapter map
 
 ### Part A — Linux Internals (what the kernel does)

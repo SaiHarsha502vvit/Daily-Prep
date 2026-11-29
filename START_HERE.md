@@ -1,6 +1,6 @@
 # Start Here
 
-This repository is a **complete computer-science education in one place**: a bachelor's and a master's programme taught to the standard of a strong European technical university, plus **industry tracks** that take you from the degree material to professional work (platform/DevOps/SRE, test automation, backend, frontend, mobile, ML engineering). Every lesson exists to be *understood and then done*: explanations derive ideas from the problem they solve, and every course has labs you run, exercises with solutions, a project and an exam.
+This repository is being rebuilt into a **complete computer-science education in one place**: a bachelor's and a master's programme taught to the standard of a strong European technical university, plus **industry tracks** that take you from the degree material to professional work (platform/DevOps/SRE, test automation, backend, frontend, mobile, ML engineering). The goal for every lesson is to be *understood and then done*: explanations derive ideas from the problem they solve, and each finished course has labs you run, exercises with solutions, a project and an exam. Most courses are not finished yet — section 2 says what is ready today.
 
 > **This page is the only entry point.** Older index pages (`00_MASTER_INDEX`, `WHERE_TO_START`, the path pages) now redirect here; their previous contents are kept in `_archive/entry_points_2026-11/`.
 
