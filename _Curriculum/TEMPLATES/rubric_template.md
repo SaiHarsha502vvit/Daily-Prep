@@ -23,3 +23,11 @@
 
 - [ ]
 - [ ]
+
+## Definition of done (D016)
+
+Do not mark this artifact finished until every box is ticked:
+
+- [ ] Criteria map to the course learning outcomes
+- [ ] Each level is described by observable evidence
+- [ ] Used for both the project and the exam

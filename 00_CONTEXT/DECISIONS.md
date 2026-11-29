@@ -132,3 +132,16 @@ Rules for editing: never replace a code block unless it contains only ASCII art 
 
 Verification: `cd tools/mermaid-check && node check.mjs <folder>` (needs Chromium; in the cloud sandbox launch it with `executablePath: "/opt/pw-browsers/chromium"`), then `python3 tools/update_context.py update` and `check --strict-fences`.
 
+## D015 - One Spine: START_HERE and the Programme Map
+
+The repository has exactly one learner entry point, `START_HERE.md`, and one reading order, `_Curriculum/PROGRAMME.md`: a BSc modelled on TUM B.Sc. Informatik (terms B1-B6), an MSc modelled on KTH TCSCM (M1-M4), industry tracks (TRK-*) attached by prerequisite, and a practice layer attached to the course that teaches each topic. Every Markdown file has one course and one role in `00_CURRICULUM/audit/file_roles.csv` (`python tools/map_roles.py`). Folder names do not decide order; the programme page does.
+
+Reason: by 2026-11 the repository had more than ten competing entry points (root indexes, two curriculum systems, calendars, per-folder paths) and newcomers could not tell what to read first.
+
+Rules: do not add new top-level index, path or "start" pages; extend PROGRAMME.md or a course syllabus instead. Superseded entry pages become redirects and their contents move to `_archive/` (2026-11: `_archive/entry_points_2026-11/`). Course codes in "Modelled on" columns must come from a fetched official page; never invent them.
+
+## D016 - Course Definition of Done
+
+A course or track is complete only when it has a syllabus with learning outcomes and prerequisites, ordered lectures, labs with expected output and check commands, exercise sheets with solutions, a project, an exam with grading criteria, a verified reading list, a correctness review (run or marked "not verified here") and its file mapping. The full checklist is in `_Curriculum/03_BUILDOUT_PLAN.md`; per-artifact checklists are in `_Curriculum/TEMPLATES/`.
+
+Reason: wrapper pages were previously recorded as "complete", which overstated the state of 15 of 32 courses.

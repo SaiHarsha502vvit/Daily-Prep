@@ -2,11 +2,9 @@
 
 This repo is the source of truth. Treat it as a living technical curriculum.
 
-> **Two curriculum systems, two jobs (resolved 2026-07-25):**
-> - **`_Curriculum/` (this folder)** — original university-style course *content*: S01–S08, CSE101–CSE804 (32 courses, all complete as of 2026-10-04 — see `03_BUILDOUT_PLAN.md`). Chapter courses hold authored chapters; Wrapper courses are README-only guides over existing repo modules. This is the canonical home for course material.
-> - **`00_CURRICULUM/`** — a week-by-week *study scheduler* that sequences the existing repo modules (02_DS, 03_Algo, 07_Java, …) into a 4-semester reading plan, plus EXAM_BANK and PROJECTS.
+> **Single spine (D015, 2026-11-29).** The reading order of the whole repository is [`PROGRAMME.md`](PROGRAMME.md): a BSc modelled on TUM B.Sc. Informatik (terms B1–B6), an MSc modelled on KTH TCSCM (M1–M4), industry tracks (TRK-*) and a practice layer. Learners enter at [`../START_HERE.md`](../START_HERE.md). Every Markdown file is assigned one course and role in `00_CURRICULUM/audit/file_roles.csv` (regenerate with `python tools/map_roles.py`). A course is finished only when it meets the course definition of done (D016); measure status against that, never by line count.
 >
-> They are complementary lenses, not duplicates: one authors courses, the other schedules module reading. When a CSE course covers ground a repo module also covers, the CSE chapter teaches from first principles and links out to the module for drills/reference.
+> `00_CURRICULUM/` (the older week-by-week scheduler) and `01_Getting_Started/` are kept as reference, not as reading paths. Course folders `S01`–`S08` keep their names until each course is rebuilt; the programme page, not the folder name, decides the order.
 
 ## Semester Map
 

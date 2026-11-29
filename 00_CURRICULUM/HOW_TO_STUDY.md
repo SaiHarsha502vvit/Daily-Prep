@@ -1,5 +1,7 @@
 # 🎓 How to Study This Curriculum
 
+> **Superseded as a reading path (2026-11-29).** The single entry point is [START_HERE.md](../START_HERE.md) and the reading order of every course is [_Curriculum/PROGRAMME.md](../_Curriculum/PROGRAMME.md). This page is kept as reference material.
+
 ## A Practical Guide for Self-Directed Learning
 
 > This is not a MOOC. There are no videos. No hand-holding. This is designed after how MIT, ETH Zurich, and KTH actually teach — read, struggle, build, review.

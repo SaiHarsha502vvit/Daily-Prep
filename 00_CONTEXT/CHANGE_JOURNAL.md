@@ -4,6 +4,18 @@
 
 Add short entries when context, structure, or domain boundaries change.
 
+## 2026-11-29 - One Spine: START_HERE, Programme Map, Inventory, Honest Status
+
+Scope: repository entry points and curriculum infrastructure; no lesson content changed.
+
+- **Single entry point.** New `START_HERE.md`. `00_MASTER_INDEX.md`, `WHERE_TO_START.md`, `00_TEXTBOOK_PREFACE.md`, `PATH_FRONTEND.md` and `PATH_JAVA_BACKEND.md` are now redirects; their previous contents are in `_archive/entry_points_2026-11/`. `00_CURRICULUM/CURRICULUM_OVERVIEW.md`, `00_CURRICULUM/HOW_TO_STUDY.md` and `01_Getting_Started/00_INDEX.md` carry a "superseded as a reading path" banner.
+- **Programme map.** New `_Curriculum/PROGRAMME.md`: BSc modelled on TUM B.Sc. Informatik (module codes and ECTS from TUM's published Studienplan for start in summer semester 2026), MSc modelled on KTH TCSCM (year-1 core and track courses from kth.se), coverage checked against the 17 CS2023 knowledge areas; industry tracks and a practice layer attached by prerequisite. Gaps are listed as gaps (analysis, functional programming and verification, software engineering, seminar, research methods, AI, formal methods).
+- **Inventory.** New `tools/map_roles.py` writes `00_CURRICULUM/audit/file_roles.csv`: 1,610 Markdown files, each with one course and one role (16 low-confidence rows flagged for review).
+- **Honest status.** `_Curriculum/03_BUILDOUT_PLAN.md` rewritten: the earlier "all 32 complete" record counted wrapper READMEs as courses; measured status is now 17 with chapters, 15 wrappers, 2 single pages, none meeting the new definition of done.
+- **Decisions.** D015 (one spine) and D016 (course definition of done) added; per-artifact checklists appended to `_Curriculum/TEMPLATES/`. `_Curriculum/00_AGENT_START.md` points agents at the programme map.
+
+Follow-ups: pilot B3-OS to the full standard; retarget the ~290 links that still point at the redirect pages; refine low-confidence inventory rows per course.
+
 ## 2026-10-25 - Redundancy Removal, Run-on Lines and Diagram Notes Repo-wide
 
 Scope: every content folder except `18_CSS_Complete`, `19_Frontend_Integration` (except one dedupe in `07_Web_Accessibility_A11y.md`), `23_Mobile_Dev_And_Testing` and `10_Enterprise_Systems/01_ERP_Fundamentals.md` (uncommitted user edits).

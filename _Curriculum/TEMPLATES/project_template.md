@@ -31,3 +31,12 @@
 ```
 [ ]
 ```
+
+## Definition of done (D016)
+
+Do not mark this artifact finished until every box is ticked:
+
+- [ ] Deliverables and acceptance criteria that can be checked
+- [ ] Milestones sized in hours
+- [ ] A rubric (see rubric_template.md)
+- [ ] The failure modes a reviewer will probe

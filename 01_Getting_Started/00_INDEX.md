@@ -1,5 +1,7 @@
 # 01 - Getting Started
 
+> **Superseded as a reading path (2026-11-29).** The single entry point is [START_HERE.md](../START_HERE.md) and the reading order of every course is [_Curriculum/PROGRAMME.md](../_Curriculum/PROGRAMME.md). This page is kept as reference material.
+
 > Your launchpad into the Daily-Prep study system.
 
 ## Reading Order

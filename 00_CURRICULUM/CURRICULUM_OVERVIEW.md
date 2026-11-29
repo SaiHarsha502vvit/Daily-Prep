@@ -1,5 +1,7 @@
 # 🎓 Complete Software Engineering Curriculum
 
+> **Superseded as a reading path (2026-11-29).** The single entry point is [START_HERE.md](../START_HERE.md) and the reading order of every course is [_Curriculum/PROGRAMME.md](../_Curriculum/PROGRAMME.md). This page is kept as reference material.
+
 > **How this relates to `_Curriculum/` (resolved 2026-07-25):** this folder is the **study scheduler** — it sequences the existing repo modules into a week-by-week 4-semester reading plan (plus [EXAM_BANK](./EXAM_BANK.md) and [PROJECTS](./PROJECTS/)). The repo-root [`_Curriculum/`](../_Curriculum/00_AGENT_START.md) folder is the **course-content system** — original university-style courses (S01–S06, CSE101–CSE604) with authored chapters (**all 32 courses complete as of 2026-10-16** — 15 chapter courses / 148 chapters, 15 wrapper guides, 2 standalone courses; status record: [`_Curriculum/03_BUILDOUT_PLAN.md`](../_Curriculum/03_BUILDOUT_PLAN.md)). Use `_Curriculum` when you want to *study a subject from first principles*; use this folder when you want a *calendar over the repo's modules*.
 
 > **Modeled after:** MIT 6.824/6.830 (Grad), ETH Zurich Computer Science MSc, TU Munich M.Sc. Informatics, KTH Software Engineering Master.
