@@ -476,7 +476,7 @@ In _The Algorithm Design Manual_, Steven Skiena emphasizes that the hardest part
 
 ### 1. HashMap Adjacency List — Non-Deterministic Traversal Order
 
-**What breaks**: `Map<Integer, Set<Integer>> adj` with `HashSet` for neighbors. BFS/DFS iteration order is non-deterministic between JVM runs (hash seeds differ since Java 8). Tests that assert a specific traversal order pass locally and fail in CI.
+**What breaks**: `Map<Integer, Set<Integer>> adj` with `HashSet` for neighbors. A `HashSet` does not iterate in insertion order: on JDK 8, inserting 40, 3, 17, 100, 5 iterates as `[17, 3, 100, 5, 40]`. The order depends on the hash codes and on the table's current capacity, so it can change when the set grows or when the JDK changes its hashing, and BFS/DFS visit vertices in that order. Tests that assert a specific traversal order then break for reasons unrelated to the code under test. (Measured on JDK 1.8.0_211; the same order appeared on three runs, so the problem is dependence on capacity and JDK, not randomness between runs.)
 **Fix**: Use `LinkedHashSet` to preserve insertion order, or `TreeSet` for sorted order. For competitive programming: use `List<Integer>` (insertion order, fastest iteration).
 
 ### 2. Directed vs Undirected — Adding Edge Only Once
@@ -484,10 +484,10 @@ In _The Algorithm Design Manual_, Steven Skiena emphasizes that the hardest part
 **What breaks**: For an undirected graph, forgetting to add the reverse edge: `adj.get(u).add(v)` without `adj.get(v).add(u)`. Result: a directed graph masquerading as undirected. BFS from u reaches v, but BFS from v doesn't reach u.
 **Debug signal**: If `|edges from A| != |edges from B|` for a "symmetric" graph, one direction is missing.
 
-### 3. DFS Stack Overflow on Dense Graphs
+### 3. DFS Stack Overflow on Deep Graphs
 
-**What breaks**: Recursive DFS on a path graph with 10⁵ nodes causes `StackOverflowError` (JVM default stack ~8k–15k frames). Happens specifically on star graphs, path graphs, or any graph with high depth.
-**Fix**: Convert to iterative DFS with an explicit `ArrayDeque<Integer>` stack. The stack mirrors the recursion stack but lives on the heap.
+**What breaks**: Recursive DFS needs one stack frame per vertex on the current path, so what matters is the **depth** of the search, not the number of vertices or edges. On a path graph `0 → 1 → … → n−1` a recursive DFS with one small frame per call ran 10,000 levels deep on JDK 1.8.0_211 (Windows, default 1 MB thread stack) but threw `StackOverflowError` after about 25,100 frames on a 10⁵-vertex path; with `-Xss512k` it failed after about 6,000 frames at first and about 12,000 once the JIT had compiled the method (smaller frames). The limit is therefore not a constant. A star graph is safe (depth 1); paths, long chains, and grids searched in a snake pattern are not. The measurement is `java DemoL11 deep` in [B2-ADS Lab 6](../_Curriculum/S02/CSE201_Data_Structures/labs/lab6/DemoL11.java).
+**Fix**: Convert to iterative DFS with an explicit stack on the heap. If you need finishing order (topological sort, Kosaraju's SCC algorithm), each stack entry must hold what the call frame held: the vertex **and the position of the next edge to try**, e.g. `ArrayDeque<int[]>` of `{vertex, nextEdgeIndex}`. A stack of bare vertices that pushes all neighbours at once visits every vertex but has no finishing times; see [B2-ADS L11 §4](../_Curriculum/S02/CSE201_Data_Structures/lectures/L11_Graphs_Traversal_Topological_Order_And_Components.md#4-depth-first-search).
 
 ### 4. Forgetting to Initialize All Nodes in the Adjacency List
 
