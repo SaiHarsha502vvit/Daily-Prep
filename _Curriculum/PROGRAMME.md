@@ -67,7 +67,7 @@ flowchart TD
 | ID | Course | Modelled on (ECTS) | Repo material now | Status |
 | --- | --- | --- | --- | --- |
 | B3-DB | Databases | TUM IN0008 Grundlagen: Datenbanken (6) | [CSE302](S03/CSE302_Databases_And_SQL/README.md) wrapper over `08_SQL` (54 files); SQL exercise sheets in `20_Interview_Mastery/Problem_Sets_SQL` | 🟧 Wrapper |
-| B3-OS | Operating Systems and System Software | TUM IN0009 Grundlagen: Betriebssysteme und Systemsoftware (5) | [CSE401](S04/CSE401_Operating_Systems/README.md) single page; verified kernel chapters [I01](../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md), [I02](../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md); `22_DevOps/16_Linux_Administration.md`; `13_Developer_Essentials/19_Concurrency_Models_Coroutines.md` | 🔨 In rebuild (pilot) |
+| B3-OS | Operating Systems and System Software | TUM IN0009 Grundlagen: Betriebssysteme und Systemsoftware (5) | [CSE401](S04/CSE401_Operating_Systems/README.md) single page; verified kernel chapters [I01](../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md), [I02](../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md); `22_DevOps/16_Linux_Administration.md`; `13_Developer_Essentials/19_Concurrency_Models_Coroutines.md` — rebuilt as [12 lectures, 7 graded labs, 6 exercise sheets, a project and an exam](S04/CSE401_Operating_Systems/README.md) | ✅ Meets standard (2026-11-30) |
 | B3-SEC | IT Security | TUM IN0042 IT-Sicherheit (5) | [CSE403 Cryptography and Security](S04/CSE403_Cryptography_And_Security/README.md), 13 chapters (cryptography-heavy, so partial for this course); `22_DevOps/25` secrets and PKI, `22_DevOps/31` supply chain | 🟨 Chapters exist (partial fit) |
 | B3-AN | Analysis for Informatics | TUM MA0902 Analysis für Informatik (8) | No course. (CSE304 Numerical Methods is a different subject and is not counted here.) | ⬜ Gap |
 
@@ -152,7 +152,7 @@ Each track is a professional course to the same standard as a degree course: rea
 
 ## Build order
 
-1. **B3-OS (pilot)** to the full standard, reviewed with you before anything else is rebuilt.
+1. ~~B3-OS (pilot)~~ — done 2026-11-30.
 2. The rest of the **BSc spine**, wrappers and gaps first (B2-ADS, B3-DB, B4-NET, B2-SE, B2-FPV, B3-AN, B4-SEM), then the 🟨 courses checked and completed against the standard.
 3. **M1** common core.
 4. **Specialisations** one at a time: MS-SWTECH, MS-DSYS, MS-DATA, MS-TCS (choosing all four roughly doubles the master's work).

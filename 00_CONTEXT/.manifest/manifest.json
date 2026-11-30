@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-29T15:40:23.266510+00:00",
+  "generatedAt": "2026-11-30T01:20:57.825839+00:00",
   "repoRoot": "E:\\Dev_World\\04_Practice\\Daily-Prep",
-  "activeFileCount": 1520,
+  "activeFileCount": 1546,
   "files": [
     {
       "path": ".github/agents/diagram-audit.agent.md",
@@ -27281,9 +27281,9 @@
       "folder": "_Curriculum",
       "title": "Curriculum Build-Out — Plan, Standard and Honest Status",
       "role": "Active repository Markdown content",
-      "sha256": "fc9d3d29e7d78a059dacda513385c8dcbafcb7ebafddd0e7f91a2c2e229ba6f3",
-      "shortHash": "fc9d3d29e7d7",
-      "bytes": 5189,
+      "sha256": "a627dff9acc0d8315aed7ddab9e1b263b4982b1236953432cb2772005623f42e",
+      "shortHash": "a627dff9acc0",
+      "bytes": 5212,
       "headings": 4,
       "codeFences": 0,
       "codeFencesBalanced": true,
@@ -27314,9 +27314,9 @@
       "folder": "_Curriculum",
       "title": "The Programme — BSc and MSc in Computer Science, plus Industry Tracks",
       "role": "Active repository Markdown content",
-      "sha256": "a73b9b869a162ff1a2e2622252a6d7927b48cf56ab371a3ead19c95bcd8a0ba9",
-      "shortHash": "a73b9b869a16",
-      "bytes": 15737,
+      "sha256": "883a4f6cb2a20ea6d6b678c7e607521ce67f32cff72011fa7ce3aabc52715fba",
+      "shortHash": "883a4f6cb2a2",
+      "bytes": 15819,
       "headings": 16,
       "codeFences": 2,
       "codeFencesBalanced": true,
@@ -29260,6 +29260,43 @@
       ]
     },
     {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/exam/EXAM.md",
+      "folder": "_Curriculum",
+      "title": "B3-OS Final Exam — Operating Systems and System Software",
+      "role": "Active repository Markdown content",
+      "sha256": "4adb3e1df3b80fc9577d6ecdd8938685019c33034f6c9d36d827cb9c00f48bc3",
+      "shortHash": "4adb3e1df3b8",
+      "bytes": 21619,
+      "headings": 11,
+      "codeFences": 2,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "typescript",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET1_The_OS_And_Processes.md",
+      "folder": "_Curriculum",
+      "title": "Exercise Sheet 1 — The Operating System and Processes",
+      "role": "Active repository Markdown content",
+      "sha256": "9d935b12f1c9d97b6cb0ea7c60c6786f0052dd525d63b2cb50198090faeced81",
+      "shortHash": "9d935b12f1c9",
+      "bytes": 11934,
+      "headings": 10,
+      "codeFences": 0,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "javascript",
+        "typescript",
+        "devops"
+      ]
+    },
+    {
       "path": "_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET2_Threads_And_Locks.md",
       "folder": "_Curriculum",
       "title": "Exercise Sheet 2 — Threads, Races and Locks",
@@ -29279,6 +29316,95 @@
       ]
     },
     {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET3_Synchronisation_And_Scheduling.md",
+      "folder": "_Curriculum",
+      "title": "Exercise Sheet 3 — Synchronisation and Scheduling",
+      "role": "Active repository Markdown content",
+      "sha256": "f26698961306da9912f603f9484f0466dad5637aad596657cba6b99477f16c33",
+      "shortHash": "f26698961306",
+      "bytes": 24848,
+      "headings": 17,
+      "codeFences": 4,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET4_Virtual_Memory.md",
+      "folder": "_Curriculum",
+      "title": "Exercise Sheet 4 — Virtual Memory",
+      "role": "Active repository Markdown content",
+      "sha256": "87caeb343514ea88b2976b8f43ff4ece15b44290317b96dcec2044575f7b8efd",
+      "shortHash": "87caeb343514",
+      "bytes": 13859,
+      "headings": 10,
+      "codeFences": 0,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET5_Files_Storage_And_IO.md",
+      "folder": "_Curriculum",
+      "title": "Exercise Sheet 5 — Files, Storage and I/O",
+      "role": "Active repository Markdown content",
+      "sha256": "2fa54cbda88cdaed43d54f7e62a89a57e4ab0a2fdf22a21c57094ebc38b533fe",
+      "shortHash": "2fa54cbda88c",
+      "bytes": 18709,
+      "headings": 11,
+      "codeFences": 2,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET6_Isolation.md",
+      "folder": "_Curriculum",
+      "title": "Exercise Sheet 6 — Isolation: Virtual Machines and Containers",
+      "role": "Active repository Markdown content",
+      "sha256": "05d6bac565b4f92ed64958bf876feb239b22665ccd7886175faccc8b5e67b32d",
+      "shortHash": "05d6bac565b4",
+      "bytes": 11780,
+      "headings": 9,
+      "codeFences": 0,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "typescript",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/labs/LAB1_A_Mini_Shell.md",
+      "folder": "_Curriculum",
+      "title": "Lab 1 — Inside the System-Call Boundary, and a Mini Shell",
+      "role": "Active repository Markdown content",
+      "sha256": "a9741c3cd2566553ff52e852c94503f1c5b5b329f2800e214384d26b60b393bd",
+      "shortHash": "a9741c3cd256",
+      "bytes": 9474,
+      "headings": 11,
+      "codeFences": 30,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
       "path": "_Curriculum/S04/CSE401_Operating_Systems/labs/LAB2_Races_And_Locks.md",
       "folder": "_Curriculum",
       "title": "Lab 2 — Races and Locks",
@@ -29293,6 +29419,166 @@
       "styleSignals": [
         "details",
         "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/labs/LAB3_Producer_Consumer_And_Deadlock.md",
+      "folder": "_Curriculum",
+      "title": "Lab 3 — Producer–Consumer and Deadlock",
+      "role": "Active repository Markdown content",
+      "sha256": "3156fa6a8bcacc38e69ee7f1709312ed5a422260383df3a113dfcfc64db1a61f",
+      "shortHash": "3156fa6a8bca",
+      "bytes": 16730,
+      "headings": 13,
+      "codeFences": 42,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/labs/LAB4_Scheduler_Simulator.md",
+      "folder": "_Curriculum",
+      "title": "Lab 4 — A Scheduler Simulator",
+      "role": "Active repository Markdown content",
+      "sha256": "6f6f47d75eaed54e89be6de9f2dcd6ca224b268576fda99178717cb1fd3c9bec",
+      "shortHash": "6f6f47d75eae",
+      "bytes": 12131,
+      "headings": 13,
+      "codeFences": 20,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/labs/LAB5_Page_Tables_And_Page_Faults.md",
+      "folder": "_Curriculum",
+      "title": "Lab 5 — Page Tables and Page Faults",
+      "role": "Active repository Markdown content",
+      "sha256": "2585933d4552b837881c15f8e61eb8cbb30d334c53f25b111374a2ab4c6e1a23",
+      "shortHash": "2585933d4552",
+      "bytes": 15384,
+      "headings": 12,
+      "codeFences": 32,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/labs/LAB6_Files_Durability_And_Storage.md",
+      "folder": "_Curriculum",
+      "title": "Lab 6 — Files, Durability and Storage",
+      "role": "Active repository Markdown content",
+      "sha256": "e84c77fd05c8c6ec9f3ac56d4f36e787b56013742a9d3e809d44e05ee2b024fe",
+      "shortHash": "e84c77fd05c8",
+      "bytes": 24534,
+      "headings": 13,
+      "codeFences": 42,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "code-heavy",
+        "javascript",
+        "typescript",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/labs/LAB7_A_Container_By_Hand.md",
+      "folder": "_Curriculum",
+      "title": "Lab 7 — A Container by Hand",
+      "role": "Active repository Markdown content",
+      "sha256": "f64b9a76ea083c01f987affa6783b9fd5f072a8dc2e7c753c0e898d9bbea5e11",
+      "shortHash": "f64b9a76ea08",
+      "bytes": 10656,
+      "headings": 10,
+      "codeFences": 24,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "details",
+        "code-heavy",
+        "typescript",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L01_The_Operating_System_And_The_System_Call_Boundary.md",
+      "folder": "_Curriculum",
+      "title": "L01 — The Operating System and the System-Call Boundary",
+      "role": "Active repository Markdown content",
+      "sha256": "2d6764f66865ae6903aea7f3cd87689173ec9d81a2d2ac6cadac6e7d5a069d6f",
+      "shortHash": "2d6764f66865",
+      "bytes": 22130,
+      "headings": 12,
+      "codeFences": 12,
+      "codeFencesBalanced": true,
+      "challengeCount": 6,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "css",
+        "devops"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L02_Processes_Fork_Exec_Wait_And_Signals.md",
+      "folder": "_Curriculum",
+      "title": "L02 — Processes: `fork`, `exec`, `wait`, Signals and Pipes",
+      "role": "Active repository Markdown content",
+      "sha256": "798ef7306faf0f2fdea4d6f2eba4e18b5f7630357ba05fcfc3d7c812692c0058",
+      "shortHash": "798ef7306faf",
+      "bytes": 20805,
+      "headings": 10,
+      "codeFences": 20,
+      "codeFencesBalanced": true,
+      "challengeCount": 6,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "javascript",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L03_Threads_What_Is_Shared.md",
+      "folder": "_Curriculum",
+      "title": "L03 — Threads: What Is Shared and What Is Not",
+      "role": "Active repository Markdown content",
+      "sha256": "6a3ae22ea8a595aadbb7cdfe64d12ab9ac13e00cce7bb20c5826924d7fcd9624",
+      "shortHash": "6a3ae22ea8a5",
+      "bytes": 31569,
+      "headings": 17,
+      "codeFences": 24,
+      "codeFencesBalanced": true,
+      "challengeCount": 5,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "typescript",
         "devops",
         "enterprise"
       ]
@@ -29318,14 +29604,212 @@
       ]
     },
     {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L05_Condition_Variables_Semaphores_And_Deadlock.md",
+      "folder": "_Curriculum",
+      "title": "L05 — Condition Variables, Semaphores and Deadlock",
+      "role": "Active repository Markdown content",
+      "sha256": "fc720c7a21c2f863da62244583597b018305ddfb888492efbb42ff3222b20b75",
+      "shortHash": "fc720c7a21c2",
+      "bytes": 32691,
+      "headings": 18,
+      "codeFences": 32,
+      "codeFencesBalanced": true,
+      "challengeCount": 7,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "dsa/algo",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L06_CPU_Scheduling.md",
+      "folder": "_Curriculum",
+      "title": "L06 — CPU Scheduling",
+      "role": "Active repository Markdown content",
+      "sha256": "c623dd5ac13d9fb65a4dbf3a4aa176fe2ebe3f935009894bc3ca3d01b8a74bdd",
+      "shortHash": "c623dd5ac13d",
+      "bytes": 35423,
+      "headings": 14,
+      "codeFences": 46,
+      "codeFencesBalanced": true,
+      "challengeCount": 7,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L07_Address_Spaces_Paging_And_The_TLB.md",
+      "folder": "_Curriculum",
+      "title": "L07 — Address Spaces, Paging and the TLB",
+      "role": "Active repository Markdown content",
+      "sha256": "26a819c2a51b0be3d8f1cb230d9faf521a0fc19bd3b334e1e315318eeb78b238",
+      "shortHash": "26a819c2a51b",
+      "bytes": 31522,
+      "headings": 13,
+      "codeFences": 32,
+      "codeFencesBalanced": true,
+      "challengeCount": 9,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L08_Page_Faults_Copy_On_Write_And_Memory_Pressure.md",
+      "folder": "_Curriculum",
+      "title": "L08 — Page Faults, Copy-on-Write and Memory Pressure",
+      "role": "Active repository Markdown content",
+      "sha256": "cfaafd6c23a8df25deb8b96ff39a619c78e023727f1b2d9cf44b17c408671f5e",
+      "shortHash": "cfaafd6c23a8",
+      "bytes": 33105,
+      "headings": 10,
+      "codeFences": 28,
+      "codeFencesBalanced": true,
+      "challengeCount": 9,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L09_Files_Descriptors_The_VFS_And_The_Page_Cache.md",
+      "folder": "_Curriculum",
+      "title": "L09 — Files, Descriptors, the VFS and the Page Cache",
+      "role": "Active repository Markdown content",
+      "sha256": "0e388277f8cc43218d9406c8cbfdbbe6f51d8895a092f5ffd77fe2163a13f475",
+      "shortHash": "0e388277f8cc",
+      "bytes": 32552,
+      "headings": 10,
+      "codeFences": 22,
+      "codeFencesBalanced": true,
+      "challengeCount": 10,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "javascript",
+        "typescript",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L10_File_System_Implementation_And_Crash_Consistency.md",
+      "folder": "_Curriculum",
+      "title": "L10 — File-System Implementation and Crash Consistency",
+      "role": "Active repository Markdown content",
+      "sha256": "de96c4afde43ac4f058b36783d8fc7c0fa69e5cc80c5ac6b4c4e4e2291b466f3",
+      "shortHash": "de96c4afde43",
+      "bytes": 40296,
+      "headings": 10,
+      "codeFences": 34,
+      "codeFencesBalanced": true,
+      "challengeCount": 10,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "typescript",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L11_IO_Devices_Interrupts_And_Storage.md",
+      "folder": "_Curriculum",
+      "title": "L11 — I/O Devices, Interrupts and Storage",
+      "role": "Active repository Markdown content",
+      "sha256": "37a54ac911072f5d766d7b1767a6727a654a3d2c384ab982707839787941d831",
+      "shortHash": "37a54ac91107",
+      "bytes": 38446,
+      "headings": 10,
+      "codeFences": 40,
+      "codeFencesBalanced": true,
+      "challengeCount": 10,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "dsa/algo",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/lectures/L12_Isolation_Virtual_Machines_And_Containers.md",
+      "folder": "_Curriculum",
+      "title": "L12 — Isolation: Virtual Machines and Containers",
+      "role": "Active repository Markdown content",
+      "sha256": "d16cb5def804b3d6c80282226c3d7c9795cab60c6e324dc4f2b7d117db0862ff",
+      "shortHash": "d16cb5def804",
+      "bytes": 28039,
+      "headings": 18,
+      "codeFences": 24,
+      "codeFencesBalanced": true,
+      "challengeCount": 7,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "code-heavy",
+        "typescript",
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/project/PROJECT_MLFQ_Scheduler.md",
+      "folder": "_Curriculum",
+      "title": "Project — An MLFQ Scheduler, Its Traces and a Comparison",
+      "role": "Active repository Markdown content",
+      "sha256": "a35e6da3891bf09e16dfec52795d7f0f1156bc3b32eeb6775f39edccbfdf0fd2",
+      "shortHash": "a35e6da3891b",
+      "bytes": 11558,
+      "headings": 9,
+      "codeFences": 0,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "devops",
+        "enterprise"
+      ]
+    },
+    {
+      "path": "_Curriculum/S04/CSE401_Operating_Systems/project/RUBRIC.md",
+      "folder": "_Curriculum",
+      "title": "Rubric — MLFQ Scheduler Project",
+      "role": "Active repository Markdown content",
+      "sha256": "22e957d425dfa97dbfe644f819396579f4efd879b65fdb9293a08a132af5bd61",
+      "shortHash": "22e957d425df",
+      "bytes": 5171,
+      "headings": 3,
+      "codeFences": 0,
+      "codeFencesBalanced": true,
+      "challengeCount": 0,
+      "styleSignals": [
+        "enterprise"
+      ]
+    },
+    {
       "path": "_Curriculum/S04/CSE401_Operating_Systems/README.md",
       "folder": "_Curriculum",
       "title": "B3-OS — Operating Systems and System Software",
       "role": "Active repository Markdown content",
-      "sha256": "e758868301ea6557f11c3d386d7bbb7959876f81ffb9f275d767b727858fe5f1",
-      "shortHash": "e758868301ea",
-      "bytes": 7664,
-      "headings": 7,
+      "sha256": "dd18c52b5101c26bc5aae86f84c27aa5f6a5a619aa6902982d230f29efa30a10",
+      "shortHash": "dd18c52b5101",
+      "bytes": 9599,
+      "headings": 8,
       "codeFences": 0,
       "codeFencesBalanced": true,
       "challengeCount": 0,
@@ -31119,6 +31603,24 @@
       ]
     },
     {
+      "path": "_Curriculum/TEMPLATES/course_authoring_guide.md",
+      "folder": "_Curriculum",
+      "title": "Course Authoring Guide",
+      "role": "Active repository Markdown content",
+      "sha256": "ff19b079c0268f248e7ebf85b89bfd5b7f6e909c6ad33bd4173dcc23b9c8545f",
+      "shortHash": "ff19b079c026",
+      "bytes": 5647,
+      "headings": 8,
+      "codeFences": 2,
+      "codeFencesBalanced": true,
+      "challengeCount": 1,
+      "styleSignals": [
+        "challenges",
+        "details",
+        "enterprise"
+      ]
+    },
+    {
       "path": "_Curriculum/TEMPLATES/lab_template.md",
       "folder": "_Curriculum",
       "title": "Lab: [Title]",
@@ -31277,9 +31779,9 @@
       "folder": "(root)",
       "title": "Start Here",
       "role": "Active repository Markdown content",
-      "sha256": "0e0fa749cb9cae530b2ebf9dd8034fb744b3260027a2df57c6b69442c72eb2db",
-      "shortHash": "0e0fa749cb9c",
-      "bytes": 4163,
+      "sha256": "e5c807a89fb0b32c178561ed8f4be106cb3eb16da04223768fe32b4dcde99da2",
+      "shortHash": "e5c807a89fb0",
+      "bytes": 4278,
       "headings": 6,
       "codeFences": 0,
       "codeFencesBalanced": true,

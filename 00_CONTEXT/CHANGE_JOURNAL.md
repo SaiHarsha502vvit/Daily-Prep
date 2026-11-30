@@ -4,6 +4,16 @@
 
 Add short entries when context, structure, or domain boundaries change.
 
+## 2026-11-30 - B3-OS Operating Systems Rebuilt to the Course Standard
+
+Scope: `_Curriculum/S04/CSE401_Operating_Systems/` (programme course B3-OS), plus status lines in `_Curriculum/PROGRAMME.md`, `_Curriculum/03_BUILDOUT_PLAN.md` and `START_HERE.md`; new `_Curriculum/TEMPLATES/course_authoring_guide.md` and `tools/check_md_links.py` (relative links and #anchors).
+
+- **Course.** Syllabus sized to TUM IN0009 (5 ECTS); 12 lectures (`lectures/L01`–`L12`), 7 labs with graders (`labs/LAB1`–`LAB7`, scripts in `labs/labN/`), 6 exercise sheets with worked solutions and grading notes, an MLFQ scheduler project with acceptance checker, rubric and reference solution, and a 100-point exam with grading criteria. The previous single-page course is kept in `reference/`.
+- **Single homes.** Virtual memory (L07–L08) and scheduling (L06) are written only here; the planned DevOps internals chapters I03/I04 were dropped and `22_DevOps` links to the course. L01, L02, L09 and L10 teach the course view and link I01/I02 sections by anchor instead of copying them.
+- **Verification.** Every output in the lectures was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, as an ordinary user; items needing root, bare hardware, nested VMs or power loss are marked "not verified here". Every grader was rerun by the coordinator against its empty starter (fails) and the reference printed in its lab page (passes, also with `taskset -c 0,1`); each was also tested against plausible wrong implementations. OSTEP is cited by chapter number and title only (v1.10, checked on the OSTEP page).
+
+Follow-ups: optional C variants of the labs once the learner installs `build-essential`; next course rebuilds in programme order.
+
 ## 2026-11-29 - One Spine: START_HERE, Programme Map, Inventory, Honest Status
 
 Scope: repository entry points and curriculum infrastructure; no lesson content changed.

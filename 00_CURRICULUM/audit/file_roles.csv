@@ -1427,9 +1427,34 @@ _Curriculum/S03/CSE304_Numerical_Methods/12_FFT_Applications.md,B5-NUM,lecture,h
 _Curriculum/S03/CSE304_Numerical_Methods/README.md,B5-NUM,index,high,folder index
 _Curriculum/S03/README.md,META,index,high,folder index
 _Curriculum/S04/CSE401_Operating_Systems/README.md,B3-OS,index,high,folder index
+_Curriculum/S04/CSE401_Operating_Systems/exam/EXAM.md,B3-OS,exercise,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET1_The_OS_And_Processes.md,B3-OS,exercise,high,course folder CSE401
 _Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET2_Threads_And_Locks.md,B3-OS,exercise,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET3_Synchronisation_And_Scheduling.md,B3-OS,exercise,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET4_Virtual_Memory.md,B3-OS,exercise,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET5_Files_Storage_And_IO.md,B3-OS,exercise,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/exercises/SHEET6_Isolation.md,B3-OS,exercise,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/labs/LAB1_A_Mini_Shell.md,B3-OS,lab,high,course folder CSE401
 _Curriculum/S04/CSE401_Operating_Systems/labs/LAB2_Races_And_Locks.md,B3-OS,lab,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/labs/LAB3_Producer_Consumer_And_Deadlock.md,B3-OS,lab,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/labs/LAB4_Scheduler_Simulator.md,B3-OS,lab,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/labs/LAB5_Page_Tables_And_Page_Faults.md,B3-OS,lab,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/labs/LAB6_Files_Durability_And_Storage.md,B3-OS,lab,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/labs/LAB7_A_Container_By_Hand.md,B3-OS,lab,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L01_The_Operating_System_And_The_System_Call_Boundary.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L02_Processes_Fork_Exec_Wait_And_Signals.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L03_Threads_What_Is_Shared.md,B3-OS,lecture,high,course folder CSE401
 _Curriculum/S04/CSE401_Operating_Systems/lectures/L04_Mutual_Exclusion_And_Locks.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L05_Condition_Variables_Semaphores_And_Deadlock.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L06_CPU_Scheduling.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L07_Address_Spaces_Paging_And_The_TLB.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L08_Page_Faults_Copy_On_Write_And_Memory_Pressure.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L09_Files_Descriptors_The_VFS_And_The_Page_Cache.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L10_File_System_Implementation_And_Crash_Consistency.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L11_IO_Devices_Interrupts_And_Storage.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/lectures/L12_Isolation_Virtual_Machines_And_Containers.md,B3-OS,lecture,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/project/PROJECT_MLFQ_Scheduler.md,B3-OS,project,high,course folder CSE401
+_Curriculum/S04/CSE401_Operating_Systems/project/RUBRIC.md,B3-OS,project,high,course folder CSE401
 _Curriculum/S04/CSE401_Operating_Systems/reference/previous_week_plan_2026-10.md,B3-OS,reference,high,course folder CSE401
 _Curriculum/S04/CSE402_Computer_Networks/README.md,B4-NET,index,high,folder index
 _Curriculum/S04/CSE403_Cryptography_And_Security/01_Classical_Ciphers_Cryptanalysis.md,B3-SEC,lecture,high,course folder CSE403
@@ -1521,6 +1546,7 @@ _Curriculum/S08/CSE803_Ethics_And_Professional_Practice/README.md,B-SOFTSKILLS,i
 _Curriculum/S08/CSE804_Career_Mastery_And_Interview_Readiness/README.md,PRACTICE-INTERVIEW,index,high,folder index
 _Curriculum/S08/README.md,META,index,high,folder index
 _Curriculum/TEMPLATES/assignment_template.md,META,meta,high,curriculum infrastructure
+_Curriculum/TEMPLATES/course_authoring_guide.md,META,meta,high,curriculum infrastructure
 _Curriculum/TEMPLATES/lab_template.md,META,meta,high,curriculum infrastructure
 _Curriculum/TEMPLATES/lecture_template.md,META,meta,high,curriculum infrastructure
 _Curriculum/TEMPLATES/project_template.md,META,meta,high,curriculum infrastructure
