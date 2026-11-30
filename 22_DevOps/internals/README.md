@@ -35,8 +35,8 @@ Every chapter follows the same eight-part spine, so you always know where to loo
 | --- | --- |
 | I01 — What Really Happens When You Type `ls` | fork/clone/execve, ELF and the dynamic loader, syscalls and the vDSO, wait/exit/signals, zombies and PID 1 |
 | I02 — Files, the VFS and the Page Cache | inode/dentry/file/fd, the read and write paths, writeback and `fsync`, `mmap`, `epoll`/`io_uring`, why deleting a log doesn't free space |
-| I03 — Virtual Memory | page tables, faults, copy-on-write, `mmap`, overcommit, the OOM killer, swap, why containers misread `/proc/meminfo` |
-| I04 — Scheduling and CPU | CFS → EEVDF, priorities, load average, cgroup `cpu.max` throttling and Kubernetes CPU limits |
+| [I03 → B3-OS L07–L08](../../_Curriculum/S04/CSE401_Operating_Systems/lectures/L07_Address_Spaces_Paging_And_The_TLB.md) — Virtual Memory (written in the OS course) | page tables, faults, copy-on-write, `mmap`, overcommit, the OOM killer, swap, why containers misread `/proc/meminfo` |
+| [I04 → B3-OS L06](../../_Curriculum/S04/CSE401_Operating_Systems/lectures/L06_CPU_Scheduling.md) — Scheduling and CPU (written in the OS course) | CFS → EEVDF, priorities, load average, cgroup `cpu.max` throttling and Kubernetes CPU limits |
 | I05 — Namespaces, cgroups, and a Container by Hand | `chroot` → jails → zones → LXC → Docker; build a container with `unshare` |
 | I06 — Container Runtimes and Images | OCI spec, `runc`, containerd/CRI-O, overlayfs layers, registries; Podman, gVisor, Kata, Firecracker |
 | I07 — Networking in the Kernel | socket → TCP → IP → netfilter → NIC, veth/bridge, conntrack, iptables → nftables → eBPF |
@@ -68,4 +68,5 @@ Status of each chapter is tracked in the table at the bottom of this file.
 | --- | --- |
 | [I01 — What Really Happens When You Type `ls`](I01_What_Really_Happens_When_You_Type_ls.md) | ✅ Written — 8 diagrams, traced on Linux 6.6.87; kernel functions checked against the v6.6 source |
 | [I02 — Files, the VFS and the Page Cache](I02_Files_The_VFS_And_The_Page_Cache.md) | ✅ Written — 10 diagrams, 13 challenge blocks, lab; verified on Linux 6.6.87 (WSL2); kernel names checked against the v6.6 files available; XFS, btrfs, NFS, writeback-stall and crash behaviour marked not verified here |
-| I03–I14 | Planned — see commit history for what has landed |
+| I03, I04 | Written as B3-OS lectures L06–L08 (see the single-home note above) |
+| I05–I14 | Planned |

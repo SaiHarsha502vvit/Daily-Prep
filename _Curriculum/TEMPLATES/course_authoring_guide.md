@@ -32,7 +32,7 @@ How to write a course artifact (lecture, lab, exercise sheet, project, exam) so 
 ## Lecture
 
 - Header table: learning outcomes (observable verbs: derive, compute, prove, choose, explain why), prerequisites (programme IDs or lecture numbers), reading, time, verified-on.
-- About **4,000–5,000 words**. Longer means it should be two lectures.
+- About **4,000–5,000 words of prose** (code blocks and output not counted). A lecture well beyond that, or one that needs two weeks, should be split.
 - Numbered sections; 2–4 explained diagrams; 2–3 `🔬 **Section Challenge — topic**` blocks, each with `**Challenge N (Type):**` questions and `<details><summary>Answer</summary>` worked answers specific to the section (numbering continues through the lecture).
 - A "what goes wrong in practice" table (symptom, cause, how to find it, fix), a short summary, a "Next" line and the reading list.
 

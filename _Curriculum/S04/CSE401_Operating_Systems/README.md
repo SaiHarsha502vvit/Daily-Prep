@@ -14,7 +14,7 @@
 
 After this course you can:
 
-1. **Explain** what the kernel does on behalf of a program, and trace a program's system calls with `strace`.
+1. **Explain** what the kernel does on behalf of a program, measure what crossing into the kernel costs, and read a system-call trace (`strace` output, as in I01).
 2. **Derive** the life cycle of a process (`fork`, `exec`, `wait`, exit, signals) and build a small shell that runs pipelines.
 3. **Prove** by enumerating interleavings whether a piece of concurrent code can lose updates or let two threads into a critical section, and fix it with the right primitive.
 4. **Choose** between spinning and blocking, and between coarse and fine-grained locking, using measured costs.
@@ -28,7 +28,7 @@ After this course you can:
 ## Lab environment
 
 - **Required:** WSL2 Ubuntu 24.04 (or any Linux), **Python 3.12**, a machine with at least 2 CPU cores. Every lab in this course runs with only these.
-- **Needed from Lab 1:** `strace`. Install it yourself with `sudo apt install strace` (the course never asks you to enter a password into anything else).
+- **Optional:** `strace`, to reproduce the system-call traces shown in I01 (linked from L01 and L02). Install it yourself with `sudo apt install strace`; no lab requires it.
 - **Optional, for the C versions of the labs:** `sudo apt install build-essential gdb`. TUM's course uses C; the Python versions teach the same mechanisms through the same system calls (`os.fork`, `os.execvp`, `os.pipe`, `mmap`). The C variants will be added once the toolchain is available.
 
 ## Weekly plan
