@@ -40,7 +40,7 @@ At most three agents work in parallel, each on separate files; the coordinator v
 | B1-ARCH | CSE104 | 12 chapters | 🟨 |
 | B1-DISC | CSE101 | 12 chapters | 🟨 |
 | B2-SE | — | Gap | ⬜ |
-| B2-ADS | CSE201, CSE202 | Wrappers over ~300 files | 🟧 |
+| B2-ADS | CSE201 (CSE202 merged) | Syllabus written 2026-11-30; lectures in progress | 🔨 |
 | B2-FPV | — | Gap | ⬜ |
 | B2-LA | CSE103 | 14 chapters | 🟨 |
 | B2-ARCHLAB | CSE204 | 10 chapters, no lab component | 🟨 |

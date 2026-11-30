@@ -1,355 +1,73 @@
-# CSE201 — Data Structures
-
-## Semester 2 · Computer Science Core
-
-> **Total estimated time:** ~130 hours (16 weeks, ~8h/week)
-> **Outcome:** You can implement any standard data structure from scratch, prove its time/space invariants, derive its complexity from first principles, and select the right structure for a given constraint profile.
-> **Capstone:** Build a fully-tested DSA Toolkit library in Java with property-based tests for every structure (links to CAP01).
-
----
-
-## Navigation
-
-| Course                                                                       | Description |
-| ---------------------------------------------------------------------------- | ----------- |
-| **[CSE201 — Data Structures](README.md)**                                   | This course |
-| **[CSE202 — Algorithms & Complexity](../CSE202_Algorithms_And_Complexity/README.md)** | S02 sibling — pairs week-by-week with this course |
-| **[CSE203 — Probability & Statistics](../CSE203_Probability_And_Statistics/README.md)** | S02 sibling |
-| **[CSE204 — Computer Architecture](../CSE204_Computer_Architecture/README.md)** | S02 sibling — explains the memory model DS depends on |
-
-| Related Modules                                               | Cross-Reference                                          |
-| ------------------------------------------------------------- | -------------------------------------------------------- |
-| `02_Data_Structures/`                                         | Primary source of truth — every chapter cited below      |
-| `03_Algorithms/`                                              | Algorithms ON these structures (sorting, searching, DP)  |
-| `04_Patterns_Templates/`                                      | Pattern triggers that REVEAL which DS to use             |
-| `07_Modern_Java/Ch08_Collections_Internals.md`                | Java standard library's actual implementations           |
-| `14_Mental_Models/`                                           | "Constraint-first" reasoning when choosing a DS          |
-
----
-
-## Prerequisites
-
-- `02_Data_Structures/01a_Memory_Foundations.md` — stack vs heap, pointer arithmetic, cache lines
-- `02_Data_Structures/A2_DS_Complexity_FirstPrinciples.md` §1-2 — amortized analysis preview
-- Working knowledge of Java OR TypeScript (object references, generics, equals/hashCode)
-
-**Constraint:** If your only language is Python or JavaScript, budget 4-6 hours extra in Week 1 to internalize that arrays-as-contiguous-memory is fundamentally different from Python lists. Cache locality only makes sense when you understand what "address +1" buys you.
-
----
-
-## 🗓️ Week-by-Week Plan
-
-### UNIT 1 — Memory, Arrays & Hash Tables (Weeks 1–3)
-
-**Learning Outcomes:**
-
-- Explain stack vs heap memory, cache lines, and why arrays achieve O(1) random access while linked lists don't
-- Implement a dynamic array (ArrayList equivalent) with correct amortized O(1) push analysis
-- Build a chaining-based hash table and prove average-case O(1) lookup
-- Calculate time/space complexity for any nested loop structure
-
----
-
-#### Week 1 — Memory Model & Arrays
-
-| Day | Topic                                                    | Read                                                         | Do                                                                  |
-| --- | -------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
-| 1   | Stack vs heap, pointer arithmetic, cache lines            | `02_Data_Structures/01a_Memory_Foundations.md` §1-3          | Trace: what happens to `int[] a = {1,2,3}` from declaration to GC   |
-| 2   | Arrays: access, insert, delete; why insert-middle is O(n) | `02_Data_Structures/01b_Arrays.md` §1-3                       | Implement `shiftRight(int[] arr, int idx, int val)`                 |
-| 3   | Big-O: time & space analysis from first principles        | `02_Data_Structures/A2_DS_Complexity_FirstPrinciples.md` §1-2 | Classify 10 code snippets with Big-O — justify each                 |
-| 4   | 2D arrays, matrix traversal, row-major layout              | `02_Data_Structures/01b_Arrays.md` §4-6                       | Implement matrix transpose AND spiral-order traversal                |
-| 5   | Lab Session — Dynamic Array                                | —                                                            | **Lab:** Implement `DynamicArray<T>` with amortized push/pop analysis (PS-1 Part B) |
-| 6–7 | Review + Problem Set DS-PS1                                 | —                                                            | `02_Data_Structures/02_PROBLEM_SETS.md` PS-1                        |
-
-**Section Challenge (cache locality):**
-
-> An algorithm reads `arr[0], arr[1], arr[2], ..., arr[N]` sequentially. The SAME algorithm reads from `linkedList.next.next.next...` for N steps. Both are O(N) in Big-O. Why does the array version run 5-50× faster on real CPUs? What changes if N = 8 vs N = 8,000,000?
-
-<details>
-<summary>Answer</summary>
-
-```
-BIG-O HIDES THE CONSTANT.
-Both walks are O(N) in operation count. But operation cost differs:
-
-ARRAY WALK:
-  arr[i] is at address base + i × sizeof(int).
-  CPU prefetcher detects the linear pattern and pulls 64-byte cache
-  lines ahead of time (typically 16 ints per line). For N=16, you
-  pay ONE cache miss (~100ns) then 15 hits (~1ns each).
-
-LINKED LIST WALK:
-  next.next.next chases pointers to ARBITRARY heap addresses.
-  Each node could be anywhere in memory. Prefetcher can't predict
-  where next.next is — it has to wait for next.next to load to
-  know its address. Result: cache miss EVERY hop = ~100ns × N.
-
-FOR N=8:
-  Array: ~7 cache hits + 1 miss = ~107ns
-  List:  ~8 cache misses = ~800ns
-  Ratio: ~7×
-
-FOR N=8,000,000:
-  Array: ~500,000 cache misses (one per line) + 7.5M hits ≈ 50ms
-  List:  ~8M cache misses ≈ 800ms
-  Ratio: ~16× (LL gets slower as N grows because TLB misses kick in)
-
-WHY THIS MATTERS:
-  Big-O guides algorithm choice between O(N) and O(N²).
-  Cache effects determine which O(N) implementation wins.
-  This is why Java's ArrayList is preferred over LinkedList
-  for almost every use case — even when the API would suggest otherwise.
-```
-
-</details>
-
----
-
-#### Week 2 — Hash Tables
-
-| Day | Topic                                | Read                                                | Do                                                                                            |
-| --- | ------------------------------------ | --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 1   | Hash functions, collision strategies | `02_Data_Structures/01e_HashTable.md` §1-3          | Trace: what happens during a Java HashMap resize at load factor 0.75?                         |
-| 2   | Chaining vs Open Addressing          | `02_Data_Structures/01e_HashTable.md` §4-6          | Implement chaining-based HashMap with `equals`/`hashCode`                                     |
-| 3   | Java HashMap internals               | `07_Modern_Java/Ch08_Collections_Internals.md`      | Explain: why does HashMap need BOTH `equals` + `hashCode`?                                    |
-| 4   | Real-world: frequency counting        | `04_Patterns_Templates/10_HashMap_Plus_Counting.md` | Solve: Top-K frequent elements with HashMap + heap                                            |
-| 5   | Lab Session — Mini-Project P01        | —                                                   | **Mini-Project:** Frequency Analyzer (`00_CURRICULUM/PROJECTS/P01_Frequency_Analyzer.md`)     |
-| 6–7 | Review + Problem Set DS-PS2           | —                                                   | `02_Data_Structures/02_PROBLEM_SETS.md` PS-2                                                  |
-
----
-
-#### Week 3 — Amortized Analysis & Invariants
-
-| Day | Topic                                 | Read                                                       | Do                                                                |
-| --- | ------------------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1   | Aggregate, accounting, potential methods | `02_Data_Structures/A2_DS_Complexity_FirstPrinciples.md` §3 | Prove dynamic-array push is amortized O(1) using accounting method |
-| 2   | Structural invariants for hash tables  | `02_Data_Structures/A1_DS_Correctness_Invariants.md` §2     | Define invariants for chaining HashMap; show resize preserves them |
-| 3   | Lower bounds for DS operations          | `02_Data_Structures/A3_DS_Lower_Bounds.md` §1               | Explain why comparison-based search has Ω(log n) lower bound       |
-| 4   | Review                                  | —                                                          | Re-solve DS-PS1 and DS-PS2 challenge problems                      |
-| 5   | UNIT 1 Quiz                             | —                                                          | Self-quiz (closed book): 10 questions from §1-2 of each chapter    |
-
----
-
-### UNIT 2 — Linked Lists, Stacks & Queues (Weeks 4–6)
-
-**Learning Outcomes:**
-
-- Implement singly, doubly, and circular linked lists; detect cycles using Floyd's algorithm
-- Build stack and queue from BOTH linked list and array; analyze trade-offs
-- Recognize when monotonic stack/queue collapses brute-force O(n²) to O(n)
-
----
-
-#### Week 4 — Linked Lists
-
-| Day | Topic                              | Read                                                      | Do                                                        |
-| --- | ---------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| 1   | Node structure, head/tail pointers | `02_Data_Structures/01c_LinkedList.md` §1-2               | Draw memory diagram of a 3-node singly linked list        |
-| 2   | Insertion, deletion, reversal      | `02_Data_Structures/01c_LinkedList.md` §3-4               | Implement `reverse(Node head)` iteratively + recursively  |
-| 3   | Cycle detection (Floyd's)          | `04_Patterns_Templates/12_LinkedList_Plus_TwoPointers.md` | Trace Floyd's through a cyclic list; prove it terminates  |
-| 4   | Merge two sorted lists              | `05_Problem_Solving/04_Arrays.md` (LinkedList variants)   | Implement `mergeSorted(Node a, Node b)` without extra space |
-| 5   | Lab Session                        | —                                                         | **Lab:** LRU Cache using HashMap + DoublyLinkedList       |
-| 6–7 | Review + Problem Set DS-PS3        | —                                                         | `02_Data_Structures/02_PROBLEM_SETS.md` PS-3              |
-
----
-
-#### Week 5 — Stacks, Queues & Monotonic Stack
-
-| Day | Topic                                   | Read                                                      | Do                                                        |
-| --- | --------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------- |
-| 1   | Stack ADT — push/pop/peek, LIFO         | `02_Data_Structures/01d_Stack_Queue.md` §1-3              | Implement using both array and linked list — compare      |
-| 2   | Queue & Deque — FIFO, sliding window    | `02_Data_Structures/01d_Stack_Queue.md` §4-6              | Implement Deque using circular array; handle wrap-around  |
-| 3   | Monotonic Stack — intuition & invariant | `03_Algorithms/15_Monotonic_Stack_Queue_Complete.md`      | Trace Next Greater Element manually                       |
-| 4   | Monotonic Stack — problems              | `04_Patterns_Templates/11_Stack_Plus_MonotonicPattern.md` | Solve: Daily Temperatures, Largest Rectangle in Histogram |
-| 5   | Lab + Review                            | —                                                         | Implement `ExpressionEvaluator` (shunting-yard) using two stacks |
-| 6–7 | Review + Problem Set DS-PS4             | —                                                         | `02_Data_Structures/02_PROBLEM_SETS.md` PS-4              |
-
-**Section Challenge (monotonic stack):**
-
-> Given an array `[2, 1, 5, 6, 2, 3]`, find the largest rectangle in a histogram in **O(n)** time. A monotonic stack solves this. Explain WHY: what invariant does the stack maintain, and how does popping in a specific direction reveal the answer?
-
-<details>
-<summary>Answer</summary>
-
-```
-INVARIANT:
-  Stack stores INDICES, not heights. Heights at those indices are
-  STRICTLY INCREASING from bottom to top.
-
-WHEN TO POP:
-  Process arr[i]. While stack.top has height > arr[i], pop.
-  WHY: a taller bar to the LEFT (the popped one) cannot extend
-  rightward past i (because arr[i] is shorter — blocks expansion).
-  So the popped bar's MAXIMAL rectangle has:
-    height = arr[popped]
-    right boundary = i (exclusive)
-    left boundary = new stack.top (exclusive) after pop
-
-AMORTIZED ARGUMENT:
-  Each index is pushed at most once, popped at most once.
-  → Total operations = 2n, so the algorithm is O(n) amortized.
-
-WHY THIS IS A "PATTERN", NOT A TRICK:
-  Any problem asking "for each element, find the nearest
-  smaller/greater element on the left/right" has the same
-  monotonic-stack shape. Recognize the trigger:
-  "for each x in array, find related-x-on-side-with-condition"
-  → monotonic stack is your O(n) move.
-```
-
-</details>
-
----
-
-#### Week 6 — UNIT 2 Catch-Up & Review
-
-Buffer week for re-implementation of any structure where the lab failed. Re-solve PS-3 and PS-4 problems. Take UNIT 2 quiz (`00_CURRICULUM/EXAM_BANK.md` S02 section).
-
----
-
-### UNIT 3 — Trees & Heaps (Weeks 7–10)
-
-**Learning Outcomes:**
-
-- Implement BST insertion/deletion; understand why naive BST degenerates to O(n)
-- Reason about AVL and red-black rotations; prove balance invariants
-- Build a binary heap; implement priority queue; derive heap-sort
-- Master tries for prefix problems; understand the space-time tradeoff
-
----
-
-#### Week 7 — Binary Search Trees
-
-| Day | Topic                                    | Read                                                  | Do                                                         |
-| --- | ---------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
-| 1   | BST invariant, recursive structure       | `02_Data_Structures/01f_Trees_Heaps.md` §1-2          | Implement `insert(node, val)` and `search(node, val)`      |
-| 2   | BST deletion — three cases               | `02_Data_Structures/01f_Trees_Heaps.md` §3            | Trace deletion of root, leaf, and two-child node           |
-| 3   | Why naive BST degenerates → AVL rotations | `02_Data_Structures/A1_DS_Correctness_Invariants.md` §3 | Trace single + double rotations; verify balance restored   |
-| 4   | Red-Black Trees — relaxed invariant      | `02_Data_Structures/01f_Trees_Heaps.md` §5            | Why does Java's TreeMap use RB-trees not AVL? (write-heavy) |
-| 5   | Lab — Self-balancing BST                 | —                                                     | **Lab:** Implement AVL with rotation correctness tests     |
-| 6–7 | Review + Problem Set DS-PS5              | —                                                     | `02_Data_Structures/02_PROBLEM_SETS.md` PS-5               |
-
----
-
-#### Week 8 — Heaps & Priority Queues
-
-| Day | Topic                                | Read                                              | Do                                                       |
-| --- | ------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- |
-| 1   | Binary heap invariant; array layout  | `02_Data_Structures/01f_Trees_Heaps.md` §6        | Derive parent/child index formulas; prove with induction |
-| 2   | sift-up, sift-down, heapify          | `02_Data_Structures/01f_Trees_Heaps.md` §7        | Implement `MinHeap<T>`; verify O(log n) push/pop          |
-| 3   | Heap sort                            | `03_Algorithms/02a_Sorting_Fundamentals.md` §5    | Trace heap sort on [5,2,8,1,9,3]; explain in-place property |
-| 4   | Top-K problems — heap or quickselect? | `04_Patterns_Templates/14_Heap_Plus_TopK.md`      | Compare: k-largest with heap (O(n log k)) vs quickselect (O(n)) |
-| 5   | Lab + Review                         | —                                                 | Implement event scheduler with priority queue            |
-| 6–7 | Review + Problem Set DS-PS6          | —                                                 | `02_Data_Structures/02_PROBLEM_SETS.md` PS-6             |
-
----
-
-#### Week 9 — Tries
-
-| Day | Topic                                | Read                                              | Do                                                       |
-| --- | ------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- |
-| 1   | Trie node structure; insert/search  | `02_Data_Structures/01g_Trie.md` §1-2             | Build trie from ["app", "apple", "ape"]; draw it         |
-| 2   | Prefix queries vs hash lookup        | `02_Data_Structures/01g_Trie.md` §3               | Compare: prefix search with trie vs sorted array + bsearch |
-| 3   | Autocomplete + ranking              | `04_Patterns_Templates/18_Trie_Plus_Wildcards.md` | Implement autocomplete returning top-5 by frequency      |
-| 4   | Space optimization — radix/Patricia  | `02_Data_Structures/01g_Trie.md` §5               | Explain when radix tree beats trie (sparse alphabet)     |
-| 5–7 | Review + Lab                         | —                                                 | Lab: spell-check using trie + edit distance ≤ 1          |
-
----
-
-#### Week 10 — UNIT 3 Catch-Up
-
-Buffer + integration: implement all Unit 3 structures as a single coherent library. UNIT 3 quiz.
-
----
-
-### UNIT 4 — Graphs (Weeks 11–13)
-
-**Learning Outcomes:**
-
-- Build graphs using adjacency list AND matrix; choose between them by density
-- Implement BFS and DFS iteratively (using own stack/queue) and recursively
-- Reason about graph traversal invariants — visited set, parent tracking, depth tracking
-
----
-
-#### Week 11 — Graph Representations & BFS
-
-| Day | Topic                                  | Read                                              | Do                                                       |
-| --- | -------------------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
-| 1   | Adjacency list vs matrix; sparse vs dense | `02_Data_Structures/01h_Graphs.md` §1-2        | When does V=10K, E=20M favor matrix? (memory math)       |
-| 2   | BFS — queue invariant                  | `03_Algorithms/05c_Graphs_Fundamentals.md` §2     | Implement BFS with parent tracking; recover shortest path |
-| 3   | BFS variants — level-order, multi-source | `04_Patterns_Templates/16_BFS_Plus_Levels.md`     | Solve: rotting oranges (multi-source BFS)                |
-| 4   | Lab                                    | —                                                 | Lab: word ladder using BFS                               |
-| 5–7 | Review + Problem Set DS-PS7            | —                                                 | `02_Data_Structures/02_PROBLEM_SETS.md` PS-7             |
-
----
-
-#### Week 12 — DFS & Cycle Detection
-
-| Day | Topic                                  | Read                                              | Do                                                       |
-| --- | -------------------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
-| 1   | DFS — recursive structure; stack version | `03_Algorithms/05c_Graphs_Fundamentals.md` §3-4 | Implement DFS both ways; trace on sample graph           |
-| 2   | Cycle detection (directed + undirected) | `04_Patterns_Templates/17_DFS_Plus_State.md`     | Why 3-color state for directed? Trace on sample          |
-| 3   | Topological sort (Kahn's BFS + DFS)    | `03_Algorithms/05d_Graphs_Advanced_Algos.md` §1   | Solve: course schedule problem; explain DAG requirement  |
-| 4–5 | Lab + Review                           | —                                                 | Lab: build-system dependency resolver                    |
-| 6–7 | Problem Set DS-PS8                     | —                                                 | `02_Data_Structures/02_PROBLEM_SETS.md` PS-8             |
-
----
-
-#### Week 13 — Union-Find & Connectivity
-
-| Day | Topic                                | Read                                              | Do                                                       |
-| --- | ------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- |
-| 1   | Union-Find structure; find + union   | `02_Data_Structures/01i_UnionFind.md` §1-2        | Implement with path compression                          |
-| 2   | Union by rank + path compression → α(n) | `02_Data_Structures/01i_UnionFind.md` §3-4     | Trace amortized α(n) analysis (Ackermann-inverse)        |
-| 3   | Applications — connectivity, MST     | `03_Algorithms/05d_Graphs_Advanced_Algos.md` §2   | Solve: Kruskal's MST using UF                            |
-| 4–7 | Review + Final UNIT 4 Quiz           | —                                                 | UNIT 4 quiz from `00_CURRICULUM/EXAM_BANK.md`            |
-
----
-
-### UNIT 5 — Capstone & Integration (Weeks 14–16)
-
-**Learning Outcomes:**
-
-- Integrate all data structures into a coherent library
-- Write property-based tests verifying structural invariants
-- Benchmark JMH measurements against Java standard library
-
-**Capstone Project:** [CAP01 — DSA Toolkit](../../../00_CURRICULUM/PROJECTS/CAP01_DSA_Toolkit.md)
-
-| Week | Deliverable                          | Acceptance Criteria                                            |
-| ---- | ------------------------------------ | -------------------------------------------------------------- |
-| 14   | Linear structures + tests             | DynamicArray, LinkedList, Stack, Queue, Deque, HashMap         |
-| 15   | Trees, heaps, tries                   | BST, AVL, MinHeap, Trie with rotation/heapify correctness tests |
-| 16   | Graphs + integration                  | Adjacency-list Graph with BFS/DFS/TopoSort/UnionFind + benchmarks vs JDK |
-
----
-
-## Problem Sets
-
-All problem sets live in [`02_Data_Structures/02_PROBLEM_SETS.md`](../../../02_Data_Structures/02_PROBLEM_SETS.md). Map of unit → PS:
-
-| Unit | Problem Sets | Topic                              |
-| ---- | ------------ | ---------------------------------- |
-| 1    | DS-PS1, DS-PS2 | Arrays, hash tables               |
-| 2    | DS-PS3, DS-PS4 | Linked lists, stacks, queues       |
-| 3    | DS-PS5, DS-PS6 | Trees, heaps, tries                |
-| 4    | DS-PS7, DS-PS8 | Graphs, BFS/DFS, union-find        |
-
----
-
-## Exam Prep
-
-- [`00_CURRICULUM/EXAM_BANK.md`](../../../00_CURRICULUM/EXAM_BANK.md) — S02 section
-- [`03_Algorithms/16_DSA_Deep_Reasoning.md`](../../../03_Algorithms/16_DSA_Deep_Reasoning.md) — interview freeze moments
-
-## University Methodology Layer
-
-Read these IN PARALLEL with the weekly chapters for the formal foundation:
-
-| File | Maps to syllabus topic |
-|------|------------------------|
-| [A1 — DS Correctness & Invariants](../../../02_Data_Structures/A1_DS_Correctness_Invariants.md) | BST/heap/hash structural invariants, AVL rotation correctness |
-| [A2 — DS Complexity from First Principles](../../../02_Data_Structures/A2_DS_Complexity_FirstPrinciples.md) | Amortized analysis for mutable structures (dynamic arrays, Union-Find) |
-| [A3 — Lower Bounds for DS](../../../02_Data_Structures/A3_DS_Lower_Bounds.md) | Cell-probe lower bounds, comparison tree bounds, information-theoretic limits |
-| [A4 — Randomized Data Structures](../../../02_Data_Structures/A4_Randomized_Data_Structures.md) | Skip lists, treaps, Bloom filters, cuckoo hashing, HyperLogLog |
+> **Navigation**: [← Programme](../../PROGRAMME.md) · Term B2 · Previous course pages (kept as reference): [CSE201 wrapper](reference/previous_CSE201_wrapper_2026-10.md), [CSE202 wrapper](reference/previous_CSE202_wrapper_2026-10.md)
+
+# B2-ADS — Algorithms and Data Structures
+
+| | |
+| --- | --- |
+| **Programme ID** | B2-ADS (repository folder CSE201; the former CSE202 now redirects here) |
+| **Modelled on** | TUM IN0007 *Grundlagen: Algorithmen und Datenstrukturen*, 6 ECTS, 180 hours (75 contact, 105 self-study), second semester, assessed by a 90-minute written exam — as stated in TUM's module description, read 2026-11-30 |
+| **Workload** | about 180 hours over 14 weeks (about 13 hours a week: 2 lecture, 2 exercise class, 4 reading, 5 lab and exercises) |
+| **Prerequisites** | B1-PROG (you can write and run small Java programs), B1-DISC (proof by induction, sums, logarithms, graphs as sets). TUM lists the equivalent modules IN0001 and IN0015 as recommended. |
+| **Status** | 🔨 **In rebuild.** The syllabus below is final; lectures, labs and sheets are being written to the [course standard](../../TEMPLATES/course_authoring_guide.md). |
+
+## What this course is for
+
+TUM's module description states three outcomes, paraphrased here from the German original: you **master** the basic algorithms and data structures covered; you can **analyse their complexity independently** and apply the analysis to related problems; and you can **use, modify and compare** the algorithms and data structures covered. This course turns those into checkable outcomes. After it you can:
+
+1. **Analyse** an algorithm in the RAM model: count operations, state the result in Landau notation, and solve the recurrences that divide-and-conquer produces.
+2. **Derive** the amortised cost of a dynamic array and use it to choose between arrays, linked lists, stacks, queues and deques.
+3. **Explain** why hashing gives expected constant time, what breaks it (load, bad hash functions, adversarial keys), and how chaining, probing and universal hashing respond.
+4. **Implement and analyse** merge sort, quicksort, heap sort and radix sort, prove the Ω(n log n) lower bound for comparison sorting, and select the *k*-th smallest element in expected linear time.
+5. **Implement** a binary heap with decrease-key and explain when a different priority queue pays off.
+6. **Maintain** balanced search trees (AVL and (a,b)-trees) under insertion and deletion, and prove their height bounds.
+7. **Apply** graph traversal (BFS, DFS) to reachability, topological order, and strongly and biconnected components.
+8. **Compute** shortest paths (Dijkstra, Bellman–Ford) and minimum spanning trees (Prim, Kruskal with union–find), and say when each is correct and how fast.
+9. **Design** algorithms with greedy choice and dynamic programming, and prove a greedy choice correct or show why it fails.
+10. **Compare** implementations by measured operation counts rather than by intuition, and justify a data-structure choice for a stated workload.
+
+Outcome 9 goes beyond IN0007's content list (TUM teaches these design methods in later modules); it is included because the ACM/IEEE CS2023 curriculum lists greedy algorithms and dynamic programming under its *Algorithmic Foundations* knowledge area, and later courses here rely on them.
+
+## Lab environment
+
+- **Required:** any operating system with a **JDK 8 or newer** (`javac` and `java` on the path) and **Python 3.10 or newer** (the graders are Python scripts that compile and run your Java). All lab code uses Java 8 syntax, so it compiles on any newer JDK.
+- **On WSL2/Ubuntu**, install a JDK yourself: `sudo apt install openjdk-21-jdk-headless`. On Windows or macOS, any JDK distribution works.
+- **No timing thresholds.** Labs measure complexity by **counting operations** (comparisons, array accesses, probes, rotations), never by wall-clock time, so results do not depend on the machine or on JVM warm-up.
+
+## Weekly plan
+
+The order follows IN0007's content list. "Existing material" names the repository chapters each lecture builds on; the lecture links the exact sections it reuses and teaches the rest itself.
+
+| Week | Lecture | Existing material it builds on | Reading (verified tables of contents) | Lab / sheet |
+| --- | --- | --- | --- | --- |
+| 1 | L01 Analysing algorithms: the RAM model, Landau notation, recurrences | `03_Algorithms/A2_Complexity_FirstPrinciples`, `02_Data_Structures/A2_DS_Complexity_FirstPrinciples`, `03_Algorithms/02c_Divide_And_Conquer`, `14_Mental_Models/09_Complexity_Intuition` | algs4 §1.4 Analysis of Algorithms; Erickson Ch 1 Recursion | Sheet 1 |
+| 2 | L02 Sequences I: dynamic arrays and amortised analysis | `02_Data_Structures/01b_Arrays`, `02_Data_Structures/A2_DS_Complexity_FirstPrinciples` (amortised analyses) | ODS Ch 2 Array-Based Lists | Lab 1, Sheet 1 |
+| 3 | L03 Sequences II: linked lists, stacks, queues, deques | `02_Data_Structures/01c_LinkedList`, `01d_Stack_Queue` | algs4 §1.3 Stacks and Queues; ODS Ch 3 Linked Lists | Lab 1, Sheet 1 |
+| 4 | L04 Hashing I: chaining, load factor, universal hashing | `02_Data_Structures/01e_HashTable` | algs4 §3.4 Hash Tables; ODS Ch 5 Hash Tables | Lab 2, Sheet 2 |
+| 5 | L05 Hashing II: open addressing, probing, deletion, perfect hashing | `02_Data_Structures/01e_HashTable`, `A4_Randomized_Data_Structures` | algs4 §3.4; ODS Ch 5 | Lab 2, Sheet 2 |
+| 6 | L06 Sorting I: simple sorts, merge sort, the comparison lower bound | `03_Algorithms/02a_Sorting_Fundamentals`, `02b_Sorting_Advanced`, `02_Data_Structures/A3_DS_Lower_Bounds` | algs4 §2.1 Elementary Sorts, §2.2 Mergesort; ODS Ch 11 Sorting Algorithms | Lab 3, Sheet 3 |
+| 7 | L07 Sorting II: quicksort, heap sort, selection, radix sort | `03_Algorithms/02a_Sorting_Fundamentals` (quick sort), `02b_Sorting_Advanced` (non-comparison sorts) | algs4 §2.3 Quicksort, §2.5 Sorting Applications; ODS Ch 11 | Lab 3, Sheet 3 |
+| 8 | L08 Priority queues: binary heaps, decrease-key, binomial heaps | `02_Data_Structures/01f_Trees_Heaps` (heaps), `02b_DS_Variants_Advanced` (heap variants) | algs4 §2.4 Priority Queues; ODS Ch 10 Heaps | Lab 4, Sheet 4 |
+| 9 | L09 Search trees I: binary search trees and AVL trees | `03_Algorithms/05_Trees`, `07c_Advanced_Trees_Deep`, `02_Data_Structures/01f_Trees_Heaps` | algs4 §3.2 Binary Search Trees; ODS Ch 6 Binary Trees | Lab 5, Sheet 4 |
+| 10 | L10 Search trees II: (a,b)-trees, B-trees, and red–black trees as their binary form | `03_Algorithms/07c_Advanced_Trees_Deep` | algs4 §3.3 Balanced Search Trees, §6.2 B-trees; ODS Ch 9 Red-Black Trees, Ch 14 External Memory Searching | Lab 5, Sheet 5 |
+| 11 | L11 Graphs I: representations, BFS, DFS, topological order, strongly and biconnected components | `03_Algorithms/05b_Graphs_Internals`, `05c_Graphs_Fundamentals`, `04_Patterns_Templates/28_Topological_Sort_Pattern` | algs4 §4.1 Undirected Graphs, §4.2 Directed Graphs; Erickson Ch 5 Basic Graph Algorithms, Ch 6 Depth-First Search | Lab 6, Sheet 5 |
+| 12 | L12 Graphs II: shortest paths and minimum spanning trees | `03_Algorithms/05d_Graphs_Advanced_Algos` (Bellman–Ford), `14_Union_Find_DSU_Complete`, `12_Greedy_Algorithms_Complete` (graph greedy) | algs4 §1.5 Case Study: Union-Find, §4.3 Minimum Spanning Trees, §4.4 Shortest Paths; Erickson Ch 7 Minimum Spanning Trees, Ch 8 Shortest Paths | Lab 7, Sheet 6 |
+| 13 | L13 Design methods: greedy and dynamic programming | `03_Algorithms/12_Greedy_Algorithms_Complete`, `04a_DP_Internals`, `04b_DP_Fundamentals`, `14_Mental_Models/11_Greedy_vs_DP_Decision` | Erickson Ch 3 Dynamic Programming, Ch 4 Greedy Algorithms | Sheet 7 |
+| 14 | Review, project presentation, exam | — | — | Project, exam |
+
+**Books.** Free: *Algorithms, 4th Edition* by Sedgewick and Wayne (booksite algs4.cs.princeton.edu, Java), *Open Data Structures (in Java)* by Morin (opendatastructures.org, CC BY 2.5 Canada), *Algorithms* by Erickson (jeffe.cs.illinois.edu, 1st edition 2019, CC BY 4.0). Section and chapter numbers above were read from each book's own table of contents on 2026-11-30. TUM's main reference is Mehlhorn and Sanders, *Algorithms and Data Structures — The Basic Toolbox* (Springer, 2008); its chapter numbers were not checked, so it is cited without them.
+
+## Practice layer
+
+Problem sets are attached to the lecture that teaches the topic, not read as a separate path: `05_Problem_Solving`, `04_Patterns_Templates` and `20_Interview_Mastery/Problem_Sets_DSA` serve as additional exercises after the matching sheet. Graduate topics found in `03_Algorithms` (randomised algorithms, approximation and linear programming, FFT, game theory, NP-hardness in depth) belong to [M1-AALG](../../PROGRAMME.md) and are not part of this course.
+
+## Assessment
+
+| Part | Weight | How it is checked |
+| --- | --- | --- |
+| Labs 1–7 | 30% | Each lab has a grader that compiles and runs your Java; a lab counts when it prints `RESULT: ALL PASS` and you can explain the result |
+| Project | 20% | Graded with the course rubric |
+| Exam | 50% | 90 minutes, written, closed book, as in IN0007; questions in the style of the exercise sheets, with grading criteria |
+
+## Course files
+
+Lectures `lectures/L01_…`–`L13_…`; labs `labs/LAB1_…`–`LAB7_…`, each with a `labs/labN/` folder holding the Java starter, any provided classes and the Python grader `check_labN.py`; sheets `exercises/SHEET1_…`–`SHEET7_…` (Sheet 1 = L01–L03, 2 = L04–L05, 3 = L06–L07, 4 = L08–L09, 5 = L10–L11, 6 = L12, 7 = L13); `project/`; `exam/EXAM.md`. Authoring rules: [course_authoring_guide.md](../../TEMPLATES/course_authoring_guide.md).
