@@ -1,4 +1,4 @@
-> **Navigation**: [← B3-OS syllabus](../README.md) · Week 6 · Lecture: [L06 CPU scheduling](../lectures/L06_CPU_Scheduling.md) · Exercises: [Sheet 3, Part B](../exercises/SHEET3_part_L06.md) · Next: [Project: MLFQ scheduler](../project/PROJECT_MLFQ_Scheduler.md)
+> **Navigation**: [← B3-OS syllabus](../README.md) · Week 6 · Lecture: [L06 CPU scheduling](../lectures/L06_CPU_Scheduling.md) · Exercises: [Sheet 3, Part B](../exercises/SHEET3_Synchronisation_And_Scheduling.md#part-b--scheduling-l06) · Next: [Project: MLFQ scheduler](../project/PROJECT_MLFQ_Scheduler.md)
 
 # Lab 4 — A Scheduler Simulator
 

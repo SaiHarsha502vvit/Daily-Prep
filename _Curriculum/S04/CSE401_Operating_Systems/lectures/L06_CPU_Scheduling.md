@@ -1,4 +1,4 @@
-> **Navigation**: [← B3-OS syllabus](../README.md) · Week 6 · Lab: [Lab 4](../labs/LAB4_Scheduler_Simulator.md) · Exercises: [Sheet 3, Part B](../exercises/SHEET3_part_L06.md) · Project: [MLFQ scheduler](../project/PROJECT_MLFQ_Scheduler.md) · Previous: [L05](L05_Condition_Variables_Semaphores_And_Deadlock.md)
+> **Navigation**: [← B3-OS syllabus](../README.md) · Week 6 · Lab: [Lab 4](../labs/LAB4_Scheduler_Simulator.md) · Exercises: [Sheet 3, Part B](../exercises/SHEET3_Synchronisation_And_Scheduling.md#part-b--scheduling-l06) · Project: [MLFQ scheduler](../project/PROJECT_MLFQ_Scheduler.md) · Previous: [L05](L05_Condition_Variables_Semaphores_And_Deadlock.md)
 
 # L06 — CPU Scheduling
 
