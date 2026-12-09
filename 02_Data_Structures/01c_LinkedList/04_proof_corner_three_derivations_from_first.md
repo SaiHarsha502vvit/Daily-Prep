@@ -157,7 +157,7 @@ void insertAfter(Node prev, int data) {
 - "Delete head" collapses into "delete sentinel.next" — no special-case needed because `sentinel` is never the node being deleted.
 - "Empty list" means `sentinel.next == null` — but `sentinel` itself exists, so code that accesses `head.next` (now `sentinel.next`) never throws NPE.
 
-The case analysis shrinks from 4 branches to 1. Each eliminated branch is one fewer place for a pointer bug. In production code (Java's `LinkedList`, Linux kernel's `list_head`), sentinels are universal precisely because they convert a 4-case operation into a 1-case operation.
+The case analysis shrinks from 4 branches to 1. Each eliminated branch is one fewer place for a pointer bug. Production code uses the idea where it pays: the Linux kernel's `list_head` is a circular list whose head is a sentinel, so insertion and deletion need no end cases (Java's `LinkedList` does not use one; it keeps `first` and `last` references and null checks).
 
 **The cost.** One extra node of memory (~32 bytes on JVM). The tradeoff is always worth it — 32 bytes to eliminate an entire class of null-pointer bugs.
 

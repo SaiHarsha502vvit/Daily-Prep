@@ -167,7 +167,7 @@ T(n) = 2T(n/2) + n
      ≤ cn log n                      (if c ≥ 1)
 ```
 
-Choose c = 1 and n₀ = 1. The guess is confirmed: T(n) = O(n log n). ✓
+Choose c = 2 and n₀ = 2 (c = 1 fails the base case: T(1) = 1 but 1·1·log 1 = 0, so start at n₀ = 2, where T(2) = 4 ≤ 2·2·log 2 = 4). The guess is confirmed: T(n) = O(n log n). ✓
 
 **Step 3 — Prove lower bound**: Guess T(n) ≥ cn log n. Symmetric argument gives T(n) = Ω(n log n).
 
