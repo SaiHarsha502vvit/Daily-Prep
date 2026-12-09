@@ -242,8 +242,8 @@ public class MyMinHeap {
 
 <details><summary>Answer</summary>
 
-**Approach 1: Sequential Insertion `O(N log N)`**
-Inserting an element takes `O(log N)` because it might bubble _up_ from a leaf to the root. In a tree, the vast majority of nodes are at the bottom leaves. Therefore, most of the `N` elements you insert will have to bubble up through the entire height of the tree `O(log N)`. Summing this up gives `O(N log N)`.
+**Approach 1: Sequential Insertion `O(N log N)` in the worst case**
+Inserting an element takes `O(log N)` because it might bubble _up_ from a leaf to the root. In the worst case every insert does: if the priorities arrive in decreasing order, each new element is the new minimum and bubbles all the way up, which sums to `O(N log N)` (measured in [L08 §5](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L08_Priority_Queues_Binary_Heaps_And_Decrease_Key.md#5-building-a-heap-n-inserts-or-bottom-up-in-on): 17.95 comparisons per element at N = 1,000,000). For *random* input most inserts stop after a step or two (2.28 comparisons per insert, measured), so the average is `O(N)`, but only Floyd's `buildHeap` guarantees `O(N)` for every input.
 
 **Approach 2: Floyd's `buildHeap` `O(N)`**
 
