@@ -105,19 +105,20 @@ private int partition(int[] arr, int low, int high) {
 
 ### 1. Non-Transitive Comparator → `IllegalArgumentException`
 
-- **What breaks**: Java's `Arrays.sort()` / `Collections.sort()` use TimSort, which requires a *total order* (transitive, antisymmetric, consistent). A comparator that violates transitivity (i.e., `cmp(a,b)<0` AND `cmp(b,c)<0` BUT `cmp(a,c)>=0`) causes `IllegalArgumentException: Comparison method violates its general contract!` in Java 7+ (enabled by `-Djava.util.Arrays.useLegacyMergeSort=false`).
+- **What breaks**: Java's `Arrays.sort()` / `Collections.sort()` use TimSort, which requires a *total order* (transitive, antisymmetric, consistent). A comparator that violates transitivity (i.e., `cmp(a,b)<0` AND `cmp(b,c)<0` BUT `cmp(a,c)>=0`) causes `IllegalArgumentException: Comparison method violates its general contract!` in Java 7+ whenever TimSort notices the inconsistency (the old merge sort, which did not check, is used only if the JVM is started with `-Djava.util.Arrays.useLegacyMergeSort=true`).
 - **Common cause**: `return o1.score - o2.score` overflows when scores differ by more than `Integer.MAX_VALUE`. Use `Integer.compare(o1.score, o2.score)`.
 - **Fix**: Always use `Integer.compare()`, `Double.compare()`, or `Comparator.comparingInt()` — never subtract.
 
 ### 2. Quicksort O(n²) on Already-Sorted Input
 
 - **What breaks**: Naïve quicksort that always picks the last (or first) element as pivot degrades to O(n²) on sorted/reverse-sorted arrays — every partition produces one empty subarray.
-- **Real incident**: Java's `Arrays.sort()` used a Bentley-McIlroy 3-way quicksort before Java 7. Pivot selection bugs caused O(n²) on pathological inputs, allowing DoS via crafted HTTP query parameters (sorted by the JVM's string sort).
-- **Fix**: Java now uses DualPivotQuicksort (median-of-nine for large arrays) and TimSort for Object arrays. For custom sorts, use random pivot or median-of-three.
+- **Why**: with the last (or first) element as pivot on sorted input, every partition puts n−1 elements on one side and none on the other, so the comparisons add up to (n−1) + (n−2) + … + 1 = n(n−1)/2.
+- **Also quadratic on all-equal input**: the `partition` above sends only elements `< pivot` to the left, so when every element is equal everything goes right and the split is again n−1 / 0. Three-way partitioning fixes this.
+- **Fix**: use a random pivot or median-of-three. Java's `Arrays.sort(int[])` is a dual-pivot quicksort that chooses its pivots from sampled elements, and `Arrays.sort(Object[])` uses TimSort.
 
 ### 3. Stable vs Unstable Sort — Silent Ordering Bug
 
-- **What breaks**: `Arrays.sort(int[])` is unstable (DualPivotQuicksort). If you sort an array of objects by one key and later sort by another, the relative order of ties from the first sort is NOT preserved.
+- **What breaks**: a quicksort like the one above (or heap sort) is unstable; `Arrays.sort(int[])` is a quicksort too, but equal ints are indistinguishable, so it cannot matter there. With objects: if you sort an array of objects by one key and later sort by another, the relative order of ties from the first sort is NOT preserved.
 - **Example**: Sort employees by department (stable), then sort by salary (unstable) → employees within the same salary band are no longer in department order.
 - **Fix**: `Arrays.sort(Object[])` IS stable (TimSort). For primitives needing stable sort, box to `Integer[]` or sort indices instead.
 

@@ -45,8 +45,9 @@ private int partition(int[] arr, int low, int high) {
     return i + 1;
 }
 
-// TIME: O(n) average, O(n²) worst
-// SPACE: O(1)
+// TIME: O(n) average for distinct keys, O(n²) worst; with many equal keys this <= partition
+//       is quadratic too (all-equal input), so use a 3-way partition there
+// SPACE: O(log n) expected recursion stack, O(n) worst (O(1) if written as a loop)
 ```
 
 ## Count Inversions (Modified Merge Sort)

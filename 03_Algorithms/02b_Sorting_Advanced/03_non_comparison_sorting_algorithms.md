@@ -63,6 +63,8 @@ public int[] countingSort(int[] arr) {
 CONCEPT:
 Sort by individual digits, from least significant to most significant.
 Uses counting sort as a subroutine.
+As written, for NON-NEGATIVE ints only (a negative digit indexes count[] out
+of bounds); shift by the minimum first, or treat the sign separately.
 
 TIME: O(d * (n + k)) where d = number of digits, k = base
 SPACE: O(n + k)

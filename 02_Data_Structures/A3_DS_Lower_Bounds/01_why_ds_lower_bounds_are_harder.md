@@ -66,7 +66,7 @@ The art of DS lower-bound proving lies in choosing the right model: powerful eno
 - A **decision tree** has one leaf per possible output; its height is the worst-case number of comparisons.
 - Sorting `n` items has `n!` outcomes → height ≥ log₂(n!) = **Ω(n log n)**.
 - Searching a sorted array has `n + 1` outcomes → **Ω(log n)**.
-- Heaps and BSTs therefore cannot beat O(log n) for their comparison-based operations.
+- Searching a comparison-based BST therefore cannot beat O(log n). A priority queue cannot have both insert and delete-min in o(log n), because n inserts followed by n delete-mins would sort faster than n log n.
 
 **3. The real-world analogy:** **Twenty Questions**: each yes/no question can at most halve the candidates, so identifying one of 2²⁰ items needs about 20 questions.
 

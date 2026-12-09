@@ -39,16 +39,16 @@ Every comparison sort can be modeled as a **binary decision tree**: each interna
 2. A binary tree of height h has **at most 2ʰ leaves**.
 3. So h ≥ log₂(n!) ≥ (n/2)·log₂(n/2) = **Ω(n log n)**.
 
-**Consequence**: Merge sort and heap sort are **asymptotically optimal** among all comparison sorts. No new algorithm can beat Θ(n log n) in the worst case — the lower bound is proved.
+**Consequence**: Merge sort and heap sort are **asymptotically optimal** among all comparison sorts. No new comparison sort can beat Θ(n log n) in the worst case — the lower bound is proved.
 
-Sub-linear sorts (counting, radix, bucket) avoid this bound by exploiting value ranges rather than comparisons.
+Linear-time sorts (counting, radix, bucket) avoid this bound by exploiting value ranges rather than comparisons.
 
 > Full proofs: [A1 — Algorithm Correctness](../A1_Correctness_Proofs.md) | [A3 — Lower Bounds](../A3_Lower_Bounds_And_NP.md)
 
 - 📎 **Reference Anchor**: [OpenJDK TimSort](https://github.com/openjdk/jdk/blob/master/src/java.base/share/classes/java/util/TimSort.java) · [DualPivotQuicksort](https://github.com/openjdk/jdk/blob/master/src/java.base/share/classes/java/util/DualPivotQuicksort.java)
 - **Invariant learned**: `Arrays.sort(Object[])` uses TimSort (stable, O(n log n), min-run 32 elements for Insertion Sort threshold); `Arrays.sort(int[])` uses Dual-Pivot Quicksort (in-place, cache-friendly, no stability guarantee). The split is deliberate: object arrays need stability for `Comparable`/`Comparator` contracts; primitive arrays can sacrifice stability for speed.
 - **Local rewrite**: the "decision tree Ω(n log n)" proof in this chapter's Proof Corner shows *why* TimSort can't beat n log n on the worst case, even though it is O(n) on already-sorted data (run detection).
-- **Constraint warning**: `Arrays.sort()` on an array of objects with a non-transitive `Comparator` throws `IllegalArgumentException` in Java 7+ (TimSort's merge step requires the total order invariant).
+- **Constraint warning**: `Arrays.sort()` on an array of objects with a non-transitive `Comparator` may throw `IllegalArgumentException` in Java 7+ (TimSort's merge step requires the total order invariant).
 
 ---
 

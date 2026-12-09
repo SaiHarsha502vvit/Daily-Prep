@@ -92,7 +92,8 @@ private void heapify(int[] arr, int n, int i) {
 }
 
 // TIME:  O(n log n) always
-// SPACE: O(1) - in-place
+// SPACE: in-place (O(1) extra array space); the recursive heapify uses O(log n) stack,
+//        or O(1) if written as a loop
 // STABLE: No
 
 // BEST FOR: When O(n log n) guaranteed needed, limited memory

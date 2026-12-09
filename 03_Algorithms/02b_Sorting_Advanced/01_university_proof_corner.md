@@ -32,14 +32,14 @@ When `k = O(n)`, this is **O(n)** — strictly faster than any comparison sort. 
 
 The deterministic quicksort can hit O(n²) on sorted input — an adversary can always construct the worst case. By picking the pivot uniformly at random:
 
-**Claim**: Pr[elements A[i] and A[j] are ever compared] = **2 / (j - i + 1)**.
+**Claim**: if z_i and z_j are the i-th and j-th smallest elements (i < j), Pr[z_i and z_j are ever compared] = **2 / (j - i + 1)**.
 
-Two elements are compared iff one is the pivot before any element strictly between them. In the set S = {A[i], A[i+1], ..., A[j]} of size (j - i + 1), the first pivot chosen from S is equally likely to be any element, so Pr[it's A[i] or A[j]] = 2 / (j - i + 1).
+Two elements are compared iff one of them is chosen as pivot before any element strictly between them in sorted order. In the set S = {z_i, z_(i+1), ..., z_j} of size (j - i + 1), the first pivot chosen from S is equally likely to be any element of S, so Pr[it's z_i or z_j] = 2 / (j - i + 1).
 
 ```
 Expected total comparisons
   = Σᵢ<ⱼ 2 / (j - i + 1)
-  = 2n · H(n)        (H(n) = harmonic number = Θ(log n))
+  ≤ 2n · H(n)        (H(n) = harmonic number = Θ(log n); the exact value is 2(n+1)·H(n) − 4n)
   = O(n log n)
 ```
 
