@@ -1,10 +1,10 @@
-> **Navigation**: [← B2-ADS syllabus](../README.md) · Weeks 8–9 · Lectures: [L08 Priority queues](../lectures/L08_Priority_Queues_Binary_Heaps_And_Decrease_Key.md), L09 (search trees I) · Labs: [Lab 4](../labs/LAB4_Priority_Queues.md), Lab 5
+> **Navigation**: [← B2-ADS syllabus](../README.md) · Weeks 8–9 · Lectures: [L08 Priority queues](../lectures/L08_Priority_Queues_Binary_Heaps_And_Decrease_Key.md), [L09 Search trees I](../lectures/L09_Binary_Search_Trees_And_AVL_Trees.md) · Labs: [Lab 4](../labs/LAB4_Priority_Queues.md), [Lab 5](../labs/LAB5_Balanced_Search_Trees.md)
 
 # Exercise Sheet 4 — Priority Queues and Search Trees
 
 **How to use this sheet.** Work on paper first. Each exercise names the learning outcome it tests (numbers refer to the [syllabus](../README.md): outcome 5 is implementing a binary heap with decrease-key and explaining when a different priority queue pays off, outcome 1 is analysis, outcome 10 is comparing by counted operations) and its difficulty: ★ warm-up, ★★ core, ★★★ exam-level. Solutions are in the collapsed blocks; the grading notes say what earns full, partial and no credit, which is how the exam is marked. Every computed answer in Part A is reproduced by [`../labs/lab4/sheet4a_check.py`](../labs/lab4/sheet4a_check.py) (`python sheet4a_check.py`). All heaps are **min-heaps in 0-based arrays**: children of position i are 2i + 1 and 2i + 2. A comparison is one test "a < b" between two priorities.
 
-**Part A** below covers lecture L08. **Part B** (lecture L09: binary search trees and AVL trees) is written together with lecture L09.
+**Part A** below covers lecture L08; **Part B** covers lecture L09 and is at the end.
 
 ---
 
@@ -123,3 +123,104 @@ The best d grows with m / n, because decreases get cheaper with larger d while e
 </details>
 
 **Grading.** Full: (a) with the carry trace and the link count, (b) with the sequence, and both the counting argument and the potential argument in (c). Partial: results right but (c) argued only by example. None: claiming that every insert costs O(1) in the worst case.
+
+---
+
+## Part B — Binary search trees and AVL trees (L09)
+
+Every computed answer in this part is reproduced by [`../labs/lab5/Sheet45Check.java`](../labs/lab5/Sheet45Check.java) (`javac DemoL09.java DemoL10.java Sheet45Check.java && java Sheet45Check`, run in `labs/lab5/`). Trees are written `(left key right)`, a leaf as its key, an empty subtree as a dot. Heights are counted in edges (empty tree −1, single node 0).
+
+### Exercise B1 ★ — Binary search tree by hand (outcome 6; L09 §2)
+
+Insert the keys 41, 20, 65, 11, 29, 50, 91, 32, 72, 99, in this order, into an empty binary search tree. (a) Draw the tree and give its height. (b) How many comparisons does a search for 72 need, and how many a search for 33 (which is absent)? (c) Delete 20, then delete 41 from the result. Which deletion case is each, and what does the tree look like after each?
+
+<details><summary>Solution</summary>
+
+(a) The tree is **((11 20 (. 29 32)) 41 (50 65 (72 91 99)))**: root 41; left child 20 with children 11 and 29, where 29 has the right child 32; right child 65 with children 50 and 91, where 91 has children 72 and 99. Height **3**.
+
+(b) Search for 72 follows 41, 65, 91, 72: **4 comparisons**. Search for 33 follows 41, 20, 29, 32 and then finds an empty right subtree of 32: **4 comparisons**, and 33 would become the right child of 32.
+
+(c) Node 20 has **two children** (11 and 29). Its successor is the smallest key of its right subtree, which is 29 itself (29 has no left child). Copy 29 into the node and remove the old node 29, which has one child (32), so 32 takes its place: **((11 29 32) 41 (50 65 (72 91 99)))**, found with 3 comparisons. Node 41, the root, again has two children; its successor is 50 (go right to 65, then left to 50), a leaf. Copy 50 into the root and unlink the leaf: **((11 29 32) 50 (. 65 (72 91 99)))**, height 3.
+
+</details>
+
+**Grading.** Full: the tree, both comparison counts, and both deletions with the right successor named. Partial: correct tree and counts, but the deletion of 20 done with the predecessor 11 (a valid tree, but not the rule taught; give credit if the choice is stated and the result is a correct search tree). None: deleting a node with two children by moving one child up without checking the other subtree.
+
+---
+
+### Exercise B2 ★★ — Insertion orders and shapes (outcome 6 and 1; L09 §3)
+
+A binary search tree is built by inserting the keys 1, 2, 3, 4 in some order, so there are 4! = 24 orders. (a) For how many orders is the height 3 (the tree has no branching), and why is the answer 2ⁿ⁻¹ for n keys? (b) What is the mean height over the 24 orders? (c) Use I(n) = 2(n + 1)Hₙ − 4n for the expected total depth of a random BST and compare it with the mean total depth over the 24 orders.
+
+<details><summary>Solution</summary>
+
+(a) Height 3 with four nodes means every node has at most one child. The root, the first key inserted, must then be the smallest or the largest key (otherwise it has keys on both sides and two children): 2 choices. The remaining three keys, in their relative order, must again form such a tree: 2 choices for the next, and so on, with 1 choice for the last key. That gives 2 · 2 · 2 · 1 = **8 = 2³ orders**; the program lists them: each of the 8 height-3 shapes arises from exactly one order. For n keys the count is 2ⁿ⁻¹.
+
+(b) 16 orders give height 2 and 8 give height 3: mean height (16 · 2 + 8 · 3)/24 = 56/24 = **7/3 ≈ 2.333**.
+
+(c) H₄ = 25/12, so I(4) = 2 · 5 · 25/12 − 16 = 29/6 ≈ **4.833**. Enumerating the 24 orders gives the mean total depth 4.8333…, equal to the formula (the program prints both; for n = 3 and n = 5 they agree too: 2.667 and 7.4). Dividing by n = 4 gives an average depth of 1.21 per node.
+
+</details>
+
+**Grading.** Full: all three parts, with the argument for 2ⁿ⁻¹ in (a). Partial: the numbers right but (a) without justification, or (c) computed by the formula only. None: answering (a) with "the sorted orders" (only 2 of the 8).
+
+---
+
+### Exercise B3 ★★ — AVL insertions (outcome 6; L09 §5, §6)
+
+Insert 10, 20, 30, 40, 50, 25, 5, 4, 3, in this order, into an empty AVL tree. After each insertion that triggers a rebalancing step, name the lowest unbalanced node, the case (LL, RR, LR or RL), the rotations used, and the tree afterwards. Give the number of rebalancing steps, the number of single rotations and the final height.
+
+<details><summary>Solution</summary>
+
+- Insert 10, 20: no imbalance (the tree is (. 10 20)).
+- **Insert 30**: node 10 has balance −2, its right child 20 is right-heavy: **RR**, single left rotation. Tree **(10 20 30)**.
+- Insert 40: no step, tree (10 20 (. 30 40)).
+- **Insert 50**: node 30 has balance −2 (right child 40 is right-heavy): **RR**, left rotation. Tree **(10 20 (30 40 50))**.
+- **Insert 25**: it goes right of 20, left of 40, left of 30. The lowest unbalanced node is the root 20 (left height 0, right height 2); its right child 40 has the taller side on the left: **RL**, two rotations (right at 40, then left at 20). Tree **((10 20 25) 30 (. 40 50))**.
+- Insert 5: no step (it becomes the left child of 10).
+- **Insert 4**: node 10 has left child 5, which has the left child 4: balance +2, **LL**, right rotation at 10. The subtree becomes (4 5 10) and the tree **(((4 5 10) 20 25) 30 (. 40 50))**.
+- **Insert 3**: node 20 now has balance +2 (left height 2, right height 0) and its left child 5 is left-heavy: **LL**, right rotation at 20. Tree **(((3 4 .) 5 (10 20 25)) 30 (. 40 50))**.
+
+Total: **5 rebalancing steps, 6 single rotations** (the RL step counts two), **final height 3**. No insertion needed more than one step.
+
+</details>
+
+**Grading.** Full: all five steps with the right node and case, the rotation counts and the final tree. Partial: the final tree right with some cases misnamed, or the count of steps given as the count of rotations. None: rebalancing at the parent of the new leaf instead of the lowest node with balance ±2.
+
+---
+
+### Exercise B4 ★★★ — A deletion that needs two steps (outcome 6; L09 §4, §6)
+
+The Fibonacci tree T(4) = **((((0 1 .) 2 3) 4 (5 6 .)) 7 ((8 9 .) 10 11))** is the smallest AVL tree of height 4 (12 nodes; T(h) has T(h − 1) as left and T(h − 2) as right subtree). (a) Delete the key 10, using the successor for a node with two children, and rebalance on the way up. Give each rebalancing step. (b) What is the height afterwards, and why did the second step become necessary? (c) By L09 §6, the worst deletion from T(h) needs ⌊h/2⌋ steps for h ≤ 17: how many steps does this predict for T(16), and what does the contrast with insertion show?
+
+<details><summary>Solution</summary>
+
+(a) Node 10 has two children (the subtree (8 9 .) and the leaf 11). Its successor is 11: copy it into the node and remove the leaf 11. The node (now holding 11) has the left subtree (8 9 .) of height 1 and no right subtree: balance +2, and its left child 9 is left-heavy: **LL, one right rotation** gives (8 9 11), of height 1. This was step 1; the right subtree of 7 had height 2 before and has height 1 now. Node 7 has the left subtree T(3) of height 3 and the right subtree of height 1: balance +2, and its left child 4 has the taller side on the left (subtree 2 of height 2 against subtree 5 of height 1): **LL, one right rotation at 7**, step 2. The result is **(((0 1 .) 2 3) 4 ((5 6 .) 7 (8 9 11)))**.
+
+(b) The height is now **3** (it was 4). The first rotation did not restore the height of its subtree: that subtree lost one level (height 2 to 1), and a loss of height is passed to the parent, whose balance then breaks. This is the difference from insertion, where the repaired subtree regains its old height and the walk up can stop.
+
+(c) ⌊16/2⌋ = **8 steps** (measured in L09 §6: 8 for h = 16 and h = 17) for a tree of 4,180 nodes, against at most 1 for any insertion. The rotations on the way up each cost O(1), so the total is O(h) = O(log n), but it is not O(1).
+
+</details>
+
+**Grading.** Full: both steps with the node, the case and the resulting tree, the height 3 and the reason in (b). Partial: the final tree right but the steps not identified, or (b) without the propagation argument. None: deleting the key by unlinking it and rebalancing only at its parent (the second imbalance is missed).
+
+---
+
+### Exercise B5 ★★★ — The height bound and the one-step lemma (outcome 6; L09 §4, §6)
+
+(a) Let N(h) be the fewest nodes of an AVL tree of height h, N(0) = 1, N(1) = 2, N(h) = N(h − 1) + N(h − 2) + 1. With φ = (1 + √5)/2, φ² = φ + 1, prove N(h) ≥ φʰ⁺¹ − 1 and conclude h ≤ log_φ(n + 1) − 1 for every AVL tree with n nodes. (b) Evaluate the bound for n = 1,000 and n = 1,000,000, and compare with the height of a perfect tree. (c) Prove that after an insertion that makes a node x unbalanced on the left, in the case that the left child c has its taller subtree on the outside (LL), a single right rotation at x gives a subtree whose height equals the height of x's subtree before the insertion.
+
+<details><summary>Solution</summary>
+
+(a) *Base:* N(0) = 1 ≥ φ − 1 = 0.618 and N(1) = 2 ≥ φ² − 1 = 1.618. *Step* (h ≥ 2, assuming the claim for h − 1 and h − 2): N(h) = N(h−1) + N(h−2) + 1 ≥ (φʰ − 1) + (φʰ⁻¹ − 1) + 1 = φʰ⁻¹(φ + 1) − 1 = φʰ⁺¹ − 1, using φ + 1 = φ². An AVL tree of height h and n nodes has n ≥ N(h) ≥ φʰ⁺¹ − 1, so φʰ⁺¹ ≤ n + 1 and **h ≤ log_φ(n + 1) − 1**.
+
+(b) n = 1,000: log_φ(1001) − 1 = **13.36**, so h ≤ 13, and 13 is attained (N(13) = 986 ≤ 1,000 < N(14) = 1,596); a perfect tree has height ⌈log₂ 1001⌉ − 1 = 9, so no tree of 1,000 nodes has height below 9. n = 10⁶: log_φ(10⁶ + 1) − 1 = **27.71**, so h ≤ **27**, attained (N(27) = 832,039 ≤ 10⁶ < N(28)); the perfect tree has 19. Every AVL tree of a million keys therefore has height between 19 and 27.
+
+(c) Before the insertion x had height h + 2: its left subtree had height h + 1 and its right subtree height h (the right subtree is untouched and the new balance is +2, so it is exactly h; then the left was h + 1 before, otherwise x would have been unbalanced earlier or the left height would not have grown). After the insertion c has height h + 2, and in the LL case c.left has height h + 1 and c.right has height h (it cannot be h + 1: then c's height would not have grown because of this insertion). The right rotation at x makes c the root; x gets c.right (height h) and its old right subtree (height h) as children, so x has height h + 1, and c has the children c.left (h + 1) and x (h + 1): **height h + 2**, the height of x's subtree before the insertion. No ancestor can notice a change, so no further rebalancing is needed.
+
+</details>
+
+**Grading.** Full: the induction with the base case and the use of φ² = φ + 1, the two numeric bounds, and the height computation in (c). Partial: (a) proved without the base case, or (c) argued for the LL case without justifying the heights of c's children. None: quoting "1.44 log₂ n" without a derivation.
+
+---

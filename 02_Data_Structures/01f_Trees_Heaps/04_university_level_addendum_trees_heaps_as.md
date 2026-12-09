@@ -27,7 +27,7 @@ AVL trees add **balance invariants** on top of BST:
 |---|---|---|
 | **A1 — BST ordering (inherited)** | All BST invariants | Lookup correctness broken |
 | **A2 — Balance factor** | For every node `n`: `\|height(n.left) - height(n.right)\| ≤ 1` | Lookup degrades to O(n) if balance lost |
-| **A3 — Height bound** | `h ≤ 1.44 × log₂(n + 2) - 0.328` | Re-derivation needed if violated |
+| **A3 — Height bound** | `h ≤ 1.4405 × log₂(n + 2) - 1.3277` (h in edges; counting the nodes on the longest path instead gives the constant -0.3277) | Re-derivation needed if violated |
 
 The height bound A3 is the key theoretical result: an AVL tree with n nodes has height at most `~1.44 × log₂(n)`. The proof (by induction on height) is below.
 
@@ -73,8 +73,8 @@ The B-tree invariants B2 and B3 are what make B-trees optimal for disk: each acc
 
 ```
 Base cases:
-  h = 0: n = 1 (single node); bound: 1.44 × log₂(1+2) - 0.328 = 1.44 × 1.585 - 0.328 ≈ 1.95 ≥ 0. ✓
-  h = 1: n ≥ 2; bound: 1.44 × log₂(2+2) - 0.328 = 1.44 × 2 - 0.328 ≈ 2.55 ≥ 1. ✓
+  h = 0: n = 1 (single node); bound: 1.4405 × log₂(1+2) - 1.3277 = 1.4405 × 1.585 - 1.3277 ≈ 0.96 ≥ 0. ✓
+  h = 1: n ≥ 2; bound: 1.4405 × log₂(2+2) - 1.3277 = 1.4405 × 2 - 1.3277 ≈ 1.55 ≥ 1. ✓
 
 Inductive step:
   Assume true for h-1 and h-2.
@@ -84,10 +84,10 @@ Inductive step:
 
 Fibonacci growth: F(k) ≈ φ^k / √5 where φ = (1+√5)/2 ≈ 1.618.
 So F(h+3) ≈ φ^(h+3) / √5.
-Solving for h: h ≤ log_φ(n × √5) - 3 ≈ 1.44 × log₂(n) - 3.63.
+Solving for h: h ≤ log_φ(√5 × (n+1)) - 3 ≈ 1.44 × log₂(n+1) - 1.33.
 ```
 
-This is the formal derivation of the AVL height bound. Practical consequence: an AVL tree with 10⁶ nodes has height ≤ 30, so every operation is at most 30 pointer chases — a 16× improvement over the worst-case O(n) for an unbalanced BST.
+This is the formal derivation of the AVL height bound. Practical consequence: an AVL tree with 10⁶ nodes has height at most 27 (measured in L09), so every operation follows at most 28 nodes — against up to 10⁶ for a degenerate BST.
 
 ### Red-Black Height Bound
 
