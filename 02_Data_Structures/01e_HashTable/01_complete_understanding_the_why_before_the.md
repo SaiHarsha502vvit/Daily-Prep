@@ -64,15 +64,15 @@ map.put("Alice", 85);
 
 **Step by Step:**
 
-1. Compute hash: `"Alice".hashCode()` → `63650081`
-2. Reduce to index: `63650081 % 16` → `1` (16 = default capacity)
-3. Store at `buckets[1]`: `("Alice", 85)`
+1. Compute hash: `"Alice".hashCode()` → `63350368`
+2. Spread and mask: `h ^ (h >>> 16)` = `63350182`, then `& 15` → `6` (16 = default capacity)
+3. Store at `buckets[6]`: `("Alice", 85)`
 
-**Retrieval:** `map.get("Alice")` → hash → `1` → go to `buckets[1]` → found! Return `85`. Time: **O(1)**.
+**Retrieval:** `map.get("Alice")` → hash → `6` → go to `buckets[6]` → found! Return `85`. Time: **O(1)**.
 
 ⚠️ **Collision handling:**
 
-- **Java 8+:** If chain length > 8 → convert to **Red-Black Tree** → O(log n) worst case
+- **Java 8+:** When a chain reaches 8 entries and the table has at least 64 buckets → convert to **Red-Black Tree** (in a smaller table the table doubles instead) → O(log n) worst case if the keys are `Comparable`
 - **Before Java 8:** Always linked list → O(n) worst case
 
 ## Why O(1) Is True — and the Honest Conditions Under Which It's a Lie
@@ -87,7 +87,7 @@ Why is average chain length α? If you spread n keys across m buckets and the ha
 - α = 5 → average 5 per bucket → every lookup scans ~5 → still constant, but 5× slower.
 - α = n (one bucket, everything collides) → one chain of length n → **O(n).** The hash table has degenerated into a linked list.
 
-**This is why resizing exists and isn't optional.** Java's HashMap watches α and, when it crosses **0.75**, doubles the bucket count and rehashes every entry into the bigger table. Doubling halves α, pulling chains back down to ~1. That rehash costs O(n) — but it happens rarely (only at 0.75, 1.5×0.75, …), so amortized over all the insertions it adds only O(1) per insert. (Exact same doubling/amortization argument as the dynamic array — [memory foundations](../01a_Memory_Foundations.md).) **Keeping α bounded is the whole job; lose that and O(1) evaporates.**
+**This is why resizing exists and isn't optional.** Java's HashMap watches α and, when it crosses **0.75**, doubles the bucket count and rehashes every entry into the bigger table. Doubling halves α, pulling chains back down to ~1. That rehash costs O(n) — but it happens rarely (for a table that starts at 16 buckets: when the 13th, 25th, 49th, … entry arrives), so amortized over all the insertions it adds only O(1) per insert. (Exact same doubling/amortization argument as the dynamic array — [memory foundations](../01a_Memory_Foundations.md).) **Keeping α bounded is the whole job; lose that and O(1) evaporates.**
 
 **Now the honest part — O(1) is a probabilistic claim, and it has enemies:**
 
@@ -95,7 +95,7 @@ Why is average chain length α? If you spread n keys across m buckets and the ha
 
 2. **An adversary can force the worst case (HashDoS).** If keys come from untrusted input (HTTP form fields, JSON keys) and the attacker knows your hash function, they can craft thousands of keys that *all hash to the same bucket* — turning your O(1) map into an O(n) chain and your O(n) request-processing loop into O(n²). This was a real, weaponized CVE across web frameworks around 2011. Two defenses, both shipped in production:
    - **Randomized/seeded hashing** so the attacker can't predict the bucket (used in many language runtimes).
-   - **Treeify the bucket** — Java 8's fix: when a single chain exceeds 8 entries, convert that bucket from a linked list to a **red-black tree**, capping the worst case at **O(log n)** per bucket instead of O(n). So Java's true worst case is O(log n), not O(n), specifically because the designers refused to trust the uniformity assumption.
+   - **Treeify the bucket** — Java 8's fix: when a single chain reaches 8 entries and the table has at least 64 buckets (a smaller table doubles instead), convert that bucket from a linked list to a **red-black tree**. With `Comparable` keys this caps the worst case at **O(log n)** per bucket instead of O(n); with keys that are not `Comparable` a tree bin still has to be searched exhaustively, so the worst case stays O(n). Java's worst case is better than O(n) only for `Comparable` keys, and only because the designers refused to trust the uniformity assumption.
 
 > **State it precisely, the way a staff engineer would:** hash-table operations are **O(1) _expected_, amortized over resizes, _assuming_ the hash function distributes keys uniformly across buckets.** Every word in that sentence is load-bearing. "Expected" (not guaranteed — depends on key distribution), "amortized" (individual inserts can trigger an O(n) resize), "assuming uniform" (a bad hashCode or an adversary breaks it). The interview answer "O(1)" is the *headline*; this sentence is the *article*.
 
@@ -202,7 +202,7 @@ For any fixed `h`, an adversary who knows `h` can construct `n` keys `k₁, ...,
 - `put` of all n keys: O(n) per insert (chain traversal) → O(n²) total
 - `get` of any key: O(n) worst case
 
-This is the **HashDoS attack** — demonstrated in 2011 against PHP, Python, Ruby, Java (pre-7u6), and ASP.NET. A single HTTP request with crafted keys consumed minutes of CPU.
+This is the **HashDoS attack** — demonstrated in 2011 against PHP, Python, Ruby, Java, and ASP.NET. A single HTTP request with crafted keys consumed minutes of CPU.
 
 ### Why Universal Hashing Defeats the Adversary
 
@@ -215,7 +215,7 @@ This is the **HashDoS attack** — demonstrated in 2011 against PHP, Python, Rub
 
 So expected lookup = O(1) **regardless of input** — the adversary cannot construct a worst case because they cannot predict the random `a, b`.
 
-**In practice**: Java 7u6+, Python 3.3+, Ruby 1.9+ all randomize the hash seed per JVM/process. This is universal hashing against an external adversary — and the only reason HashDoS is no longer a single-request DoS.
+**In practice**: CPython randomizes the string-hash seed per process (`hash('Alice')` differs from run to run; checked on 3.13), which is the same idea as drawing a random member of a hash family. Java's `String.hashCode()` is fixed by its specification, and the JDK 8 `HashMap` has no hash seed (checked in its source); it relies on tree bins to limit the damage instead.
 
 > Full proofs: [A4 — Randomized Data Structures](../A4_Randomized_Data_Structures.md) · [A2 — DS Complexity](../A2_DS_Complexity_FirstPrinciples.md)
 

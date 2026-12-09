@@ -69,7 +69,7 @@ public class MyHashMap {
             }
             current = current.next;
         }
-        return -1;  // Not found
+        return -1;  // Not found (so a stored value of -1 cannot be told apart from absent: containsKey would be false)
     }
 
     // REMOVE - O(1) average
@@ -127,12 +127,12 @@ Hash tables are battle-tested, but they have sharp edges in production. These fa
 
 **Mechanism:** An attacker submits keys designed to produce the same hash bucket. In Java's original `HashMap`, all colliding keys land in the same chain → every `get()` degenerates to O(n). With enough crafted keys, an attacker can freeze a server by forcing it into O(n²) hash lookups per request.
 
-**Root Cause:** Before JDK 7u6 (2012), `String.hashCode()` was deterministic with no per-JVM randomization. The same string always produced the same hash, so an attacker could pre-compute colliding keys.
+**Root Cause:** `String.hashCode()` is deterministic by specification (and has no seed in JDK 8, checked in its source). The same string always produces the same hash, so an attacker can pre-compute colliding keys, for example any concatenation of the blocks `"Aa"` and `"BB"`.
 
 > [!TIP]
-> **Fix:** JDK 8 switched to a randomized hash seed (`-XX:StringTableSize` or the internal `hashSeed` in `Hashtable`). Each JVM instance computes a random seed at startup, making pre-computed collisions useless.
+> **Fix:** JDK 8's `HashMap` has no hash seed. It turns a long bin into a red-black tree (bins of at least 8 nodes in a table of at least 64 buckets), which gives O(log n) lookups only when the keys are `Comparable`. For untrusted keys, also limit the number of keys per request and mix a secret random salt into the hash yourself.
 
-**Debugging:** Use `-XX:+PrintStringTableStatistics` to monitor string table size; `jmap -histo:live <pid>` to spot abnormally large bucket chains. CPU spike with no obvious code cause → suspect hash collision DoS.
+**Debugging:** In a test or a debugger, read `HashMap.table` (by reflection) and look for a bin with thousands of nodes. CPU spike with no obvious code cause → suspect hash collision DoS.
 
 ### Failure 2: HashMap Resize Storm
 
@@ -141,9 +141,9 @@ Hash tables are battle-tested, but they have sharp edges in production. These fa
 **Root Cause:** Failing to pre-size the HashMap when the expected size is known. Each resize doubles capacity and re-hashes every entry — an O(n) operation that blocks the thread.
 
 > [!TIP]
-> **Fix:** Pre-size: `new HashMap<>(expectedSize / 0.75 + 1)` or Guava's `Maps.newHashMapWithExpectedSize(1000)`. This allocates the correct capacity upfront, avoiding all resizes.
+> **Fix:** Pre-size: `new HashMap<>((int) (expectedSize / 0.75) + 1)` or Guava's `Maps.newHashMapWithExpectedSize(1000)`. This allocates the correct capacity upfront, avoiding all resizes.
 
-**Debugging:** `jstack <pid>` during a spike will show threads in `HashMap.resize()` or `TransferData`. Add `-XX:HashMapInitCapacity=<N>` logging. Profile with `async-profiler` to find which `put()` calls dominate.
+**Debugging:** `jstack <pid>` during a spike will show threads in `HashMap.resize()`. Profile with `async-profiler` to find which `put()` calls dominate.
 
 ### Failure 3: WeakHashMap Entry Resurrection
 
@@ -165,6 +165,7 @@ map.put(new Key("session_1"), new Value(keyRef -> { /* captures key! */ }));
 ```java
 Map<Integer, String> map = new HashMap<>();
 map.put(1, "one");
+map.put(2, "two");   // with a single entry the loop ends quietly; with two it throws
 for (Map.Entry<Integer, String> e : map.entrySet()) {
     map.remove(e.getKey()); // throws CME!
 }
@@ -177,23 +178,17 @@ for (Map.Entry<Integer, String> e : map.entrySet()) {
 
 ---
 
-**Challenge (Real-World Reasoning):** In 2011, the hash collision DoS attack forced Java (and Ruby, PHP, Python) to switch to randomized hash seeds. Explain WHY this fix works, WHY it was necessary, and what the trade-off was. What other design decisions in `HashMap` (Java 8+) help mitigate similar attacks today?
+**Challenge (Real-World Reasoning):** In 2011, the hash collision DoS attack led runtimes such as CPython to randomize their hash seeds and JDK 8 to add tree bins. Explain WHY this fix works, WHY it was necessary, and what the trade-off was. What other design decisions in `HashMap` (Java 8+) help mitigate similar attacks today?
 
 <details><summary>Answer</summary>
 
-**Why randomized seeds work:** Before randomization, `hash("foo")` was always the same integer across all JVMs. An attacker could pre-compute 100,000 strings that all hash to the same bucket and submit them as request parameters. Each lookup degenerates to O(n) → total O(n²) per request → server freeze. With a random seed S added to the hash (`hash = S ^ stringHashCode`), the attacker cannot pre-compute collisions — each JVM has a different S, so their colliding keys scatter unpredictably across buckets on each deployment.
+**Why randomized seeds work:** With a fixed function, `hash("foo")` is the same integer on every machine, so an attacker can pre-compute 100,000 strings that all hash to the same bucket and submit them as request parameters. Each lookup degenerates to O(n), so a request costs O(n²) and the server freezes. With a random seed S mixed into the hash, the attacker cannot pre-compute collisions: each process has a different S, so the colliding keys scatter unpredictably.
 
-**Why it was necessary:** The O(n) lookup per collision means N colliding keys cause N² total work on a single request. At N=100,000, this is catastrophic even on modern hardware.
+**Why it was necessary:** N colliding keys cause N² total work on a single request. At N = 100,000 this is catastrophic even on modern hardware.
 
-**Trade-off:** The seed makes performance non-deterministic across JVM restarts (same input → different bucket). This breaks some unit tests that rely on hash order. More importantly, it means the same hash map state cannot be replicated exactly across machines without sharing the seed (a security risk). The seed is stored in `Hashtable.hashSeed` (not `HashMap`, since `HashMap` was always vulnerable).
+**Trade-off:** The seed makes iteration order differ between runs (same input, different bucket), which breaks tests that rely on hash order, and the seed must stay secret.
 
-**Java 8+ mitigations beyond seeds:**
-
-1. **Treeification at chain length 8:** Even if collisions occur, the worst case is O(log n) per lookup (Red-Black tree), not O(n). This limits the attack's damage — N colliding keys cause O(N log N) total work, not O(N²).
-2. **Randomized seed** in `Hashtable` (JDK 6u26+) and `HashMap` (JDK 7u6+)
-3. **`-Djdk.map.althashing.threshold`** to disable alternate hashing entirely for trusted input
-
-The combination means the DoS attack surface is much smaller today — but not zero. Applications that accept arbitrary user strings as HashMap keys should still sanitize or limit input length.
+**What JDK 8 does instead (checked in its source and by measurement):** `HashMap` has no seed. It (1) mixes the high bits into the low bits (`h ^ (h >>> 16)`), (2) doubles the table at load factor 0.75, and (3) turns a bin of at least 8 nodes into a red-black tree when the table has at least 64 buckets. The tree gives O(log n) lookups only for `Comparable` keys; for other keys a tree bin is still searched exhaustively. Applications that accept arbitrary user strings as keys should still limit input and, for hostile input, add their own random salt.
 
 </details>
 
@@ -473,7 +468,7 @@ It handles subarrays that start at index 0. When `prefix[j] - K = 0`, it means t
 - **DNS Cache** = HashMap of domain → IP (with TTL expiry)
 - **Git object store** = HashMap of SHA hash → file content (content-addressable storage)
 - **Database indexes** = Hash index for exact lookups (B-Tree for range queries)
-- **Java's HashMap** uses open-addressing (since Java 8: treeify at load factor 0.75)
+- **Java's HashMap** uses chaining (since Java 8 a long bin becomes a tree); `IdentityHashMap` uses linear probing
 - **Redis** is essentially a distributed HashMap — all its data structures are hash-based
 
 ---

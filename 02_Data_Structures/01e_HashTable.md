@@ -36,8 +36,8 @@ A hash table turns a key into a number that says **which bucket to look in**, so
 ### 2. The textbook core
 
 - A **hash function** maps a key to an integer; the table uses it to pick a **bucket index** (in Java: `hash & (n - 1)`, with `n` a power of two).
-- A **collision** happens when two keys land in the same bucket. Java chains them in a linked list, which becomes a red-black tree at 8+ entries.
-- Average `get`/`put`/`remove` are **O(1)**; the worst case is O(n) (O(log n) with tree bins).
+- A **collision** happens when two keys land in the same bucket. Java chains them in a linked list, which becomes a red-black tree once a bin reaches 8 entries in a table of at least 64 buckets (a smaller table doubles instead).
+- Average `get`/`put`/`remove` are **O(1)**; the worst case is O(n) (O(log n) with tree bins when the keys are `Comparable`).
 - The **load factor** (default 0.75) controls when the table doubles and rehashes.
 - Contract: equal keys must have equal `hashCode`s, and keys must not change while stored.
 
@@ -82,7 +82,7 @@ flowchart LR
 
 | Operation | Average | Worst case | Note |
 | --------- | ------- | ---------- | ---- |
-| `get` / `containsKey` | O(1) | O(n); O(log n) with Java 8+ tree bins | Needs a good `hashCode` |
+| `get` / `containsKey` | O(1) | O(n); O(log n) with Java 8+ tree bins and `Comparable` keys | Needs a good `hashCode` |
 | `put` | O(1) amortized | O(n) | Resize doubles capacity and rehashes |
 | `remove` | O(1) | O(n) | |
 | Iterate | O(capacity + n) | — | No guaranteed order (`HashMap`) |

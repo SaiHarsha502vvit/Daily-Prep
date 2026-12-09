@@ -426,7 +426,7 @@ Java shortcut: `new LinkedHashMap<>(c, 0.75f, true)` with `removeEldestEntry` ov
 
 <details><summary>Model Answer</summary>
 
-**Model**: Each probe hits an occupied slot with probability α (fraction of occupied slots). Probes are independent under uniform hashing assumption.
+**Model**: Each probe hits an occupied slot with probability α (fraction of occupied slots). Treat the probes as independent uniform draws (the standard model; an idealisation that double hashing matches closely and linear probing does not).
 
 **Geometric distribution**: The expected number of probes to find an empty slot = geometric random variable with success probability (1-α).
 
