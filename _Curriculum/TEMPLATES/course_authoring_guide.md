@@ -54,7 +54,7 @@ How to write a course artifact (lecture, lab, exercise sheet, project, exam) so 
 ## Project and exam
 
 - Project: goal, deliverables, milestones with hours, acceptance criteria that can be checked (ideally by a provided script), the failure modes a reviewer will probe, and a rubric mapped to the learning outcomes.
-- Exam: 120 minutes; questions cover every learning outcome; each question has points, grading criteria and a model answer in `<details>`.
+- Exam: the duration the course syllabus states (it follows the model module, for example 90 minutes for B2-ADS as in TUM IN0007; 120 minutes when the syllabus names none); questions cover every learning outcome; each question has points, grading criteria and a model answer in `<details>`.
 
 ## Checks before handing back
 
