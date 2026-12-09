@@ -278,7 +278,7 @@ This shows you know the theory, even if you pick the wrong approach initially.
 **Cost**: Customer overcharge complaint. Regulatory violation in regions where "minimum coins" is a billing requirement. PR incident if widely reported. Engineering time to audit all denomination-specific code paths.
 
 **Debug workflow**:
-1. Unit test against canonical greedy-failure counterexamples: {1,3,4} for amount 6, {1,5,10} for amount 30, and any custom denominations before deployment.
+1. Unit test against canonical greedy-failure counterexamples: {1,3,4} for amount 6, {1,5,12} for amount 15 (greedy 12+1+1+1 = 4 coins, optimum 5+5+5 = 3), and any custom denominations before deployment.
 2. Replace greedy coin change with DP for all non-standard denominations: `dp[i] = min(dp[i-coin] + 1)` — this is O(amount × n) and always optimal.
 3. Add regression test: if a new denomination is added to the system, CI should warn "greedy may not be optimal for this set" and require DP or formal proof of greedy optimality.
 4. For known-safe denominations, document the proof: "greedy optimal for US coins due to canonical coin system property."

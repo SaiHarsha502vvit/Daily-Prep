@@ -105,7 +105,7 @@ The standard proof method for any greedy algorithm:
 - Let G = {a₁, a₂, ..., aₖ} (greedy, sorted by finish time), OPT = {b₁, b₂, ..., bₘ} (any optimal set, sorted by finish time).
 - Goal: show k ≥ m (greedy is at least as large).
 - **Key lemma**: For each prefix i, finish(aᵢ) ≤ finish(bᵢ). Proof by induction: a₁ has the earliest possible finish time; given aᵢ finishes ≤ bᵢ, there is at least as much room for aᵢ₊₁ as for bᵢ₊₁, so finish(aᵢ₊₁) ≤ finish(bᵢ₊₁).
-- If k < m: greedy stopped early, but bₖ₊₁ starts after finish(bₖ) ≤ finish(aₖ) — so bₖ₊₁ is compatible with G's choices. Greedy would have picked it. Contradiction. So k ≥ m. ✓
+- If k < m: greedy stopped early, but bₖ₊₁ starts no earlier than finish(bₖ), and finish(bₖ) ≥ finish(aₖ) by the key lemma — so bₖ₊₁ is compatible with G's choices. Greedy would have picked it. Contradiction. So k ≥ m. ✓
 
 ### When Greedy Fails: Counterexample Pattern
 

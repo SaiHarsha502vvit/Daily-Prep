@@ -131,7 +131,7 @@ That's the entire DP, and notice we *derived* it — we never guessed. The answe
 Two conditions make DP work, and the derivation above shows both concretely:
 
 - **Optimal substructure** — the best answer for `0..i` was built from the best answers for `0..i-1` and `0..i-2`, not from some *suboptimal* sub-answer. (If robbing optimally up to i somehow required robbing *sub*-optimally up to i−2, DP would be invalid. It doesn't, because the adjacency rule only couples neighbors.) This is what lets you reuse a stored sub-answer instead of reconsidering it.
-- **Overlapping subproblems** — the naive recursion `rob(i) = max(rob(i-1), a[i]+rob(i-2))` calls `rob(i-2)` from *both* `rob(i)` and `rob(i-1)`. The same subproblem recurs exponentially. Storing each `dp[i]` once collapses 2ⁿ calls into n. **No overlap → no DP payoff** (that's just divide-and-conquer; merge sort has optimal substructure but *no* overlap, so memoizing it buys nothing).
+- **Overlapping subproblems** — the naive recursion `rob(i) = max(rob(i-1), a[i]+rob(i-2))` calls `rob(i-2)` from *both* `rob(i)` and `rob(i-1)`. The same subproblem recurs, so the number of calls grows exponentially (about 1.62ⁿ, like Fibonacci). Storing each `dp[i]` once collapses that to n calls. **No overlap → no DP payoff** (that's just divide-and-conquer; merge sort has optimal substructure but *no* overlap, so memoizing it buys nothing).
 
 ### The state-design instinct, generalized
 
@@ -697,7 +697,7 @@ Maintain a `tails[]` array where `tails[k]` = smallest tail element of all IS of
 
 **Recurrence correctness** (by case analysis):
 
-Case 1: A[i-1] == B[j-1]. The last characters match. They must appear together in any optimal LCS (if one appears, including the other costs nothing and can only help). So LCS(i,j) = LCS(i-1,j-1) + 1.
+Case 1: A[i-1] == B[j-1]. The last characters match. Some optimal LCS matches them with each other (if an optimal LCS used only one of them, or matched either to a different character, exchanging that match for this pair keeps it valid and no shorter). So LCS(i,j) = LCS(i-1,j-1) + 1.
 
 Case 2: A[i-1] != B[j-1]. The optimal LCS either excludes A[i-1] (giving LCS(i-1,j)) or excludes B[j-1] (giving LCS(i,j-1)), or both. Taking the max covers all cases: LCS(i,j) = max(LCS(i-1,j), LCS(i,j-1)).
 
