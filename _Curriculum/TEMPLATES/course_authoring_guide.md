@@ -26,7 +26,14 @@ How to write a course artifact (lecture, lab, exercise sheet, project, exam) so 
 4. **Books: chapter numbers and titles only**, taken from a list someone verified against the book's own table of contents (for OS: OSTEP v1.10 titles in the B3-OS syllabus). Do not describe what a chapter contains unless you fetched and read it.
 5. **Tools: only what is already installed.** Never download, install or extract packages; if a lab needs a tool, the lab page names it and the learner installs it.
 6. **Reuse before writing.** If an existing repo chapter covers an outcome, link to the exact section (with its `#anchor`) instead of copying it, and write new text only for what is missing.
-7. **Textbook voice** ("run", "you will see"), never a diary ("I ran", "in my sandbox").
+7. **Voice: a friend who is also a good teacher.** Talk to one reader ("you"), in plain words and short sentences, without losing any depth. Never a diary ("I ran", "in my sandbox"). In practice:
+   - Open every section with a small concrete situation or question the reader can picture, before any definition.
+   - Say the idea in everyday words first, then give it its technical name, then the precise statement or proof.
+   - Follow one small example with real values step by step; do not jump over a step because it is "obvious".
+   - Ask the reader to guess before you show a result, and name the wrong guess most people make and why it is tempting.
+   - Use at most one analogy per idea, and say where it stops being true.
+   - After a hard passage, add one sentence starting **In short:** that a tired reader could remember.
+   - No slang, no jokes at the reader's expense, no "simply", "obviously" or "trivially", no praise and no filler: friendly means clear and patient, not chatty.
 8. **Save early.** Save the file as soon as its outline exists and re-save after every section; usage limits stop agents mid-task and only saved work survives.
 
 ## Lecture
