@@ -1,389 +1,556 @@
-> **Navigation**: [← B3-DB syllabus](../README.md) · Week 12 · Previous: [L11 Transactions I](L11_Transactions_Serialisability_And_Locking.md) · Lab: [Lab 7](../labs/LAB7_Transactions.md) · Exercises: [Sheet 5](../exercises/SHEET5_Transactions.md)
+> **Navigation**: [← B3-DB syllabus](../README.md) · Week 12 · Previous: [L11](L11_Transactions_Serialisability_And_Locking.md) · Lab: [Lab 7](../labs/LAB7_Transactions.md) · Exercises: [Sheet 5](../exercises/SHEET5_Transactions.md)
 
 # L12 — Transactions II: Snapshots, Isolation Levels and Vacuum
 
 | | |
 | --- | --- |
-| **Learning outcomes** | After this lecture you can (1) explain how keeping several versions of a row lets readers and writers work without waiting for each other; (2) apply the visibility rule by hand to a page and a snapshot; (3) predict what a transaction sees at each isolation level, and which anomalies can still happen there; (4) recognise write skew, explain why a snapshot cannot prevent it, and prevent it in three ways; (5) explain how PostgreSQL's serialisable mode finds dangerous patterns, and why it sometimes cancels an innocent transaction; (6) explain what vacuum does, and diagnose a table that grows although its data does not; (7) choose an isolation level for a given piece of work and write the retry loop it needs. |
-| **Prerequisites** | [L11](L11_Transactions_Serialisability_And_Locking.md) (serialisability, conflict graph, locks), L07 (pages and row versions) |
+| **What you can do afterwards** | (1) explain how a database keeps several versions of a row, and read them from the page; (2) decide by hand which version a transaction sees; (3) predict what happens at each isolation level; (4) recognise write skew, the wrong result that snapshots cannot prevent, and prevent it in three ways; (5) explain what SERIALIZABLE does in PostgreSQL, and why it sometimes cancels an innocent transaction; (6) explain why a table can grow although its data does not, and find the culprit; (7) write a retry loop that is really correct. |
+| **You need** | [L11](L11_Transactions_Serialisability_And_Locking.md) (serialisable, conflict graph, locks), L07 (pages) |
 | **Reading** | DSC Ch 18 *Concurrency Control*; PG Ch 13 *Concurrency Control* |
-| **Time** | 2 hours lecture, 4 hours reading |
-| **Verified on** | PostgreSQL 17.4 on Windows 11, Python 3.13, with automatic vacuum switched off by the course server so that you see every step. Every output below is printed by [`../labs/lab7/demo_l12.py`](../labs/lab7/demo_l12.py): run `python demo_l12.py <command>` with the command named above the output. |
+| **Time** | Two sittings of about 90 minutes: Part 1 is sections 1–7, Part 2 is sections 8–16 |
+| **Verified on** | PostgreSQL 17.4, Python 3.13. The course server has automatic vacuum switched off, so that you can watch every step yourself. All numbers come from [`../labs/lab7/demo_l12.py`](../labs/lab7/demo_l12.py); the command is given in each section. |
+
+**The whole lecture in five sentences.** PostgreSQL does not overwrite a row; it writes a new version and keeps the old one. A reader gets a kind of photograph and sees the versions that belong to it, so it never has to wait for a writer. How often a new photograph is taken is what you choose with the isolation level. Photographs prevent many wrong results but not all of them, and the most treacherous one is called write skew. The old versions have to be cleared away at some point, and one forgotten session can prevent that for the whole database.
 
 ---
 
+# Part 1 — Photographs instead of waiting
+
 ## 1. The report that invents 400
 
-It is the end of the month. A report walks through all accounts and adds up the balances. While it is running, somebody transfers 400 from account 1 to account 2. The report has already read account 1 and has not yet reached account 2. What total will it print?
+**The situation.** At the end of the month, a report adds up all balances. While it is running, somebody transfers 400 from account 1 to account 2.
 
-Let us be the report. Account 1 had 1,000 when we looked. Then 400 moves. When we arrive at account 2, the 400 is there, and we count it a second time:
+**Before:**
 
-```text
-$ python demo_l12.py report
-read committed:  report reads account 1: 1000, a transfer of 400 commits, report reads account 2: 1400, total 2400
-repeatable read: report reads account 1: 1000, a transfer of 400 commits, report reads account 2: 1000, total 2000
+| id | balance |
+| --- | --- |
+| 1 | 1000 |
+| 2 | 1000 |
+
+The total is 2,000, and a transfer does not change that. **Your guess:** what will the report print?
+
+| Step | The report | The transfer | Account 1 | Account 2 |
+| --- | --- | --- | --- | --- |
+| 1 | reads account 1: **1000** | | 1000 | 1000 |
+| 2 | | moves 400, commits | 600 | 1400 |
+| 3 | reads account 2: **1400** | | 600 | 1400 |
+| 4 | prints **2400** | | | |
+
+(`python demo_l12.py report`)
+
+**What happened?** The report saw the 400 twice: once on account 1, before they left, and once on account 2, after they had arrived. Each of the two numbers was a correct, committed number *when it was read*. They just do not belong to the same moment.
+
+**Could we use locks?** Yes. With what you know from L11, the report could lock every account it reads. Then the total would be right. And every payment in the bank would have to wait until the month-end report is finished. Correct, but nobody would put up with it.
+
+**A better idea.** Think of a photograph of a busy street. The cars have driven on long ago, but in the photo everything fits together, because it was all taken at one moment. If the report could work on such a *photograph* of the data, it would get a correct total, and the traffic could go on.
+
+That is how PostgreSQL does it. Sections 2 to 5 show how.
+
+## 2. Never overwrite: the old version stays
+
+For a photograph of the past to be possible, the past must not be destroyed. So PostgreSQL follows a simple rule: **an update does not overwrite the row. It writes a new version and leaves the old one where it is.**
+
+Let us watch that on the page itself (`python demo_l12.py versions`). Every version carries two notes: which transaction **created** it and which one **ended** it. We number the transactions x0, x1, x2, …
+
+**After the insert by x0:**
+
+| Slot | Balance | Created by | Ended by |
+| --- | --- | --- | --- |
+| 1 | Asha, 1000 | x0 | – |
+| 2 | Ben, 1000 | x0 | – |
+
+**Now transaction x2 sets Asha's balance to 900 and commits.** Guess how many slots there are afterwards.
+
+| Slot | Balance | Created by | Ended by | |
+| --- | --- | --- | --- | --- |
+| 1 | Asha, 1000 | x0 | **x2** | the old version, now marked as ended |
+| 2 | Ben, 1000 | x0 | – | |
+| 3 | **Asha, 900** | **x2** | – | the new version |
+
+Three. The update did two things: it put the note "ended by x2" on the old version, and it wrote a new one. The 1,000 is still there, physically, on the page.
+
+**The name.** Working with several versions is called **multi-version concurrency control**, or **MVCC**.
+
+You can ask for the two notes in any table; PostgreSQL calls them `xmin` (created) and `xmax` (ended):
+
+```sql
+select xmin, xmax, ctid, * from account;
 ```
 
-The first line is PostgreSQL's normal behaviour: the report announces 400 that never existed. Nobody lost an update, nobody read unfinished data; every single number was a correct, committed number *at the moment it was read*. They just do not belong to the same moment.
+## 3. Rolling back costs nothing
 
-With L11 in your pocket you could repair this: let the report take shared locks on everything it reads. Then the transfer has to wait until the report is done, and so does every other payment in the bank, for as long as a month-end report takes. Correct, and useless.
+**The situation.** Transaction x3 sets Asha's balance to 0. Then it changes its mind: `ROLLBACK`. What does the page look like now? Most people guess: slot 4 is removed and the note on slot 3 erased.
 
-Now look at the second line of the output. The total is right, and nobody waited. How is that possible? The report saw account 2 with 1,000, a value that at this moment was no longer the current one. That is the whole idea in one sentence: **instead of stopping the world, show the reader an older picture of it.**
+| Slot | Balance | Created by | Ended by |
+| --- | --- | --- | --- |
+| 1 | Asha, 1000 | x0 | x2 |
+| 2 | Ben, 1000 | x0 | – |
+| 3 | Asha, 900 | x2 | **x3** |
+| 4 | **Asha, 0** | **x3** | – |
 
-## 2. Never overwrite: keep the old version too
+Nothing of the kind. Both are still there. So how does the database know that the 0 does not count?
 
-Think of a photo of a street. The cars have long driven on, but in the photo everything fits together, because it was all taken at one moment. To hand out such photos, the database must not destroy the past while somebody may still want to look at it. So PostgreSQL does not overwrite a row when you update it. It writes a **new version** next to the old one, and puts two notes on every version: which transaction **created** it and which transaction **ended** it. This is called **multi-version concurrency control (MVCC)**.
+It keeps a second, tiny list, the **commit log**: one entry per transaction.
 
-You do not have to believe it; you can look at the page. The numbers are transaction numbers, counted from the inserting transaction, which we call x0:
+| Transaction | Outcome |
+| --- | --- |
+| x0 | committed |
+| x2 | committed |
+| x3 | **aborted** |
 
-```text
-$ python demo_l12.py versions
-after the insert (transaction numbers shown relative to the inserting one, x0):
-  slot 1  created by x0  ended by 0   next version (0,1)   a new query sees it: 1000
-  slot 2  created by x0  ended by 0   next version (0,2)   a new query sees it: 1000
-after a committed update of account 1 to 900:
-  slot 1  created by x0  ended by x2  next version (0,3)   a new query does not see it
-  slot 2  created by x0  ended by 0   next version (0,2)   a new query sees it: 1000
-  slot 3  created by x2  ended by 0   next version (0,3)   a new query sees it: 900
-after another update to 0 that was rolled back:
-  slot 1  created by x0  ended by x2  next version (0,3)   a new query does not see it
-  slot 2  created by x0  ended by 0   next version (0,2)   a new query sees it: 1000
-  slot 3  created by x2  ended by x3  next version (0,4)   a new query sees it: 900
-  slot 4  created by x3  ended by 0   next version (0,4)   a new query does not see it
+Whoever finds "x3" on the page looks it up here, reads "aborted", and ignores the note:
+
+- Slot 3 says "ended by x3". x3 was aborted, so the end does not count: **still alive**.
+- Slot 4 says "created by x3". x3 was aborted, so this version **never really existed**.
+
+So a rollback does not have to undo anything. It makes one entry in the list, whether one row was changed or a million.
+
+**In short:** the page alone does not tell you what is true. You need the page *and* the fate of the transactions named on it.
+
+## 4. What is in a photograph?
+
+When a reader begins, the server would have to copy all the data to take a real photograph. It does something much cheaper: it writes down **which transactions were finished at this moment**. That is enough, because every version says who created it.
+
+The note has three parts. An example:
+
+| Part | Example | Meaning |
+| --- | --- | --- |
+| low | 101 | every number below 101 was finished; 101 is the lowest one still at work |
+| high | 106 | 106 and above had not started yet |
+| running | 101, 104 | in between, these two were still at work |
+
+So 100, 102, 103 and 105 were finished, 101 and 104 were not.
+
+**The name.** This little note is called a **snapshot**.
+
+**Why the list "running"?** Would it not be enough to say "everything below 106 counts"? No, because transactions do not finish in the order in which they started. 101 may be a long job that is still writing while 102 to 105 are long done. Without the list, the reader would suddenly see 101's changes in the middle of its work, as soon as 101 commits.
+
+## 5. Which version do I see?
+
+Now we have everything we need. The rule, in everyday words:
+
+> **You see what was finished when the photograph was taken. Nothing else.**
+
+For a single version that means asking two questions:
+
+| Was its creator finished and committed in the photo? | Was its ender finished and committed in the photo? | Do you see it? |
+| --- | --- | --- |
+| no | (does not matter) | no: it did not exist yet, or never did |
+| yes | no, or nobody ended it | **yes** |
+| yes | yes | no: it was already over |
+
+(And of course you always see your own changes.)
+
+**Let us test the rule instead of believing it.** `python demo_l12.py rule` sets up this story:
+
+| Step | Writer 1 | Writer 2 | Reader |
+| --- | --- | --- | --- |
+| 1 | sets account 1 to 900, not finished | | |
+| 2 | | sets account 2 to 1500, **commits** | |
+| 3 | | | **takes its photograph** |
+| 4 | **commits** | | |
+| 5 | | | reads |
+
+There are now two versions of each account. Decide for yourself before you look at the last column:
+
+| Slot | Version | Created in the photo? | Ended in the photo? | Visible? |
+| --- | --- | --- | --- | --- |
+| 1 | account 1, old: 1000 | yes | **no**, writer 1 was still running | **yes** |
+| 3 | account 1, new: 900 | **no** | – | no |
+| 2 | account 2, old: 1000 | yes | yes | no |
+| 4 | account 2, new: 1500 | yes | no | **yes** |
+
+The program works this out with the rule and then asks the server what the reader really gets: slots 1 and 4. Both agree.
+
+**What people mix up.** Writer 1 *has* committed by now, in step 4. The tempting answer is therefore: "The reader sees 900, it is the newest committed value." No. It is not in the photograph. The reader sees the newest version that was committed **when the photograph was taken**.
+
+Back to the report of section 1: both reads use *one* photograph. The transfer is not in it. The report reads 1000 and 1000, total 2000, and the transfer did not have to wait.
+
+## 6. Who still has to wait?
+
+| | The other one is reading | The other one is writing the same row |
+| --- | --- | --- |
+| I want to **read** | no waiting | **no waiting**, I get the old version |
+| I want to **write** | **no waiting**, I write a new version | waiting, as in L11 |
+
+Compare this with L11, section 9: with simple locks, all fields except the first would mean waiting. Here only one is left, two writers on the same row. (`python demo_l12.py readonly` shows it: one session has changed every row and not committed, and others read the old sum of 2,000 at once.)
+
+That is the great advantage of MVCC, and the reason why nearly all large databases use it in some form.
+
+## 7. When is the photograph taken? The first two isolation levels
+
+One question is still open: a transaction consists of several statements. One photograph for all of them, or a new one for each? PostgreSQL lets you choose. The choice is called the **isolation level**.
+
+| Level | A new photograph… |
+| --- | --- |
+| **READ COMMITTED** (the default) | for **every statement** |
+| **REPEATABLE READ** | once, at the **first statement**, kept until the end |
+
+The same three steps at both levels (`python demo_l12.py repeat`):
+
+| Step | What happens | READ COMMITTED | REPEATABLE READ |
+| --- | --- | --- | --- |
+| 1 | A reads account 1 | 1000 | 1000 |
+| 2 | B sets it to 300 and commits | | |
+| 3 | A reads account 1 again, in the same transaction | **300** | **1000** |
+| 4 | A commits and reads in a new transaction | 300 | 300 |
+
+Step 3 is the difference. If the same question gives two different answers within one transaction, that is called a **non-repeatable read**. Now the second level's name makes sense.
+
+**And the report?** It ran two statements. At READ COMMITTED each got its own photograph, and the two did not fit together. The repair is one line at the beginning:
+
+```sql
+begin transaction isolation level repeatable read;
 ```
 
-Walk through it with me.
+**Part 1 in short**
 
-- At first there are two versions, both created by x0 and ended by nobody.
-- The update to 900 did two things. It put a note on slot 1, "ended by x2", and it wrote slot 3, "created by x2". The old 1,000 is still physically there.
-- The last block is the beautiful one. Transaction x3 wrote a 0 and then rolled back. Look at what the rollback did to the page: *nothing*. Slot 3 still says "ended by x3" and slot 4 still says "created by x3". The server has simply noted in one place, the commit log, that x3 was aborted. Whoever meets "x3" on a page looks there and ignores the note. That is why undoing a million changed rows in PostgreSQL is instant.
+- An update writes a new version; the old one stays, marked as ended.
+- A rollback only makes an entry in the commit log.
+- A snapshot is a note of who was finished at a certain moment. You see a version if its creator was finished then and its ender was not.
+- Readers and writers do not wait for each other.
+- READ COMMITTED: a photo per statement. REPEATABLE READ: a photo per transaction.
 
-In PostgreSQL's own words the two notes are called `xmin` and `xmax`, and you can ask for them in any query: `SELECT xmin, xmax, ctid, * FROM account`.
+🔬 **Section Challenge — Versions and photographs**
+
+**Challenge 1 (Apply the rule):** A row has two versions: the first created by 50 and ended by 70, the second created by 70. The snapshot: low 65, high 80, running {65, 70}. By now, 70 has committed. Which version does the reader see? And if 70 had been aborted instead?
+
+**Challenge 2 (Explain):** A colleague is worried: "I rolled back a transaction that had changed two million rows, and it took no time at all. Did it work?" Reassure them.
+
+<details><summary>Answer</summary>
+
+**1.** Version 1: its creator, 50, is below 65, so it was finished. Its ender, 70, is in the list "running", so it was not finished in the photo. Created yes, ended no: **visible**. Version 2: created by 70, not finished in the photo: not visible. That 70 has committed *since* makes no difference. Had 70 been aborted, the answer would be the same, version 1, but for another reason: then the end does not count at all.
+
+**2.** It worked. The two million new versions are still on the pages, but each of them says "created by your transaction", and the commit log says "aborted". Everybody ignores them. Later, vacuum clears them away (section 14). Only one entry had to be written to undo two million changes.
+
+</details>
+
+---
+
+# Part 2 — What photographs cannot do
+
+## 8. An old photograph, and I want to write
+
+**The situation.** Asha's two withdrawals from L11 once more, now at REPEATABLE READ. Both sessions have a photograph that says 1,000.
+
+| Step | A (100) | B (200) | Really in the table |
+| --- | --- | --- | --- |
+| 1 | reads 1000 | reads 1000 | 1000 |
+| 2 | writes 900, commits | | 900 |
+| 3 | | wants to write 800 | 900 |
+
+What should the database do in step 3? It could let B write 800: then we have a lost update. It could quietly use 900 instead: but B has calculated its 800 itself, and the database cannot know how.
+
+So it does the only honest thing (`python demo_l12.py lostrr`):
+
+```text
+ERROR 40001: could not serialize access due to concurrent update
+```
+
+**What the message means.** "You want to change a row that has been changed since your photograph. Your photograph is too old. Take a new one and think again." The rule behind it is called **first updater wins**.
+
+**This is not a malfunction.** It is the database telling you, in time, what it kept silent about in L11. And this is what B does:
+
+| Step | B |
+| --- | --- |
+| 4 | `rollback` |
+| 5 | begins again from the start: reads **900** |
+| 6 | writes 700, commits ✓ |
+
+So whoever uses REPEATABLE READ and writes must be prepared to repeat. How to do that properly is the subject of section 13.
+
+## 9. A strange thing at READ COMMITTED
+
+What does READ COMMITTED do in the same place? An `UPDATE` there does not fail. It waits, then looks at the *new* version of the row, checks its condition once more, and goes on. That is why `balance = balance - 200` gave the right result in L11.
+
+Usually that is what you want. But look at this case (`python demo_l12.py recheck`). Two web pages have hits:
+
+| page | hits |
+| --- | --- |
+| 1 | 9 |
+| 2 | 10 |
+
+A adds 1 to both and has not committed yet. B wants to delete *all pages with exactly 10 hits*. There is one such page before A's change (page 2), and one after it (page 1). **Your guess:** how many does B delete?
+
+| Step | What B does | Page 1 | Page 2 |
+| --- | --- | --- | --- |
+| 1 | looks for 10 hits in its photograph | 9: **not a candidate** | 10: candidate |
+| 2 | page 2 is locked by A, so B waits | | |
+| 3 | A commits. Now the table holds | 10 | 11 |
+| 4 | B looks again at the row it waited for | not looked at again! | 11: no longer fits |
+| 5 | deleted: | | **0 rows** |
+
+Zero! At every moment there was a page with 10 hits, and B did not find any.
+
+**The actual problem:** B looked for its candidates with the old photograph and checked only the row *it had to wait for* against the new state. So one statement used two different moments.
+
+At REPEATABLE READ, B gets error `40001` here instead, and after a retry it finds page 1.
+
+**In short:** READ COMMITTED is fine when you pick rows by a key (`where id = 2`). Be careful when the condition is about a value that others are changing at the same time (`where hits = 10`).
+
+## 10. Write skew: everybody is right, and the result is wrong
+
+Now to the most treacherous of all.
+
+**The situation.** A hospital has a rule: *at least one doctor must be on call.* Tonight there are two:
+
+| name | on_call |
+| --- | --- |
+| Mira | yes |
+| Noah | yes |
+
+Both feel ill, and both open the app in the same minute to sign off. The app is careful. It first counts how many are on call, and lets you go only if there are at least two. Everything runs at REPEATABLE READ (`python demo_l12.py skew`).
+
+| Step | Mira's session | Noah's session |
+| --- | --- | --- |
+| 1 | counts: 2 on call | |
+| 2 | | counts: 2 on call |
+| 3 | 2 is enough. Sets **Mira** to "no", commits ✓ | |
+| 4 | | 2 is enough. Sets **Noah** to "no", commits ✓ |
+
+**After:**
+
+| name | on_call |
+| --- | --- |
+| Mira | no |
+| Noah | no |
+
+Nobody is on call. And there was no error.
+
+**Look for the culprit.**
+
+- Was it a lost update? No. Mira's session changed Mira's row, Noah's session changed Noah's. *No row was written twice*, so "first updater wins" had no reason to step in.
+- Was it a phantom? No. No row appeared or disappeared.
+- Was a photograph wrong? No. Both were perfectly correct.
+- Did one of the sessions break the rule? No. Each of them alone keeps it.
+
+**Use the test from L11**, the conflict graph. Who must have been first?
+
+| Mira's session… | …Noah's session | So, in a one-after-the-other story |
+| --- | --- | --- |
+| read "Noah is on call" | changed that afterwards | Mira must come before Noah |
+| changed "Mira is on call" afterwards | read it | Noah must come before Mira |
 
 ```mermaid
 flowchart LR
-    subgraph PAGE["page 0 of table account"]
-        s1["slot 1: balance 1000, created x0, ended x2"]
-        s3["slot 3: balance 900, created x2, ended x3"]
-        s4["slot 4: balance 0, created x3"]
-    end
-    s1 -->|"newer version"| s3
-    s3 -->|"newer version"| s4
-    log["commit log: x0 committed, x2 committed, x3 aborted"]
-    log -.->|"so this end does not count"| s3
-    log -.->|"so this version never existed"| s4
+    M["Mira's session: counts both, changes her own row"] -->|"read Noah's row before it was changed"| N["Noah's session: counts both, changes his own row"]
+    N -->|"read Mira's row before it was changed"| M
 ```
 
-**How to read this diagram.** Solid arrows lead from each version of Asha's account to the next one, oldest on the left. The dotted arrows show how the commit log gives the notes their meaning. x2 committed, so slot 1 is really over and slot 3 has really begun. x3 was aborted, so "ended by x3" is ignored and slot 3 is still alive. The thing to notice: the page alone does not tell you what is true. You need the page *and* the fate of the transactions named on it.
+**How to read this diagram.** An arrow means "must come first". Here both arrows come from the same kind of event: one session *read* something that the other changed *afterwards*. Walk along them and you go round in a circle, so there is no one-after-the-other story. If the two had really signed off one after the other, the second would have counted 1 and stayed. The thing to notice: because of the photographs, neither of them noticed anything.
 
-## 3. Which version is mine? The visibility rule
+**The name.** This is **write skew**: two transactions read the same facts, decide, and write *different* rows, so that together they break a rule that each of them has kept.
 
-We have several versions, and the reader must get exactly one. Which?
+An arrow of this kind, "I read it, you changed it afterwards", is called an **rw-dependency**. We will need the word in section 12.
 
-When a photo is taken, the database writes down three facts: the lowest transaction number still running, the next number to be given out, and the list of those running in between. This little note is a **snapshot**. It costs almost nothing: no row is copied. And now the rule, first in everyday words: *you see what had been finished when the photo was taken, and nothing else.* Precisely:
+**Where it hides.** The pattern is always: *read several rows, decide, write something else.*
 
-> A version is **visible** to a snapshot if the transaction that created it had committed before the snapshot was taken, and the transaction that ended it, if any, had *not* committed before the snapshot was taken. (Your own transaction's changes are visible to you as well.)
+| Where | What is read | What is written | The broken rule |
+| --- | --- | --- | --- |
+| booking a room | "no booking at 10 o'clock" | a new booking | one booking at a time |
+| two accounts, one credit limit | both balances | one of the balances | the sum must not fall below zero |
+| administrators | "there are two" | one loses the right | at least one must remain |
 
-Let us test the rule instead of trusting it. The next program prepares a page where three things have happened: an update of account 2 that committed before the photo, an update of account 1 that was still running when the photo was taken and committed afterwards, and a reader with that photo. It evaluates the rule for each version in Python and then asks the server what the reader really sees. Try it yourself before looking at the last column:
+## 11. Three ways to prevent write skew
 
-```text
-$ python demo_l12.py rule
-snapshot: everything below S is finished, S+2 and above has not started, still running: ['S+0']
-  slot 1: created before the snapshot: True   ended before the snapshot: False  visible: True
-  slot 2: created before the snapshot: True   ended before the snapshot: True   visible: False
-  slot 3: created before the snapshot: False  ended before the snapshot: False  visible: False
-  slot 4: created before the snapshot: True   ended before the snapshot: False  visible: True
-the server shows session R exactly slots ['(0,1)', '(0,4)']; the rule gives ['(0,1)', '(0,4)']: equal
+**Way 1: lock everything your decision depends on.** The decision depended on *both* rows, so both sessions read them with `for update`, this time even at READ COMMITTED:
+
+| Step | Mira's session | Noah's session |
+| --- | --- | --- |
+| 1 | counts `for update`: 2, both rows locked | |
+| 2 | | counts `for update` … **waits** |
+| 3 | signs off, commits | |
+| 4 | | the count comes back: **1**. Noah stays ✓ |
+
+The wait in step 2 is exactly what was missing before. But remember the phantom from L11: this works only with rows that *exist*. If the decision rests on "there is no booking", there is nothing to lock. Then lock a row that stands for the question (the room), or use one of the other ways.
+
+**Way 2: a constraint that makes the bad state impossible.** For the room there is an exclusion constraint against overlapping times, for a user name a unique key (L06). This is the strongest way, because no program can forget it. It is possible only if the rule can be written as a constraint.
+
+**Way 3: isolation level SERIALIZABLE.** The same two sessions without any lock, only with the higher level:
+
+| Step | Mira's session | Noah's session |
+| --- | --- | --- |
+| 1 | counts: 2 | counts: 2 |
+| 2 | signs off, commits ✓ | |
+| 3 | | signs off, wants to commit: **error 40001** |
+| 4 | | repeats from the start: counts 1, stays ✓ |
+
+The server has noticed that the two together do not work. How?
+
+## 12. How SERIALIZABLE notices
+
+One could lock everything that is read. Then readers and writers would wait for each other again, and the advantage of the photographs would be gone. PostgreSQL does something more relaxed.
+
+**Think of a guest book.** Every transaction goes on working with its photograph, and nobody waits any longer than before. But it signs in: "I have read this." Such an entry is called a `SIReadLock`. In spite of its name it blocks nobody.
+
+**When somebody writes something** that another transaction has signed for, the server draws an arrow: *reader must come before writer*, the rw-dependency from section 10.
+
+**Now it would have to look for circles**, which is too much work. A theorem helps (Fekete and others, 2005; stated here without proof): in every circle that can arise with photographs, there is a transaction with *two* such arrows in a row, one coming in and one going out. In the hospital, each doctor has both. So the server watches only for that, and if it looks dangerous, it cancels one transaction with `40001`.
+
+The method is called **serialisable snapshot isolation**, **SSI**.
+
+**What it costs: false alarms.** Every circle contains the pattern, but not every pattern belongs to a circle. The watchdog sometimes barks at the postman. How often depends on how *precisely* the guest book is kept. Two sessions work on two completely different groups of notes; they have nothing to do with each other (`python demo_l12.py innocent`):
+
+| Situation | What was written in the guest book | Session A | Session B |
+| --- | --- | --- | --- |
+| no index: the whole table is scanned | "I have read **the whole table**" | fine | **cancelled, though innocent** |
+| index, but 200 rows per group | "I have read **the whole table**" | fine | **cancelled, though innocent** |
+| index, 20 rows per group | "I have read **these few pages**" | fine | fine |
+
+The second row surprises many people. The index was used! But the 200 rows are spread over many pages, and to save memory the server shortens a long list to "the whole table".
+
+**In short:** SERIALIZABLE works well with short transactions that read few rows through an index, and badly with large scans. And *everybody* who touches the data must use it: a session at READ COMMITTED does not sign the guest book, and then the protection has a hole.
+
+## 13. Which level prevents what? And how to repeat properly
+
+This table is not copied from a book. For every field, two sessions really tried to produce the wrong result (`python demo_l12.py matrix`):
+
+| What can go wrong | READ COMMITTED | REPEATABLE READ | SERIALIZABLE |
+| --- | --- | --- | --- |
+| **dirty read**: seeing something not yet committed | prevented | prevented | prevented |
+| **non-repeatable read**: the same row, two answers | happens | prevented | prevented |
+| **phantom**: the same question, a new row | happens | prevented | prevented |
+| **lost update**: read, compute, write | happens | error 40001 | error 40001 |
+| **write skew** | happens | **happens** | error 40001 |
+
+**Two warnings.** This is PostgreSQL. The same names mean something a little different in other databases; the SQL standard, for example, allows phantoms at REPEATABLE READ. If you change databases, test again. And "error 40001" is not the same as "prevented": it is a request to *you* to repeat.
+
+**The correct way to repeat:**
+
+```python
+import random, time
+import pgcourse as pg
+
+def in_transaction(session, level, work, attempts=8):
+    """Run work(session) in a transaction; repeat all of it when the server asks for that."""
+    for n in range(attempts):
+        session.run("begin transaction isolation level " + level)
+        try:
+            result = work(session)            # reads, decides, writes: everything from the start
+            session.run("commit")             # the error may come only here!
+            return result
+        except pg.PgError as e:
+            session.run("rollback")
+            if e.sqlstate not in ("40001", "40P01"):
+                raise                         # a real error: do not hide it
+            time.sleep(random.uniform(0, 0.01 * 2 ** n))
+    raise RuntimeError("gave up after %d attempts" % attempts)
 ```
 
-Slots 1 and 3 are the two versions of account 1. Its writer was still running when the photo was taken. The writer has committed *since then*, but that does not matter: it is not in the photo. So the reader keeps seeing slot 1. Slots 2 and 4 are account 2, whose writer was finished in time, so the reader sees the new version.
+Four details, and for each the mistake that people make:
 
-Most people's first wrong guess is that the reader sees "the newest committed version". It sees the newest version that was committed *when the photo was taken*.
+| Detail | The common mistake | What happens then |
+| --- | --- | --- |
+| `commit` is inside the `try` | it stands after it | at SERIALIZABLE the error often comes only at commit, and nobody catches it |
+| `work` reads everything again | the values from the first attempt are kept | a lost update, with extra steps |
+| only `40001` and `40P01` are repeated | every error is repeated | a violated constraint is violated again, eight times |
+| nothing in `work` reaches the outside world | `work` sends an e-mail | the customer gets one for each attempt. Send it after the commit |
 
-And this is why nobody waits. A reader never needs the writer to finish, because the old version is still there:
+The short random pause keeps two transactions that have just collided from colliding again in step.
 
-```text
-$ python demo_l12.py readonly
-  A  update every row (not committed)
-  B  read committed: select sum(balance)                               -> 2000
-  B  repeatable read: select sum(balance)                              -> 2000
-  B  serializable: select sum(balance)                                 -> 2000
-```
+🔬 **Section Challenge — What can still go wrong?**
 
-**In short:** readers do not block writers, and writers do not block readers. Only two writers of the same row still have to wait for each other, as in L11.
+**Challenge 3 (Diagnose):** A shop accepts an order if the customer's open orders add up to less than 500. Two orders of 300 arrive at once, and both are accepted. Which anomaly is it? Does REPEATABLE READ help? Does `select … from orders where customer = 7 for update` help if the customer has no open orders?
 
-🔬 **Section Challenge — Versions and snapshots**
-
-**Challenge 1 (Apply the rule):** A row has two versions: the first created by 50 and ended by 70, the second created by 70. The snapshot says: lowest running 65, next number 80, running {65, 70}. Transaction 70 has committed in the meantime. Which version does the reader see? Which one would it see if 70 had been aborted?
+**Challenge 4 (Think):** Both doctors have signed off, at REPEATABLE READ. Now a third session at REPEATABLE READ asks who is on call. Can it see "nobody"?
 
 <details><summary>Answer</summary>
 
-Version 1: its creator 50 is below 65, so it was finished (and the row is there, so it committed): created before the snapshot. Its ender 70 is on the list of running transactions, so it was not finished when the photo was taken: not ended. **Version 1 is visible.** Version 2 was created by 70, which was still running: not visible. Exactly one version, as it should be. That 70 committed later changes nothing. If 70 had been aborted, version 1 is still the visible one, this time because an aborted end does not count. Same answer, two different reasons.
+**3.** Both read the orders, decide, and insert a *new* row: **write skew**. REPEATABLE READ does not help, since no row is written twice. The `for update` does not help if there are no orders, because then there is nothing to lock. Good ways: lock the customer's row (it always exists) and add up after that; or SERIALIZABLE with a retry.
+
+**4.** Yes. Once both have committed, "nobody" is the truth, and a photograph shows it faithfully. A photograph guarantees that you see *one real moment*. It does not guarantee that the moment obeys your rules. That is the job of those who write.
 
 </details>
 
-**Challenge 2 (Explain):** Why does PostgreSQL need the *list* of running transactions? Would "everything below number 80 is visible" not be enough?
+## 14. Somebody has to clean up: vacuum
 
-<details><summary>Answer</summary>
+You may have been wondering since section 2: if every update writes a new version and nothing is overwritten, does the table not grow forever?
 
-Numbers are handed out at the start of a transaction's first change, but transactions do not finish in the order they began. Transaction 65 may be a long job that is still working while 66 to 69 are long finished. With "everything below 80" the reader would see 65's changes as soon as they were committed, in the middle of its own work, and the photo would no longer show one moment.
+**The situation.** A table has 1,000 rows on 5 pages. We update all rows. Now there are 1,000 current versions and 1,000 dead ones. After the next update, 2,000 dead ones…
 
-</details>
+**The cleaner** is called `VACUUM`. It goes through the table and removes versions that *nobody can need any more*. Which are those? A version that was ended before the **oldest photograph still in use**. All photographs after that do not show it.
 
-## 4. How long does the photo last? Isolation levels
+(In a normal server, a background process called autovacuum does this by itself. On the course server it is switched off.)
 
-Now a practical question: when should the photo be taken? There are two sensible answers, and they give PostgreSQL its first two levels.
+**An experiment.** We update all 1,000 rows fifty times, and vacuum after *every* round. Once without anybody else, and once while some session somewhere has an old transaction open and does nothing. Your guess? (`python demo_l12.py vacuum`)
 
-- **READ COMMITTED** (the default): a new photo for **every statement**. Each statement is consistent in itself, but two statements in the same transaction may show different worlds.
-- **REPEATABLE READ**: one photo at the transaction's **first statement**, kept to the end. The whole transaction sees one moment.
+| | Pages before | Pages after 50 rounds |
+| --- | --- | --- |
+| nobody else | 5 | **10** |
+| one old, idle transaction | 5 | **226** |
 
-```text
-$ python demo_l12.py repeat
-read committed:
-  A  select balance of account 1                                       -> 1000
-  B  update it to 300; commit
-  A  the same select again                                             -> 300
-  A  commit; the same select in a new transaction                      -> 300
-repeatable read:
-  A  select balance of account 1                                       -> 1000
-  B  update it to 300; commit
-  A  the same select again                                             -> 1000
-  A  commit; the same select in a new transaction                      -> 300
-```
+**The first row is healthy.** Ten pages are room for the 1,000 current versions and for one round of dead ones. The space is used again and again.
 
-That explains the two totals in section 1. The report ran two statements. With a new photo for each, it mixed two moments; with one photo for both, it did not. The repair of the month-end report is a single line at its start: `BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ;`.
+**The second row is a disaster.** The table is 45 times as large, and the vacuum ran fifty times! It did not remove *anything*, because the old photograph might still need each of these versions. The idle session will probably never look at this table again. But vacuum cannot know that.
 
-So far, reading. What if a transaction with an old photo wants to **write**? Asha's two withdrawals again, this time at REPEATABLE READ. B's photo says 1,000, but the world has moved on to 900. What should the database do: let B write 800, or make B use 900?
+**In short:** one forgotten open transaction can make every table of the database grow.
 
-```text
-$ python demo_l12.py lostrr
-  A  select balance                                                    -> 1000
-  B  select balance                                                    -> 1000
-  A  update to 900; commit
-  B  update to 800                                                     -> ERROR 40001: could not serialize access due to concurrent update
-  B  rollback; start again from the beginning: select balance          -> 900
-  B  update to 700; commit
-```
+## 15. And when the culprit is gone?
 
-Neither. It refuses. B's calculation is based on a picture that is out of date exactly where B wants to write, so the server cannot repair it and says so honestly. The rule is called **first updater wins**. The error `40001` is not a malfunction. It means: "Your photo is too old. Take a new one and do your thinking again." That is why code at this level needs a **retry loop** around the *whole* transaction (section 8).
+The idle session ends. What happens to the 226 pages?
 
-READ COMMITTED behaves differently in this spot, and it is worth knowing how. An update that had to wait does not fail. It looks at the new version of *the row it waited for*, checks the `WHERE` condition once more on that row, and goes on. Usually that is what you want. But the rest of the statement still uses the old photo, and this can produce results that make you rub your eyes. Two pages have 9 and 10 hits. A adds 1 to both. B deletes all pages with exactly 10 hits. Before A there is one such page, and after A there is one as well. How many rows does B delete?
+| What we do | Pages | Explanation |
+| --- | --- | --- |
+| vacuum again | **226** | the dead versions are gone, but the file does not become shorter |
+| 50 more rounds of updates | **226** | the free space inside is being used: it does not grow any more |
+| `vacuum full` | **5** | writes the table anew, but **locks everybody out** while it does |
 
-```text
-$ python demo_l12.py recheck
-read committed: pages have 9 and 10 hits
-  A  hits = hits + 1 for both pages (not committed): 10 and 11
-  B  delete from page where hits = 10                                  -> waits
-  A  commit
-  B  rows deleted                                                      -> 0
-repeatable read: pages have 9 and 10 hits
-  A  hits = hits + 1 for both pages (not committed): 10 and 11
-  B  delete from page where hits = 10                                  -> waits
-  A  commit
-  B  fails                                                             -> ERROR 40001: could not serialize access due to concurrent update
-```
+**What people mix up.** "I ran vacuum and the table is still as large as before; vacuum does not work." It does. It makes space *reusable*. It gives pages back to the operating system only if they are empty and at the very end of the file. A flat that has been tidied up does not become smaller, but you have room again.
 
-Zero! In B's photo, page 1 has 9 hits, so it is not a candidate. Page 2 has 10, so B waits for it, looks again, finds 11, and drops it. Page 1, which by now has 10, is never considered a second time. At every moment in history there was a page with 10 hits, and B found none. **In short:** READ COMMITTED is fine for statements that change rows picked by a key. Be careful when the condition is about a value that others are changing.
+**Why does it matter?** Every query that reads the whole table now reads 226 pages instead of 10. "The database gets slower every week, and we have not changed anything" is very often this.
 
-## 5. Write skew: everyone is right, and the result is wrong
-
-We now have photos that show one moment, and a server that refuses to overwrite what you have not seen. Surely that is serialisable? For years, people thought so. Here is the case that shows it is not.
-
-A hospital has a rule: at least one doctor must be on call. Tonight Mira and Noah are both on call. Both feel ill and, at the same minute, both open the app to sign off. The app is careful: it counts first, and lets you go only if there are at least two.
-
-```text
-$ python demo_l12.py skew
-rule of the hospital: at least one doctor stays on call. repeatable read:
-  A  how many are on call?                                             -> 2
-  B  how many are on call?                                             -> 2
-  A  at least 2, so Mira may leave; commit                             -> ok
-  B  at least 2, so Noah may leave; commit                             -> ok
-  doctors still on call: 0
-```
-
-No doctor is left. Go and look for the culprit: A changed only Mira's row, B changed only Noah's row. No row was written twice, so "first updater wins" never had a reason to step in. Both photos were perfectly consistent. Each transaction, alone, keeps the rule. Together they break it.
-
-Put it into the conflict graph of L11. A read Noah's row ("he is on call") before B changed it, so A must come before B. B read Mira's row before A changed it, so B must come before A. A cycle. In one-after-the-other order the second doctor would have counted one and stayed.
-
-```mermaid
-flowchart LR
-    A["Transaction A: reads both rows, writes Mira"] -->|"A read Noah's row before B changed it"| B["Transaction B: reads both rows, writes Noah"]
-    B -->|"B read Mira's row before A changed it"| A
-```
-
-**How to read this diagram.** An arrow X → Y means: X read something that Y then changed, so X saw the world before Y, and in any serial story X must come first. Follow both arrows and you walk in a circle, so no serial story exists. The thing to notice is the kind of arrow: both are "read, then overwritten by somebody else". A snapshot hides exactly these, because the reader is never disturbed and never warned. Such arrows are called **rw-dependencies**.
-
-This anomaly is called **write skew**. The pattern to watch for in your own code is: *read several rows, decide, write something that changes the answer for others, in a row the others do not write.* Two people booking the last meeting room, two withdrawals from two accounts that share one credit limit, two users claiming the same free username: all the same shape.
-
-There are three ways to prevent it:
-
-1. **SERIALIZABLE** (next section): the server watches for the pattern. One of the two gets `40001` and must retry.
-2. **Lock what your decision depends on.** If both count with `FOR UPDATE`, the second waits, and then counts again:
-
-```text
-read committed with a row lock on everything the decision depends on:
-  A  how many are on call? (for update)                                -> 2
-  B  how many are on call? (for update)                                -> waits
-  A  2, so Mira may leave; commit
-  B  the count returns                                                 -> 1
-  doctors still on call: 1
-```
-
-   This works when the rows exist. If the decision rests on rows that do *not* exist ("no booking at 10 o'clock yet"), there is nothing to lock; use a parent row or the next way.
-3. **A constraint that makes the bad state impossible to store**, when the rule can be written as one: an exclusion constraint for overlapping bookings, a unique key for the username (L06). The strongest of the three, because nobody can forget it.
-
-Now the full table. It is not copied from a book; each field is the outcome of running that anomaly at that level:
-
-```text
-$ python demo_l12.py matrix
-anomaly                              read committed     repeatable read    serializable
-dirty read                           prevented          prevented          prevented
-non-repeatable read                  HAPPENS            prevented          prevented
-phantom (same query, new row)        HAPPENS            prevented          prevented
-lost update (read, compute, write)   HAPPENS            error 40001        error 40001
-write skew                           HAPPENS            HAPPENS            error 40001
-```
-
-Two warnings before you pin it to your wall. First, this is **PostgreSQL**. The SQL standard defines the levels by three anomalies only and leaves the rest open, and the same name means different things elsewhere: the standard allows phantoms at REPEATABLE READ, PostgreSQL does not show them there; and the standard's READ UNCOMMITTED behaves exactly like READ COMMITTED here, because showing unfinished versions would take extra work (L11's program `demo_l11.py dirty` shows it). When you change databases, test again. Second, "prevented" and "error 40001" are not the same for you as a programmer: the second one asks you to write a retry.
-
-🔬 **Section Challenge — Anomalies**
-
-**Challenge 3 (Diagnose):** A shop allows an order if the customer's open orders add up to less than 500. Two orders of 300 arrive at the same time, and both are accepted. Name the anomaly. Does REPEATABLE READ help? Does `SELECT … FROM orders WHERE customer = 7 FOR UPDATE` help if the customer has no open orders yet? Give a fix that always works.
-
-<details><summary>Answer</summary>
-
-Each transaction reads the customer's orders, decides, and inserts a *new* row: write skew. REPEATABLE READ does not help, since no existing row is written twice. `FOR UPDATE` on the orders does not help when there are none, because there is nothing to lock (the phantom of L11). Lock a row that always exists and stands for the question, the customer: `SELECT … FROM customer WHERE id = 7 FOR UPDATE`, then add up and insert. Or use SERIALIZABLE with a retry.
-
-</details>
-
-**Challenge 4 (Decide):** In the hospital, could a third transaction that only *reads* the list of doctors on call, at REPEATABLE READ, ever see zero doctors?
-
-<details><summary>Answer</summary>
-
-Yes. Once both sign-offs have committed, the state with zero doctors is the committed truth, and a photo taken afterwards shows it faithfully. A snapshot guarantees that you see one real moment; it does not guarantee that this moment obeys your rules. Keeping the rules is the job of the writers.
-
-</details>
-
-## 6. SERIALIZABLE: let them run, and watch for the pattern
-
-How does the third level catch the doctors? The old way would be L11's: lock everything you read, and lock the question too. Readers and writers would be back to waiting. PostgreSQL does something more relaxed, called **serialisable snapshot isolation (SSI)**. Everyone works on a photo as before, and nobody waits more than before. In addition, the server *remembers* what each transaction has read. The notes are called `SIReadLock`, but they block nobody; think of them as a guest book.
-
-Whenever somebody writes something that another running transaction has read, the server draws an arrow: reader → writer, an rw-dependency. Now it would have to search for cycles, which would be slow. But there is a helpful theorem, stated here and not proved: *in every cycle that can happen under snapshots, some transaction has two such arrows in a row, one coming in and one going out* (Fekete and others, 2005). So the server only watches for a transaction with both. When it sees one in a dangerous position, it cancels a participant, with `40001`. In our hospital both doctors have an arrow in and an arrow out.
-
-The price is clear from the word "some": every cycle contains the pattern, but not every pattern is part of a cycle. The guard dog sometimes barks at the postman. How often depends on how *coarsely* the guest book is kept. Two transactions work on completely different groups of notes; neither has anything to do with the other:
-
-```text
-$ python demo_l12.py innocent
-no index:                  reads remembered as the whole table;       A: ok, B: 40001
-index, 200 rows per group: reads remembered as the whole table;       A: ok, B: 40001
-index, 20 rows per group:  reads remembered as single pages or rows;  A: ok, B: ok
-```
-
-Without an index, "read group 1" means reading the whole table, so the whole table goes into the guest book, and any insert anywhere looks suspicious. B is cancelled although it did nothing wrong. A good index lets the server remember precisely. But see the middle line: the index is there, and it still did not help. The group's 200 rows lie on many different pages, and to save memory the server switches from "these pages" to "this table" when the list gets long. **In short:** SERIALIZABLE works well with short transactions that read few rows through an index, and badly with big scans.
-
-Use it when you have rules across several rows that are hard to lock by hand, and when all transactions that touch these data use the level too. A single colleague writing at READ COMMITTED writes no guest book entry, and the guarantee is gone.
-
-## 7. Somebody has to clean up: vacuum
-
-You may have been worrying since section 2: if nothing is ever overwritten, the table must grow forever. It would, if nobody cleaned up. The cleaner is `VACUUM`. It walks through the table and removes versions that *nobody can see any more*: versions that were ended before the oldest photo still in use. In a normal server a background process (autovacuum) does this by itself.
-
-Now the question that separates people who have run a production database from people who have not. A table has 1,000 rows. We update all of them 50 times and vacuum after *every* round. How big is the table at the end? And does it matter if, somewhere, somebody has an old transaction open and has gone to lunch?
-
-```text
-$ python demo_l12.py vacuum
-50 rounds of update and vacuum, no old reader:              5 ->  10 pages
-50 rounds of update and vacuum, one old open reader:        5 -> 226 pages
-  the reader ends, vacuum again:                                 226 pages
-  50 more rounds use the freed space:                            226 pages
-  vacuum full (rewrites the table, locks everyone out):            5 pages
-```
-
-Read it line by line.
-
-1. Without an old reader the table settles at 10 pages, twice the minimum: room for the current versions and for one round of dead ones, reused again and again. This is healthy. Do not fight it.
-2. With one old reader, 226 pages. Vacuum ran 50 times and removed *nothing*, because the old photo might still need every one of those versions. The reader does not even touch this table any more; vacuum cannot know that.
-3. The reader is gone, vacuum runs, and the file is **still** 226 pages. Plain `VACUUM` makes space *reusable inside the file*. It gives pages back to the operating system only if the empty ones are at the very end.
-4. That the space really is reusable you see here: 50 more rounds, and the file does not grow.
-5. `VACUUM FULL` writes a fresh, compact copy, and locks everybody out while it works, readers included. On a large table in production that is an outage, so it is a last resort.
-
-Every query that scans the table now reads 226 pages instead of 10. "The database gets slower every week, and we did not change anything" is very often this. **In short:** one forgotten open transaction can make every table in the database grow.
-
-How to find the culprit:
+**How to find the culprit:**
 
 ```sql
 select pid, state, now() - xact_start as open_for, left(query, 50) as last_query
 from pg_stat_activity where backend_xmin is not null order by xact_start;
 ```
 
-One more job of vacuum deserves a sentence. Transaction numbers have 32 bits and are compared as if arranged in a circle, so after about two billion transactions an old number would suddenly look like the future and its rows would vanish. Vacuum prevents that by marking old rows as *frozen*, "visible to everyone, forever". A database where vacuum is blocked for too long first warns and finally refuses new writes to protect your data. (Not reproduced here: it takes billions of transactions.)
+The session at the top has the oldest photograph.
 
-## 8. The retry loop, done properly
+**One more job of vacuum.** Transaction numbers have 32 bits and are used in a circle. After about two billion transactions, an old number would suddenly look like one from the future, and its rows would become invisible. So vacuum marks very old rows as *frozen*, "visible to everybody, for ever". If vacuum is held up for too long, the database first warns and finally refuses to write, to protect your data. (Not tried here: it would take billions of transactions.)
 
-At REPEATABLE READ and SERIALIZABLE, an error `40001`, and at any level a deadlock `40P01`, means "nothing is broken, please try again". This is the shape of correct code, here with the course library:
-
-```python
-import random, time
-
-def in_transaction(session, level, work, attempts=8):
-    """Run work(session) in a transaction; repeat the whole of it when the server asks us to."""
-    for n in range(attempts):
-        session.run("begin transaction isolation level " + level)
-        try:
-            result = work(session)                # reads, thinks and writes, starting from nothing
-            session.run("commit")                 # at SERIALIZABLE the error may come only here
-            return result
-        except pg.PgError as e:
-            session.run("rollback")
-            if e.sqlstate not in ("40001", "40P01"):
-                raise                             # a real error: do not hide it
-            time.sleep(random.uniform(0, 0.01 * 2 ** n))
-    raise RuntimeError("gave up after %d attempts" % attempts)
-```
-
-Four details decide whether it is right. `commit` is **inside** the `try`, because a serialisation error may first appear there. `work` starts from **nothing**: it must not reuse a value read in an earlier attempt, or you have built a lost update with extra steps. Only these two codes are retried; a violated constraint will be violated again. And `work` must have no effects outside the database: if it sends an e-mail, the customer gets one per attempt. Send it after the commit.
-
-The random pause keeps two transactions that just collided from colliding again in step. Lab 7 lets many clients loose on such a loop and counts the money afterwards.
-
-## 9. Which level should I use?
+## 16. Which level should I take?
 
 | Your transaction… | Good choice | Why |
 | --- | --- | --- |
-| changes rows picked by key, with the arithmetic in SQL | READ COMMITTED (default) | One statement, one photo, the row lock does the rest |
-| reads, thinks in the program, then writes the same row | READ COMMITTED with `FOR UPDATE`, or REPEATABLE READ with retry | Close the gap, or be told about it |
-| is a report with several queries | REPEATABLE READ, `READ ONLY` | One moment, no waiting, and no retry is needed because it writes nothing |
-| checks a rule across several rows, then writes | A constraint if possible; otherwise lock the deciding rows or a parent row; otherwise SERIALIZABLE with retry | Write skew |
-| needs to be sure, and the rules are complicated | SERIALIZABLE for everyone who touches these tables, short transactions, good indexes, retry | The server proves what you cannot easily check by hand |
+| changes rows picked by key, with the arithmetic in SQL | READ COMMITTED | one statement, one photograph, and the row lock does the rest |
+| reads, thinks, then writes the *same* row | READ COMMITTED with `for update`, or REPEATABLE READ with a retry | the gap is closed, or you are told about it |
+| is a report made of several queries | REPEATABLE READ, `read only` | one moment for everything, and no retry needed, because it writes nothing |
+| checks a rule across *several* rows, then writes | a constraint if possible; else lock what the decision depends on; else SERIALIZABLE with a retry | write skew |
 
-A higher level is not "safer" if the code around it has no retry loop: users simply see errors. A lower level is not "faster" in general either; a lost sale costs more than a retry.
+**What people mix up.** A higher level is not simply "safer". Without a retry in your code, users just see errors. And a lower level is not simply "faster": one oversold flight costs more than many retries.
 
-## 10. What goes wrong in practice
+## 17. What goes wrong in practice
 
-| Symptom | Cause | How to find it | Fix |
+| What you notice | What is behind it | How to find it | What to do |
 | --- | --- | --- | --- |
-| Two figures in one report do not fit together | A new photo per statement | Run the report's queries with a commit in between | REPEATABLE READ for the report |
-| Sporadic `could not serialize access` reaching the user | No retry loop | Search for `40001` in the application log | Section 8 |
-| A rule across rows is broken about once a month | Write skew | Look for "read several, decide, write one" in the code; replay it with two sessions | Constraint, lock the deciding rows, or SERIALIZABLE |
-| Tables and indexes grow, the data does not | An old open transaction holds back vacuum | `backend_xmin` query of section 7; also check forgotten replication slots and prepared transactions | End it; set `idle_in_transaction_session_timeout` |
-| `VACUUM` ran, the file is as large as before | It frees space inside the file | `pg_relation_size` before and after the next updates | Usually nothing; `VACUUM FULL` only in a maintenance window |
-| SERIALIZABLE cancels far more than expected | Reads remembered coarsely, or long transactions | `pg_locks` where mode is `SIReadLock`: table-level entries | Better indexes, shorter transactions, `READ ONLY` where true |
-| The rule holds in tests and breaks in production | Tests run one client at a time | Two sessions, stepped by hand, as in the demos | Make concurrency part of the test suite |
+| Two figures in one report do not fit together | a new photograph for each statement | commit something between the report's queries | REPEATABLE READ (section 7) |
+| Users now and then see `could not serialize access` | nobody repeats | search the log for `40001` | section 13 |
+| A rule is broken about once a month | write skew | look for "read several, decide, write one" and step it through with two sessions | section 11 |
+| Tables grow, the data does not | an old open transaction | the query of section 15; also forgotten replication slots and prepared transactions | end it; set `idle_in_transaction_session_timeout` |
+| `vacuum` ran and the file is as large as before | it makes space reusable, not smaller | watch the size during the next updates | usually nothing; `vacuum full` only in a maintenance window |
+| SERIALIZABLE cancels far too much | the guest book is kept coarsely | `pg_locks` with mode `SIReadLock` on whole tables | better indexes, shorter transactions |
+| In tests all is well, in production not | tests run one client at a time | two sessions, step by step, as in this lecture | make such tests part of your project (Lab 7 shows how) |
 
-## 11. Summary
+## 18. The lecture on one page
 
-- **MVCC** keeps old row versions. Each carries the transaction that created it and the one that ended it, and a rollback only marks the transaction as aborted.
-- A **snapshot** is a short note: which transactions were finished at this moment. You see a version if its creator was finished then and its ender was not.
-- **READ COMMITTED** takes a new photo per statement; **REPEATABLE READ** one per transaction, and refuses with `40001` to overwrite what is not in the photo.
-- Snapshots do not give serialisability: in **write skew** two transactions read the same facts and write different rows. Prevent it with a constraint, by locking what the decision depends on, or with SERIALIZABLE.
-- **SSI** lets everyone run, remembers reads, and cancels a transaction that sits between two rw-dependencies. False alarms happen, more of them without good indexes.
-- **Vacuum** removes versions no photo can need. One old transaction stops it everywhere, and a bloated file does not shrink by itself.
-- `40001` and `40P01` mean "again, from the beginning".
+- **Versions.** An update writes a new version and marks the old one as ended. A rollback only notes "aborted".
+- **Photograph.** A snapshot says who was finished at a certain moment. You see a version if its creator was finished then and its ender was not. So readers and writers do not wait for each other.
+- **Levels.** READ COMMITTED takes a photo per statement, REPEATABLE READ one per transaction, and it refuses to overwrite what changed after the photo.
+- **The hole.** Write skew: two read the same, decide, and write different rows. Lock what the decision depends on, use a constraint, or use SERIALIZABLE.
+- **SERIALIZABLE** keeps a guest book of what was read and cancels suspicious transactions, sometimes innocent ones.
+- **Repeat** after `40001` and `40P01`: all of it, from the first read, with the commit inside the `try`.
+- **Clean-up.** Vacuum removes versions no photograph needs. One old transaction stops it everywhere.
 
-**Next:** L13. All this time we have trusted one sentence: "once it says committed, it stays". But the new row versions sit in memory, and memory forgets when the power fails. The next lecture pulls the plug, for real, and looks at what brings the data back.
+**Can you explain it?** Why can a rollback of a million changes be instant? Why does the reader in section 5 not see the 900, although it has been committed? Tell the doctors' story and say why neither a lost update nor a phantom explains it. Why does a table stay large after vacuum, and why is that usually all right?
+
+**Next:** L13. All the time we have trusted one sentence: "once it says committed, it stays". But the new versions are first of all in memory, and memory forgets everything when the power fails. In the next lecture we pull the plug.
 
 ## Reading
 
-- PG Ch 13 *Concurrency Control* (read before Lab 7).
+- PG Ch 13 *Concurrency Control* (before Lab 7).
 - DSC Ch 18 *Concurrency Control*.
-- In this repository: [Advanced isolation anomalies](../../../../08_SQL/13_Transactions_ACID.md#part-2-advanced-isolation-anomalies), a compact reminder with the optimistic version-column technique. After Sheet 5, practise with the [production scenarios](../../../../08_SQL/38_RealWorld_Production_Scenarios_Part1.md).
+- In this repository: [Advanced isolation anomalies](../../../../08_SQL/13_Transactions_ACID.md#part-2-advanced-isolation-anomalies), a short reminder, also with the technique of a version column.
 
-Chapter numbers and titles were checked on 2026-12-10 against the book's own slide page and the PostgreSQL 17 manual; the explanations in this lecture are this course's own, not the books'.
+Chapter numbers and titles were checked on 2026-12-10 against the book's own slide page and the PostgreSQL 17 manual; the explanations here are this course's own.

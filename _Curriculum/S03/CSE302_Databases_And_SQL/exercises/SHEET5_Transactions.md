@@ -6,7 +6,7 @@
 
 ---
 
-### Exercise 1 ★ — Two schedules that look alike (L11 §4)
+### Exercise 1 ★ — Two schedules that look alike (L11 §7)
 
 Draw the conflict graph of each schedule. If it is serialisable, give **all** serial orders that fit.
 
@@ -29,7 +29,7 @@ It is worth pausing here: T1 in (a) is almost finished when it trips over C. A t
 
 ---
 
-### Exercise 2 ★ — How many survive? (L11 §3–4)
+### Exercise 2 ★ — How many survive? (L11 §5–7)
 
 T1 is `r1(A) w1(A)`; T2 is `r2(A) w2(A) w2(B)`. How many interleavings exist? Which of them are conflict-serialisable?
 
@@ -50,7 +50,7 @@ All conflicts are on A. To avoid a cycle, T1's read *and* write of A must both c
 
 ---
 
-### Exercise 3 ★ — Which rule is followed? (L11 §5)
+### Exercise 3 ★ — Which rule is followed? (L11 §10–12)
 
 For each transaction, say whether it follows two-phase locking, strict two-phase locking, or neither. `X(A)` locks A exclusively, `U(A)` unlocks it, `c` is commit.
 
@@ -74,7 +74,7 @@ Which of them may lead to a cascading abort, and how?
 
 ---
 
-### Exercise 4 ★★ — Play the server (L12 §3)
+### Exercise 4 ★★ — Play the server (L12 §4–5)
 
 A snapshot says: lowest running transaction 101, next number 106, running {101, 104}. Now, some time later, these are the fates: 95 committed, 97 aborted, 101 committed, 103 committed, 104 aborted, 105 committed, 107 committed. For each version (creator, ender), decide whether it is visible:
 
@@ -101,7 +101,7 @@ Ask one question for each number: *was it finished and committed in the photo?* 
 
 ---
 
-### Exercise 5 ★★ — One script, two levels (L12 §4)
+### Exercise 5 ★★ — One script, two levels (L12 §7–8)
 
 Table `item` holds (1, stock 5) and (2, stock 0). Session A runs a transaction; between its statements, B runs one statement that commits at once:
 
@@ -134,7 +134,7 @@ Tempting and wrong for REPEATABLE READ is S3 = 1 ("it sees stock 0 and adds 1").
 
 ---
 
-### Exercise 6 ★★ — Three in a circle (L11 §7)
+### Exercise 6 ★★ — Three in a circle (L11 §14–15)
 
 Sessions 1, 2, 3 first update row 1, 2, 3 respectively, each in its own transaction. Then session 1 wants row 2, session 2 wants row 3, session 3 wants row 1. (a) Draw the wait-for graph after each request. (b) How many transactions does PostgreSQL have to end? What happens to the other two? (c) Each update adds 1. What is the sum over all three rows at the end, if nobody retries? (d) Change the programs so that this cannot happen, and say why.
 
@@ -179,7 +179,7 @@ Name the anomaly in each report, say whether REPEATABLE READ in PostgreSQL would
 
 ---
 
-### Exercise 8 ★★★ — The meeting room (L12 §5–6)
+### Exercise 8 ★★★ — The meeting room (L12 §10–12)
 
 Table `booking(room, during)` contains room 1 from 8 to 10. At the same time A books room 1 from 10 to 12 and B from 11 to 13. Each first counts the overlapping bookings and inserts only if there are none.
 
@@ -204,7 +204,7 @@ Table `booking(room, during)` contains room 1 from 8 to 10. At the same time A b
 
 ---
 
-### Exercise 9 ★★★ — Commit order is serial order (L11 §5)
+### Exercise 9 ★★★ — Commit order is serial order (L11 §12)
 
 Prove: if all transactions follow **strict** two-phase locking (all locks, shared ones too, are kept until after the commit), then the order in which they commit is a serial order that fits the schedule. Then explain with one example why this is false for plain 2PL.
 
@@ -222,7 +222,7 @@ Why it matters: with the strict form, what the users see happening ("my payment 
 
 ---
 
-### Exercise 10 ★★★ — The table that ate the disk (L12 §7)
+### Exercise 10 ★★★ — The table that ate the disk (L12 §14–15)
 
 A table has 2,000,000 rows, 80 per page. Each second, 400 rows are updated; assume that every update writes a new version onto a page and no old space is reused. At 9:00 somebody opens a transaction at REPEATABLE READ, runs one query, and goes into a meeting until 12:00.
 

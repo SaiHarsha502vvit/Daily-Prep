@@ -75,7 +75,7 @@ Implement in [`lab7_student.py`](lab7/lab7_student.py):
 
 1. **`conflict_graph(schedule)`** — the set of arrows `(a, b)`.
 2. **`serial_order(schedule)`** — any order that respects the arrows, or `None`. Several orders can be right; the grader checks yours, it does not compare it with one answer.
-3. **`is_visible(version, snapshot, status, me)`** — the rule of L12 section 3. Careful with `status(x)`: it tells you what is true **now**. A transaction that was still running when the photo was taken may have committed since, and it must stay invisible.
+3. **`is_visible(version, snapshot, status, me)`** — the rule of L12 sections 4 and 5. Careful with `status(x)`: it tells you what is true **now**. A transaction that was still running when the photo was taken may have committed since, and it must stay invisible.
 
 ## Step 4 — Part B: a lock manager
 
@@ -314,7 +314,7 @@ def book_seat(session, event, holder):
 
 **Why it works.**
 
-- *`serial_order`* is the proof of L11 section 4 turned into a loop: take somebody with nobody before them, write them down, remove them. If everybody who is left has somebody before them, there is a circle.
+- *`serial_order`* is the proof of L11 section 8 turned into a loop: take somebody with nobody before them, write them down, remove them. If everybody who is left has somebody before them, there is a circle.
 - *`is_visible`* asks one question twice: "was this transaction finished in the photo?". The check of the photo comes before the check of `status`, so a late commit cannot sneak in. An aborted ender gives `False` for "ended", so its mark is ignored without any special case.
 - *`LockManager`* puts the request into the queue first and looks for a circle afterwards, because a request also waits for those ahead of it in the queue. Only the new request can close a circle (before it, there was none), so it is enough to search from `t`.
 - *`transfer`* locks both rows in one statement, ordered by `id`. Everybody climbs the numbers upwards, so row locks alone cannot form a circle; the retry is there for anything unforeseen. The money is checked *after* the lock is held. Returning `False` still goes through `commit`.
