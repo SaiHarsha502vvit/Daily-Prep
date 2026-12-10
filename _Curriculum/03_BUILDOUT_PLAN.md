@@ -44,7 +44,7 @@ At most three agents work in parallel, each on separate files; the coordinator v
 | B2-FPV | — | Gap | ⬜ |
 | B2-LA | CSE103 | 14 chapters | 🟨 |
 | B2-ARCHLAB | CSE204 | 10 chapters, no lab component | 🟨 |
-| B3-DB | CSE302 | Wrapper over `08_SQL` | 🟧 |
+| B3-DB | CSE302 | Syllabus and lab server written 2026-12-10; lectures in progress | 🔨 |
 | B3-OS | CSE401 | 12 lectures, 7 labs with graders, 6 sheets, project, exam | ✅ 2026-11-30 |
 | B3-SEC | CSE403 | 13 chapters (crypto-heavy) | 🟨 |
 | B3-AN | — | Gap | ⬜ |
