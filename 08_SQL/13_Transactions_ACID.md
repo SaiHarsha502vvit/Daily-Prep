@@ -267,10 +267,12 @@ READ COMMITTED: both T1 and T2 read balance=1000. Both compute 900. Both write 9
 ```sql
 /*
 Beyond the basic 3 anomalies (Dirty Read, Non-Repeatable Read, Phantom Read),
-real-world systems suffer from subtle concurrency bugs that aren't fixed by REPEATABLE READ.
+real-world systems suffer from subtler concurrency bugs. Whether REPEATABLE READ stops them depends on
+the bug and on the database: PostgreSQL's REPEATABLE READ rejects lost updates (error 40001) but lets
+write skew through. Live runs: B3-DB lecture L12, section 5.
 */
 
--- 1. LOST UPDATE (Overwriting uncommitted changes)
+-- 1. LOST UPDATE (Overwriting a committed change you never saw)
 -- Two users read balance=100.
 -- User A adds 50 (writes 150). User B subtracts 20 (writes 80).
 -- Final balance is 80 (User A's 50 was "lost").
@@ -278,7 +280,7 @@ real-world systems suffer from subtle concurrency bugs that aren't fixed by REPE
 
 -- LOST UPDATE PREVENTION (Pessimistic)
 BEGIN;
-SELECT balance FROM accounts WHERE id = 1 FOR UPDATE; -- Blocks other readers!
+SELECT balance FROM accounts WHERE id = 1 FOR UPDATE; -- Blocks other FOR UPDATE readers and writers; plain SELECTs still run
 UPDATE accounts SET balance = balance + 50 WHERE id = 1;
 COMMIT;
 
@@ -299,7 +301,8 @@ COMMIT;
 -- Alice sees 2 on call → sets herself off call.
 -- Bob sees 2 on call → sets himself off call.
 -- Result: 0 doctors on call! (Violates business rule).
--- FIX: Only SERIALIZABLE isolation prevents Write Skew!
+-- FIX: SERIALIZABLE isolation (be ready to retry on error 40001), or lock every row the decision
+-- depends on with SELECT ... FOR UPDATE, so that the second check waits and then counts again.
 ```
 
 ---
