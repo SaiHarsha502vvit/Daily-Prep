@@ -1,0 +1,3 @@
+-- Lab 5, Part B: write at most three CREATE INDEX statements on the table orders (the primary key does not count).
+-- Only CREATE INDEX statements and comments are allowed in this file.
+-- Table:  orders(id bigint primary key, customer_id int, status text, created_at timestamp, amount int, region int, email text, note text)

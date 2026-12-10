@@ -52,7 +52,7 @@ A composite index on `(dept_id, salary)` is sorted **first by dept_id, then by s
 
 - ✅ `WHERE dept_id = 1` — uses the index (leftmost column)
 - ✅ `WHERE dept_id = 1 AND salary > 50000` — uses the index (both columns, in order)
-- ❌ `WHERE salary > 50000` — **cannot use this index!** (skipping the leftmost column is like trying to find everyone named "John" in a phone book sorted by last name — you'd have to scan the entire book)
+- ❌ `WHERE salary > 50000` — **cannot search this index by key** (skipping the leftmost column is like trying to find everyone named "John" in a phone book sorted by last name — you'd have to scan the entire book). PostgreSQL can still read the whole index instead of the whole table, which is cheaper only when the index is much smaller than the table; [L08 §13](../_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L08_Indexes_B_Plus_Trees_And_Their_Use.md) measures this
 
 This is called the **leftmost prefix rule** and is one of the most commonly misunderstood aspects of database indexing.
 

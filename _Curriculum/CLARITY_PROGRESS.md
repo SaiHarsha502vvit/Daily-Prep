@@ -2,7 +2,7 @@
 
 Goal (asked for on 2026-12-10): every teaching page explains step by step, one idea at a time, with the data before and after each step. The recipe is rule 7 of the [authoring guide](TEMPLATES/course_authoring_guide.md); the model page is [L01 of the databases course](S03/CSE302_Databases_And_SQL/lectures/L01_Relational_Model_And_Algebra.md).
 
-**3 of 1308 pages done.** A page is counted only after it has been read from start to end and its examples have been run. This page is written by `tools/clarity_progress.py`; do not edit it by hand.
+**5 of 1310 pages done.** A page is counted only after it has been read from start to end and its examples have been run. This page is written by `tools/clarity_progress.py`; do not edit it by hand.
 
 | Course | Pages | Done |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Goal (asked for on 2026-12-10): every teaching page explains step by step, one i
 | B2-ARCHLAB | 10 | 0 |
 | B2-LA | 14 | 0 |
 | B2-SE | 7 | 0 |
-| B3-DB | 59 | 3 |
+| B3-DB | 61 | 5 |
 | B3-OS | 32 | 0 |
 | B3-SEC | 14 | 0 |
 | B4-NET | 10 | 0 |
@@ -44,3 +44,5 @@ Goal (asked for on 2026-12-10): every teaching page explains step by step, one i
 - [L01 Relational Model And Algebra](S03/CSE302_Databases_And_SQL/lectures/L01_Relational_Model_And_Algebra.md)
 - [L11 Transactions Serialisability And Locking](S03/CSE302_Databases_And_SQL/lectures/L11_Transactions_Serialisability_And_Locking.md)
 - [L12 Snapshots Isolation Levels And Vacuum](S03/CSE302_Databases_And_SQL/lectures/L12_Snapshots_Isolation_Levels_And_Vacuum.md)
+- [L07 Storage Pages Rows And The Buffer Manager](S03/CSE302_Databases_And_SQL/lectures/L07_Storage_Pages_Rows_And_The_Buffer_Manager.md)
+- [L08 Indexes B Plus Trees And Their Use](S03/CSE302_Databases_And_SQL/lectures/L08_Indexes_B_Plus_Trees_And_Their_Use.md)

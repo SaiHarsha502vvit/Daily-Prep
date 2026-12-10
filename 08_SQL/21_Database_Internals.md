@@ -52,7 +52,7 @@ Know what happens beneath your SQL queries — B-Trees, WAL, MVCC, Buffer Pool, 
 
 ### Clustered vs Non-Clustered Index
 
-- CLUSTERED INDEX (Primary Key):
+- CLUSTERED INDEX (Primary Key; as in InnoDB and SQL Server. PostgreSQL has no clustered table: it keeps a heap and all its indexes are secondary, see L07 of the databases course):
   - → Table data is PHYSICALLY sorted by this key on disk
   - → Only ONE per table (you can only sort data one way)
   - → Leaf pages contain the ACTUAL ROW data
