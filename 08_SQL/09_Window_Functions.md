@@ -204,6 +204,9 @@ SELECT * FROM user_logins WHERE days_since_last = 1;  -- Consecutive days
 -- ═══════════════════════════════════════════════════════════════════════════════
 
 -- Running total (cumulative sum)
+-- With ORDER BY and no frame clause the frame is RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW:
+-- rows with the same order_date (peers) all show the same total. Order by a unique key as well, or write
+-- ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW, if every row must get its own running total.
 SELECT
     order_date,
     total,
