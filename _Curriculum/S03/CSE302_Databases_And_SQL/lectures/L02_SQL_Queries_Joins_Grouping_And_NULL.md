@@ -8,7 +8,7 @@
 | **Prerequisites** | L01 (relational algebra, NULL), B1-PROG |
 | **Reading** | DSC Ch 3 *Introduction to SQL*; PG Ch 7 *Queries*. Repository background: [`08_SQL/01_Foundations_Database_Basics.md`, section SQL Query Execution Order](../../../../08_SQL/01_Foundations_Database_Basics.md#-sql-query-execution-order--the-most-critical-mental-model) (its claims about aliases, `WHERE` and `HAVING` were re-run in the demo of section 1) |
 | **Time** | 2 hours lecture, 4 hours reading, 3 hours for Lab 1 (first half) |
-| **Verified on** | Windows 11 Home (10.0.26200), PostgreSQL 17.4 on the course's private server, Python 3.13.14. Every output below comes from [`../labs/lab1/demo_l02.py`](../labs/lab1/demo_l02.py) (`python demo_l02.py <command>`, command named above each output), on the university data of [L01 section 3](L01_Relational_Model_And_Algebra.md#3-the-relational-model-with-a-university-you-can-trace-by-hand). |
+| **Verified on** | Windows 11 Home (10.0.26200), PostgreSQL 17.4 on the course's private server, Python 3.13.14. Every output below comes from [`../labs/lab1/demo_l02.py`](../labs/lab1/demo_l02.py) (`python demo_l02.py <command>`, command named above each output), on the university data of [L01 section 12](L01_Relational_Model_And_Algebra.md#12-what-is-a-table-exactly). |
 
 ---
 
@@ -63,7 +63,7 @@ flowchart LR
 
 **How to read this diagram.** Boxes are the logical steps; arrows show which step feeds which. Anything a step needs must come from a box to its left. The thing to notice is the box "SELECT": it sits in the middle, so everything to its left (WHERE, GROUP BY, HAVING) cannot see aliases, and everything to its right (ORDER BY) can.
 
-One caution: this is the **logical** order, the order that defines the *meaning*. The optimiser is free to run the steps in any order that gives the same answer (L10); that is exactly the freedom L01 section 5 earned for it. Example 4 above is the same story for `GROUP BY`: after grouping there is one row per group, so a bare column such as `grade` has several values in one group, and the system refuses to pick one.
+One caution: this is the **logical** order, the order that defines the *meaning*. The optimiser is free to run the steps in any order that gives the same answer (L10); that is exactly the freedom L01 sections 16–17 earned for it. Example 4 above is the same story for `GROUP BY`: after grouping there is one row per group, so a bare column such as `grade` has several values in one group, and the system refuses to pick one.
 
 Here is the order in action. "Courses with at least two passing exams": the passing test is a property of a single exam row, the count is a property of a group, so one belongs in `WHERE` and the other in `HAVING`:
 
@@ -110,7 +110,7 @@ select s.sid, e.cid from student s left join exam e on e.sid = s.sid and e.grade
 select s.sid, e.cid from student s left join exam e on e.sid = s.sid where e.grade <= 4.0
 ```
 
-and differ in what the clause *does*. `ON` says **which pairs match**. A student with no matching exam still survives, padded with NULL, because that is what a left join promises. `WHERE` runs *afterwards* (step 2 of the evaluation order), on the already padded rows: for Nils (6) and Pavel (8) the padded row has `grade = NULL`, so `NULL <= 4.0` is unknown, and `WHERE` keeps only true. They vanish, and the "left join" has silently become an inner join. That is the algebra counterexample of L01 section 5 in SQL clothes. The tempting wrong guess is that the two placements are interchangeable "because they are both conditions". For inner joins they are; for the preserved side of an outer join they are not.
+and differ in what the clause *does*. `ON` says **which pairs match**. A student with no matching exam still survives, padded with NULL, because that is what a left join promises. `WHERE` runs *afterwards* (step 2 of the evaluation order), on the already padded rows: for Nils (6) and Pavel (8) the padded row has `grade = NULL`, so `NULL <= 4.0` is unknown, and `WHERE` keeps only true. They vanish, and the "left join" has silently become an inner join. That is the algebra counterexample of L01 sections 16–17 in SQL clothes. The tempting wrong guess is that the two placements are interchangeable "because they are both conditions". For inner joins they are; for the preserved side of an outer join they are not.
 
 The same fact gives the standard way to find rows *without* a partner, the **anti-join**. Put the join in `ON`, then keep exactly the padded rows, which are recognisable by a NULL in a column that can never be NULL in a real match (a key):
 

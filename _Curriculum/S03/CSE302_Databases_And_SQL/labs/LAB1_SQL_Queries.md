@@ -134,7 +134,7 @@ python pgcourse.py run lab1/step4_division.sql lab
 (1 row)
 ```
 
-**Check.** The second query uses professor 4, who teaches nothing: all 8 students qualify, including Pavel, who has not taken an exam. Is that the answer you want? For q10 the task says yes. Compare with the algebra division of L01 section 4 (`python demo_l01.py division`), which would not list Pavel: write down why.
+**Check.** The second query uses professor 4, who teaches nothing: all 8 students qualify, including Pavel, who has not taken an exam. Is that the answer you want? For q10 the task says yes. Compare with the algebra division of L01 sections 13–15 (`python demo_l01.py division`), which would not list Pavel: write down why.
 
 ## Step 5: the graded task
 

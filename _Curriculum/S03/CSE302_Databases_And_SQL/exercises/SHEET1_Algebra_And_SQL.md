@@ -2,11 +2,11 @@
 
 # Exercise Sheet 1 — Relational Algebra and SQL
 
-**How to use this sheet.** Work on paper first, with the university data of [L01 section 3](../lectures/L01_Relational_Model_And_Algebra.md#3-the-relational-model-with-a-university-you-can-trace-by-hand) in front of you. Each exercise names the learning outcome it tests (numbers refer to the [syllabus](../README.md): outcome 1 is expressing queries in algebra and SQL and predicting results with NULL and duplicates; outcome 2 is advanced SQL: subqueries, recursion, windows) and its difficulty: ★ warm-up, ★★ core, ★★★ exam-level. Solutions are in the collapsed blocks; the grading notes say what earns full, partial and no credit, which is how the exam is marked. Every computed answer is reproduced by [`../labs/lab1/sheet1_check.py`](../labs/lab1/sheet1_check.py) (`python sheet1_check.py` from `labs/lab1/`; it needs the course server and uses [`algebra.py`](../labs/lab1/algebra.py)). Passing means a grade of at most 4.0.
+**How to use this sheet.** Work on paper first, with the university data of [L01 section 12](../lectures/L01_Relational_Model_And_Algebra.md#12-what-is-a-table-exactly) in front of you. Each exercise names the learning outcome it tests (numbers refer to the [syllabus](../README.md): outcome 1 is expressing queries in algebra and SQL and predicting results with NULL and duplicates; outcome 2 is advanced SQL: subqueries, recursion, windows) and its difficulty: ★ warm-up, ★★ core, ★★★ exam-level. Solutions are in the collapsed blocks; the grading notes say what earns full, partial and no credit, which is how the exam is marked. Every computed answer is reproduced by [`../labs/lab1/sheet1_check.py`](../labs/lab1/sheet1_check.py) (`python sheet1_check.py` from `labs/lab1/`; it needs the course server and uses [`algebra.py`](../labs/lab1/algebra.py)). Passing means a grade of at most 4.0.
 
 ---
 
-### Exercise 1 ★ — Evaluating an algebra expression (outcome 1; L01 section 4)
+### Exercise 1 ★ — Evaluating an algebra expression (outcome 1; L01 sections 13–15)
 
 Evaluate π_name(σ_{credits ≥ 5}(course ⋈ professor)) on the university data, where `professor.name` is the professor's name. How many tuples does it have as a set, and how many would the same expression produce on bags (SQL without `distinct`)? Which course is lost in the natural join, and is it among the ones with at least 5 credits?
 
@@ -45,13 +45,13 @@ All three return **6 and 8** (Nils and Pavel: Nils has no exam, Pavel no enrolme
 
 ---
 
-### Exercise 3 ★ — From SQL to algebra (outcome 1; L01 section 4)
+### Exercise 3 ★ — From SQL to algebra (outcome 1; L01 sections 13–15)
 
 Write relational algebra for `select s.name from student s join enrolment e using (sid) join course c using (cid) where c.credits = 6 group by s.name`, give the result, and say what the `group by s.name` does in algebra terms.
 
 <details><summary>Solution</summary>
 
-π_name(student ⋈ enrolment ⋈ σ_{credits = 6}(course)). The selection is pushed to `course`, the only table that has `credits` (L01 section 5). The result is **{Jonas, Kira, Lukas, Olga}**. Without the `group by` there would be **6 rows**: Kira and Olga appear twice because they are enrolled in both 6-credit courses, C4 and C5. `group by s.name` with no aggregate is exactly duplicate elimination, the set projection of the algebra (assuming names are unique here; two different students with the same name would merge, which is why the better query groups by `s.sid`).
+π_name(student ⋈ enrolment ⋈ σ_{credits = 6}(course)). The selection is pushed to `course`, the only table that has `credits` (L01 sections 16–17). The result is **{Jonas, Kira, Lukas, Olga}**. Without the `group by` there would be **6 rows**: Kira and Olga appear twice because they are enrolled in both 6-credit courses, C4 and C5. `group by s.name` with no aggregate is exactly duplicate elimination, the set projection of the algebra (assuming names are unique here; two different students with the same name would merge, which is why the better query groups by `s.sid`).
 
 </details>
 
@@ -91,7 +91,7 @@ The script prints exactly these values.
 
 ---
 
-### Exercise 5 ★★ — An equivalence proof and a counterexample (outcome 1; L01 section 5)
+### Exercise 5 ★★ — An equivalence proof and a counterexample (outcome 1; L01 sections 16–17)
 
 (i) Prove π_A(R ∪ S) = π_A(R) ∪ π_A(S). (ii) Show that π_A(R − S) = π_A(R) − π_A(S) is false: give R and S over (a, b) and the two sides.
 
@@ -107,7 +107,7 @@ The script prints exactly these values.
 
 ---
 
-### Exercise 6 ★★ — Counting intermediate tuples (outcome 1; L01 section 5)
+### Exercise 6 ★★ — Counting intermediate tuples (outcome 1; L01 sections 16–17)
 
 Three plans compute "names of students enrolled in a 6-credit course". Count every tuple that every operator produces, including the scans and the renames (as `algebra.py` does).
 
@@ -119,7 +119,7 @@ Give each plan's total. Which rule lets Plan 2 start with the selection, and wha
 
 <details><summary>Solution</summary>
 
-Plan 0: the product student × enrolment has 8 · 16 = 128 tuples, times course 7 gives 896; with the three scans (8 + 16 + 7), three renames (31 again), the selection (6 tuples) and the projection (4), the script counts 31 + 31 + 128 + 896 + 6 + 4 = **1,096 tuples** in total. Plan 1: scans 31, renames 31, the two joins produce 16 and 16, the selection 6 and the projection 4: **104**. Plan 2: scans 31, selection 2, projection 2, joins 6 and 6, projection 4: **51**. All three return {Jonas, Kira, Lukas, Olga}. Plan 2 may select before joining because `credits` belongs to `course` alone (L01 section 5, the pushing rule); an inner join is safe, while for an outer join the side of the selection would matter (the counterexample of L01). The script prints each plan's detail list.
+Plan 0: the product student × enrolment has 8 · 16 = 128 tuples, times course 7 gives 896; with the three scans (8 + 16 + 7), three renames (31 again), the selection (6 tuples) and the projection (4), the script counts 31 + 31 + 128 + 896 + 6 + 4 = **1,096 tuples** in total. Plan 1: scans 31, renames 31, the two joins produce 16 and 16, the selection 6 and the projection 4: **104**. Plan 2: scans 31, selection 2, projection 2, joins 6 and 6, projection 4: **51**. All three return {Jonas, Kira, Lukas, Olga}. Plan 2 may select before joining because `credits` belongs to `course` alone (L01 sections 16–17, the pushing rule); an inner join is safe, while for an outer join the side of the selection would matter (the counterexample of L01). The script prints each plan's detail list.
 
 </details>
 
@@ -127,7 +127,7 @@ Plan 0: the product student × enrolment has 8 · 16 = 128 tuples, times course 
 
 ---
 
-### Exercise 7 ★★ — Division, and what an empty divisor means (outcome 1; L01 section 4, L02 section 3)
+### Exercise 7 ★★ — Division, and what an empty divisor means (outcome 1; L01 sections 13–15, L02 section 3)
 
 (i) Which students are enrolled in **every** course of professor 3? Write the algebra (division) and two SQL queries (double `not exists`; a `group by ... having count` version). (ii) Run both on professor 4, who teaches nothing: what do they return, and which one matches "for all x in the empty set"?
 

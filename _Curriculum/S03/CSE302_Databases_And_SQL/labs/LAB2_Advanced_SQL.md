@@ -26,7 +26,7 @@ python pgcourse.py run lab2/extra.sql lab
 
 ## Step 1: the prerequisites of C7, by hand and by machine
 
-Write the answer on paper first: which courses does C7 need, and in how many steps (shortest path) is each reached? Use the `prereq` rows of [L01 section 3](../lectures/L01_Relational_Model_And_Algebra.md#3-the-relational-model-with-a-university-you-can-trace-by-hand). Then run:
+Write the answer on paper first: which courses does C7 need, and in how many steps (shortest path) is each reached? Use the `prereq` rows of [L01 section 12](../lectures/L01_Relational_Model_And_Algebra.md#12-what-is-a-table-exactly). Then run:
 
 ```bash
 python pgcourse.py run lab2/step1_closure.sql lab

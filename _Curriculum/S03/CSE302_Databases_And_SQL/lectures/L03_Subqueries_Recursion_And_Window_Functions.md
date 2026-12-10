@@ -8,7 +8,7 @@
 | **Prerequisites** | L01, L02 (evaluation order, NULL, ties) |
 | **Reading** | DSC Ch 4 *Intermediate SQL*, Ch 5 *Advanced SQL*; PG Ch 7 *Queries*. Repository background: [`08_SQL/08_Subqueries_CTEs.md`, section Reality Check](../../../../08_SQL/08_Subqueries_CTEs.md#reality-check) (its statements on CTE inlining, correlated subqueries and `NOT IN` were re-run in sections 1 and 2 above; one was corrected), [`08_SQL/09_Window_Functions.md`, section Running Totals and Moving Averages](../../../../08_SQL/09_Window_Functions.md#running-totals-and-moving-averages) (a note on the default frame was added after the check of section 4) |
 | **Time** | 2 hours lecture, 4 hours reading, 4 hours for Lab 2 |
-| **Verified on** | Windows 11 Home (10.0.26200), PostgreSQL 17.4 on the course's private server, Python 3.13.14. Every output below comes from [`../labs/lab2/demo_l03.py`](../labs/lab2/demo_l03.py) (`python demo_l03.py <command>`, command named above each output), on the university data of [L01 section 3](L01_Relational_Model_And_Algebra.md#3-the-relational-model-with-a-university-you-can-trace-by-hand). |
+| **Verified on** | Windows 11 Home (10.0.26200), PostgreSQL 17.4 on the course's private server, Python 3.13.14. Every output below comes from [`../labs/lab2/demo_l03.py`](../labs/lab2/demo_l03.py) (`python demo_l03.py <command>`, command named above each output), on the university data of [L01 section 12](L01_Relational_Model_And_Algebra.md#12-what-is-a-table-exactly). |
 
 ---
 
@@ -156,7 +156,7 @@ So correlation is not "slow"; it means "cost depends on how cheaply the inner qu
 
 ## 3. Recursion: asking "keep going until nothing new appears"
 
-C7 requires C3 and C6. C3 requires C2 and C4. C2 requires C1. Which courses must you complete before C7? One join with `prereq` finds the requirements of the requirements, a second finds the next level, and so on, as many joins as the longest chain. L01 section 7 showed that no fixed algebra expression can do this, because the number of joins depends on the data. What we want is a loop.
+C7 requires C3 and C6. C3 requires C2 and C4. C2 requires C1. Which courses must you complete before C7? One join with `prereq` finds the requirements of the requirements, a second finds the next level, and so on, as many joins as the longest chain. L01 section 19 showed that no fixed algebra expression can do this, because the number of joins depends on the data. What we want is a loop.
 
 **Derive the loop.** Say what you know in words: *a pair (c, r) is in the answer if r is a direct requirement of c, or if (c, m) is in the answer and r is a direct requirement of m.* Two rules: a **base** rule and a **step** rule that uses the answer itself. Start with the base rule's rows. Then apply the step rule to what you have, add what is new, and repeat until the step rule adds nothing. This is called **fixpoint iteration**, and SQL expresses it with a recursive common table expression:
 

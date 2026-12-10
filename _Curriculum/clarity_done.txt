@@ -1,0 +1,2 @@
+# One path per line, added after the page was read in full and its examples were run.
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L01_Relational_Model_And_Algebra.md

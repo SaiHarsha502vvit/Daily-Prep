@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Demo for lecture L01 (relational model and algebra).  Usage:  python demo_l01.py <command>
 
-Commands: files  db  independence  operators  pushdown  counterexample  bag  division  closure  sql-check
+Commands: file  redundancy  update  insertion  deletion  split  joinback  refuse  seat  ops  every
+          db  independence  operators  pushdown  counterexample  bag  division  closure  sql-check
 Uses the course server (pgcourse.py) for the SQL parts; the algebra parts need only the data loaded into database `l01`.
 """
 import os
@@ -36,38 +37,119 @@ def show(title, rel):
 
 
 # ------------------------------------------------------------------ 1. files and programs
-def cmd_files():
-    setup()
-    rows = pg.query("""select s.name, coalesce(s.major,''), c.cid, c.title, p.name, p.dept
-                       from enrolment e join student s using (sid) join course c using (cid)
-                       left join professor p on p.pid = c.pid order by s.sid, c.cid""", DB)
-    path = os.path.join(tempfile.mkdtemp(prefix="l01_"), "registrations.csv")
-    with open(path, "w") as f:
-        f.write("student,major,course,title,professor,dept\n")
-        for r in rows:
-            f.write(",".join(x or "" for x in r) + "\n")
-    lines = open(path).read().splitlines()
-    print("registrations.csv has %d data lines; first three:" % (len(lines) - 1))
-    for l in lines[:4]:
-        print("  " + l)
-    # update anomaly: a careless program renames the department of professor Kern, and stops at the first batch
-    data = [l.split(",") for l in lines[1:]]
-    kern = [i for i, r in enumerate(data) if r[4] == "Kern"]
-    print("\nupdate anomaly: professor Kern appears in %d lines; the department is stored in each of them" % len(kern))
-    for i in kern[:3]:                               # the program was interrupted after three lines
-        data[i][5] = "Informatics"
-    print("  distinct (professor, dept) pairs for Kern after the interrupted update:",
-          sorted({(r[4], r[5]) for r in data if r[4] == "Kern"}))
-    # insertion anomaly: course C7 has no students, so there is no line in which it could be stored
-    print("\ninsertion anomaly: courses that can be found in the file: %d of 7 (C6 Logic and C7 Compilers have no registration)"
-          % len({r[2] for r in data}))
-    # deletion anomaly: Ines is the only student of C3
-    c3 = [r for r in data if r[2] == "C3"]
-    print("deletion anomaly: C3 Databases occurs in %d line(s); deleting that registration deletes the course too" % len(c3))
-    # redundancy: how many lines repeat the title of a course
-    print("redundancy: %d lines, but only %d different (course, title, professor, dept) facts"
-          % (len(data), len({tuple(r[2:]) for r in data})))
+HEAD = ["student", "major", "course", "title", "professor", "dept"]
 
+
+def table(head, rows, indent="  ", mark=()):
+    """Print rows as a small table; rows whose number is in `mark` get an arrow."""
+    rows = [["" if x is None else str(x) for x in r] for r in rows]
+    w = [max(len(str(x)) for x in col) for col in zip(head, *rows)] if rows else [len(h) for h in head]
+    print((indent + "  ".join(h.ljust(k) for h, k in zip(head, w))).rstrip())
+    print(indent + "  ".join("-" * k for k in w))
+    for n, r in enumerate(rows):
+        print((indent + "  ".join(x.ljust(k) for x, k in zip(r, w)) + ("   <--" if n in mark else "")).rstrip())
+
+
+def registrations():
+    """The one big file: one line per registration, everything we know written on that line."""
+    setup()
+    return [[x or "" for x in r] for r in pg.query("""select s.name, s.major, c.cid, c.title, p.name, p.dept
+            from enrolment e join student s using (sid) join course c using (cid)
+            left join professor p on p.pid = c.pid order by s.sid, c.cid""", DB)]
+
+
+def cmd_file():
+    data = registrations()
+    print("registrations.csv: %d lines, one per registration" % len(data))
+    table(HEAD, data)
+
+
+def cmd_redundancy():
+    data = registrations()
+    c1 = [r for r in data if r[2] == "C1"]
+    print("every line about course C1:")
+    table(HEAD, c1)
+    print("the fact 'C1 is called Programming' is written %d times" % len(c1))
+    print("the fact 'Kern belongs to CS' is written %d times" % sum(r[4] == "Kern" for r in data))
+    print("the whole file: %d lines, but only %d different courses" % (len(data), len({tuple(r[2:]) for r in data})))
+
+
+def cmd_update():
+    data = registrations()
+    kern = [i for i, r in enumerate(data) if r[4] == "Kern"]
+    print("Kern moves from CS to Informatics. Lines to change: %d" % len(kern))
+    for i in kern[:3]:                               # the program is interrupted after three lines
+        data[i][5] = "Informatics"
+    print("the program stops after 3 of them. Kern's lines now:")
+    table(HEAD, [data[i] for i in kern], mark=(0, 1, 2))
+    print("which department is Kern in? the file answers:", " and ".join(sorted({data[i][5] for i in kern})))
+
+
+def cmd_insertion():
+    data = registrations()
+    here = sorted({r[2] for r in data})
+    print("courses the university offers:     C1 C2 C3 C4 C5 C6 C7")
+    print("courses you can find in the file:  " + " ".join(here))
+    print("the line we would have to write for C7:")
+    table(HEAD, [["?", "?", "C7", "Compilers", "Lund", "CS"]])
+
+
+def cmd_deletion():
+    data = registrations()
+    print("before: lines that mention course C3")
+    table(HEAD, [r for r in data if r[2] == "C3"])
+    left = [r for r in data if not (r[0] == "Ines" and r[2] == "C3")]
+    print("Ines withdraws from C3, so her line is deleted.")
+    print("after: lines that mention course C3: %d" % sum(r[2] == "C3" for r in left))
+    print("after: lines that mention professor Lund: %d" % sum(r[4] == "Lund" for r in left))
+
+
+def cmd_split():
+    """The same four changes on four tables."""
+    setup()
+    q = lambda sql: pg.query(sql, DB)
+    print("1. redundancy: how often is 'Kern belongs to CS' written?")
+    table(["pid", "name", "dept"], q("select pid, name, dept from professor order by pid"))
+    print("2. update: Kern moves to Informatics")
+    print("   rows changed: %s" % len(q("update professor set dept = 'Informatics' where name = 'Kern' returning pid")))
+    print("   departments of Kern now: %s" % [r[0] for r in q("select distinct dept from professor where name = 'Kern'")])
+    print("3. insertion: a new course C8 that nobody has registered for")
+    q("insert into course values ('C8', 'Networks', 5, 3)")
+    table(["cid", "title", "registrations"], q("select c.cid, c.title, count(e.sid) from course c left join enrolment e using (cid) "
+                                               "where c.cid in ('C7', 'C8') group by c.cid, c.title order by 1"))
+    print("4. deletion: Ines withdraws from C3")
+    q("delete from exam where sid = 1 and cid = 'C3'")
+    q("delete from enrolment where sid = 1 and cid = 'C3'")
+    table(["cid", "title", "taught by", "registrations"],
+          q("select c.cid, c.title, p.name, (select count(*) from enrolment e where e.cid = c.cid) from course c join professor p using (pid) where cid = 'C3'"))
+
+
+def cmd_joinback():
+    setup()
+    rows = pg.query("""select s.name, s.major, c.cid, c.title, p.name, p.dept from enrolment e
+                       join student s on s.sid = e.sid join course c on c.cid = e.cid join professor p on p.pid = c.pid
+                       order by s.sid, c.cid limit 4""", DB)
+    table(HEAD, rows)
+
+
+def cmd_refuse():
+    """What keys, foreign keys and NOT NULL refuse."""
+    setup()
+    for what, sql in (("a second student with number 1", "insert into student values (1, 'Ivo', 'CS', 2025)"),
+                      ("the same registration twice", "insert into enrolment values (1, 'C1', '2025W')"),
+                      ("a course taught by professor 99", "insert into course values ('C8', 'Networks', 5, 99)"),
+                      ("deleting a professor who still has courses", "delete from professor where pid = 1"),
+                      ("a student without a name", "insert into student values (9, null, 'CS', 2025)"),
+                      ("a course without a professor", "insert into course values ('C8', 'Networks', 5, null)")):
+        try:
+            pg.query(sql, DB)
+            print("accepted  %s" % what)
+        except pg.PgError as e:
+            print("refused   %-44s %s" % (what, ("violates foreign key constraint " + str(e).split("foreign key constraint ")[1]) if "foreign key" in str(e) else e))
+
+
+def cmd_seat():
+    path = os.path.join(tempfile.mkdtemp(prefix="l01_"), "registrations.csv")
     # concurrent writers: two programs register a student for the last seat
     seats = os.path.join(os.path.dirname(path), "seats.txt")
     open(seats, "w").write("1")
@@ -85,7 +167,7 @@ def cmd_files():
     t1 = threading.Thread(target=register, args=("program A", gate2, gate1))
     t2 = threading.Thread(target=register, args=("program B", gate1, gate2))
     t1.start(); t2.start(); t1.join(); t2.join()
-    print("\nlost update (one seat, two programs, read-check-write on a file):")
+    print("one seat is left, two programs run at the same time:")
     for l in sorted(log, key=lambda s: ("wrote" in s, s)):
         print("  " + l)
     print("  seats.txt now contains", open(seats).read(), "- two students hold the one seat")
@@ -313,7 +395,56 @@ def cmd_sql_check():
     print("RESULT:", "ALL AGREE" if ok else "MISMATCH")
 
 
-COMMANDS = {"files": cmd_files, "db": cmd_db, "independence": cmd_independence, "operators": cmd_operators,
+def cmd_ops():
+    """One operator at a time, each with its SQL and its result."""
+    setup()
+
+    def q(title, head, sql):
+        rows = pg.query(sql, DB)
+        print("%s\n  %s" % (title, sql))
+        table(head, [["NULL" if x is None else x for x in r] for r in rows])
+        print("  (%d rows)\n" % len(rows))
+    q("selection: students who started in 2024 or later", ["sid", "name", "major", "start_year"],
+      "select * from student where start_year >= 2024 order by sid")
+    q("projection: only the column major", ["major"], "select distinct major from student order by major")
+    q("union: students who are registered for C4 or for C5", ["sid"],
+      "select sid from enrolment where cid = 'C4' union select sid from enrolment where cid = 'C5' order by sid")
+    q("difference: registered for C4 but not for C5", ["sid"],
+      "select sid from enrolment where cid = 'C4' except select sid from enrolment where cid = 'C5' order by sid")
+    q("product: every course beside every professor (first 5 rows)", ["cid", "course.pid", "professor.pid", "name"],
+      "select c.cid, c.pid, p.pid, p.name from course c, professor p order by c.cid, p.pid limit 5")
+    print("  rows in the whole product: %s = 7 courses x 4 professors\n" % pg.value("select count(*) from course, professor", DB))
+    q("join: only the pairs that belong together", ["cid", "title", "name"],
+      "select c.cid, c.title, p.name from course c join professor p on p.pid = c.pid order by c.cid")
+    q("left outer join: every course, with a professor or without", ["cid", "title", "name"],
+      "select c.cid, c.title, p.name from course c left join professor p on p.pid = c.pid order by c.cid")
+    q("semijoin: professors who teach something", ["name"],
+      "select name from professor p where exists (select 1 from course c where c.pid = p.pid) order by pid")
+    q("antijoin: professors who teach nothing", ["name"],
+      "select name from professor p where not exists (select 1 from course c where c.pid = p.pid) order by pid")
+    q("grouping: one line per course", ["cid", "registrations"], "select cid, count(*) from enrolment group by cid order by cid")
+
+
+def cmd_every():
+    """'Passed every course of Kern', one step at a time."""
+    setup()
+    q = lambda sql: pg.query(sql, DB)
+    passed = "select distinct sid, cid from exam where grade <= 4.0"
+    everyone = "select distinct sid from (%s) a" % passed
+    kern = "select cid from course where pid = 1"
+    wish = "select s.sid, k.cid from (%s) s, (%s) k" % (everyone, kern)
+    missing = "(%s) except (%s)" % (wish, passed)
+    print("step 1, who has passed anything:  ", " ".join(r[0] for r in q(everyone + " order by 1")))
+    print("step 2, Kern's courses:           ", " ".join(r[0] for r in q(kern + " order by 1")))
+    print("step 3, the wish list: %d pairs" % len(q(wish)))
+    m = q("select * from (%s) m order by 1, 2" % missing)
+    print("step 4, wishes that did not come true: %d pairs:  %s" % (len(m), "  ".join("%s-%s" % tuple(r) for r in m)))
+    print("step 5, who appears there:        ", " ".join(sorted({r[0] for r in m})))
+    print("step 6, everyone else:            ", " ".join(r[0] for r in q("(%s) except select sid from (%s) m order by 1" % (everyone, missing))))
+
+
+COMMANDS = {"file": cmd_file, "redundancy": cmd_redundancy, "update": cmd_update, "insertion": cmd_insertion, "deletion": cmd_deletion,
+            "split": cmd_split, "joinback": cmd_joinback, "refuse": cmd_refuse, "seat": cmd_seat, "ops": cmd_ops, "every": cmd_every, "db": cmd_db, "independence": cmd_independence, "operators": cmd_operators,
             "pushdown": cmd_pushdown, "counterexample": cmd_counterexample, "bag": cmd_bag,
             "division": cmd_division, "closure": cmd_closure, "sql-check": cmd_sql_check}
 

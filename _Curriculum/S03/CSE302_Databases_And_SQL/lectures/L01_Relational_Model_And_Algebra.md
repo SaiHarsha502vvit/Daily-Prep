@@ -1,452 +1,812 @@
-> **Navigation**: [← B3-DB syllabus](../README.md) · Week 1 · Lab: [Lab 1](../labs/LAB1_SQL_Queries.md) · Exercises: [Sheet 1](../exercises/SHEET1_Algebra_And_SQL.md)
+> **Navigation**: [← B3-DB syllabus](../README.md) · Week 1 · Lab: [Lab 1](../labs/LAB1_SQL_Queries.md) · Exercises: [Sheet 1](../exercises/SHEET1_Algebra_And_SQL.md) · Next: [L02](L02_SQL_Queries_Joins_Grouping_And_NULL.md)
 
 # L01 — The Relational Model and Relational Algebra
 
 | | |
 | --- | --- |
-| **Learning outcomes** | After this lecture you can (1) show concretely why a plain file plus programs fails for shared data (redundancy, three kinds of anomaly, lost updates) and name what a database system adds; (2) define a relation, a key and a foreign key, and say what a violation of each looks like; (3) evaluate and write relational algebra expressions with selection, projection, renaming, product, the join family, set operations and division; (4) prove that pushing a selection through a join is correct, and give a counterexample when pushing it through an outer join is not; (5) count the intermediate tuples of two equivalent expressions and say which is cheaper; (6) say where SQL's bags differ from the algebra's sets, and what "relationally complete" means and does not mean. |
-| **Prerequisites** | B1-PROG (programming, files), B2-ADS (sets, hashing, counting operations) |
+| **What you can do afterwards** | (1) look at a file or table and find the redundancy, update, insertion and deletion problems in it; (2) split it into tables that do not have them; (3) explain primary key, foreign key and NULL with an example; (4) answer questions with the operators of relational algebra, one step at a time, and write the same in SQL; (5) show why two queries with the same answer can cost very different amounts of work, and prove when a filter may be moved; (6) say where SQL differs from the algebra, and what neither can express without recursion. |
+| **You need** | B1-PROG (basic programming), B1-DISC (sets, "for all", "there exists") |
 | **Reading** | DSC Ch 1 *Introduction*, Ch 2 *Introduction to the Relational Model* |
-| **Time** | 2 hours lecture, 4 hours reading, 2 hours for the demo and Sheet 1 exercises 1-4 |
-| **Verified on** | Windows 11 Home (10.0.26200), PostgreSQL 17.4 on the course's private server, Python 3.13.14. Every output below comes from [`../labs/lab1/demo_l01.py`](../labs/lab1/demo_l01.py) (`python demo_l01.py <command>`, command named above each output) and the evaluator [`../labs/lab1/algebra.py`](../labs/lab1/algebra.py). |
+| **Time** | Two sittings of about 90 minutes: Part 1 is sections 1–10, Part 2 is sections 11–20 |
+| **Verified on** | PostgreSQL 17.4, Python 3.13. Every table and number below is printed by [`../labs/lab1/demo_l01.py`](../labs/lab1/demo_l01.py); the command to repeat it is given in each section. |
+
+**The whole lecture in five sentences.** If you write everything into one file, the same fact ends up in many places, and then changing, adding and deleting go wrong. The cure is to give every kind of thing its own table and to connect the tables with keys. Once the data is split, you need a way to put it together again for each question: that is relational algebra, a small set of operations on tables. SQL is built on it. And because the meaning of each operation is exact, the database may rearrange your query to make it cheaper.
 
 ---
 
-## 1. Start with a file, and watch it break
+# Part 1 — Why tables, and why more than one
 
-Suppose you are asked to keep the registrations of a small university. The first idea everybody has is one file, one line per registration, and a few programs that read and write it. Try it: [`demo_l01.py files`](../labs/lab1/demo_l01.py) builds exactly that file from the course's running example (section 3) and then does four ordinary things to it.
+## 1. Start with one file for everything
 
-```text
-$ python demo_l01.py files
-registrations.csv has 16 data lines; first three:
-  student,major,course,title,professor,dept
-  Ines,CS,C1,Programming,Kern,CS
-  Ines,CS,C2,Data Structures,Kern,CS
-  Ines,CS,C3,Databases,Lund,CS
+You are asked to look after the course registrations of a small university. You have to remember:
 
-update anomaly: professor Kern appears in 9 lines; the department is stored in each of them
-  distinct (professor, dept) pairs for Kern after the interrupted update: [('Kern', 'CS'), ('Kern', 'Informatics')]
+- **students** (Ines, who studies CS),
+- **courses** (C1, called Programming),
+- **professors** (Kern, who belongs to CS),
+- **registrations** (Ines takes C1).
 
-insertion anomaly: courses that can be found in the file: 5 of 7 (C6 Logic and C7 Compilers have no registration)
-deletion anomaly: C3 Databases occurs in 1 line(s); deleting that registration deletes the course too
-redundancy: 16 lines, but only 7 different (course, title, professor, dept) facts
-```
+Everybody's first idea is one file with one line per registration, and everything we know written on that line. Here is that file. Run `python demo_l01.py file` to print it yourself.
 
-Read the output as four separate complaints. **Redundancy:** the title of a course and the department of its professor are written again on every registration; 16 lines carry only 7 distinct course facts. **Update anomaly:** a program that moves professor Kern to the department "Informatics" must change 9 lines. It crashed after three, and the file now says Kern is in two departments. **Insertion anomaly:** a course nobody has registered for yet has no line in which it could live; to record C7 you would have to invent a student. **Deletion anomaly:** Ines is the only student of C3, so when her registration is removed the knowledge that "Databases is a 5-credit course taught by Lund" disappears with it.
+| student | major | course | title | professor | dept |
+| --- | --- | --- | --- | --- | --- |
+| Ines | CS | C1 | Programming | Kern | CS |
+| Ines | CS | C2 | Data Structures | Kern | CS |
+| Ines | CS | C3 | Databases | Lund | CS |
+| Jonas | CS | C1 | Programming | Kern | CS |
+| Jonas | CS | C2 | Data Structures | Kern | CS |
+| Jonas | CS | C4 | Linear Algebra | Wu | Math |
+| Kira | Math | C1 | Programming | Kern | CS |
+| Kira | Math | C4 | Linear Algebra | Wu | Math |
+| Kira | Math | C5 | Analysis | Wu | Math |
+| Lukas | Math | C1 | Programming | Kern | CS |
+| Lukas | Math | C4 | Linear Algebra | Wu | Math |
+| Mara | CS | C1 | Programming | Kern | CS |
+| Mara | CS | C2 | Data Structures | Kern | CS |
+| Nils | | C1 | Programming | Kern | CS |
+| Olga | Physics | C4 | Linear Algebra | Wu | Math |
+| Olga | Physics | C5 | Analysis | Wu | Math |
 
-Notice that all four come from one cause: *one line mixes facts about different things* (a student, a course, a professor, a registration). Section 7 and lecture L05 make that precise; for now keep the symptom in mind.
+It looks fine. You can open it in any spreadsheet, and every line makes sense on its own:
 
-The fifth problem is not about the file's shape but about the programs. Two registration programs each run "read the number of free seats, check it is positive, write it back minus one". Let both read before either writes:
+> "Ines, who studies CS, takes C1, which is called Programming and is taught by Kern from the CS department."
 
-```text
-lost update (one seat, two programs, read-check-write on a file):
-  program A read free=1
-  program B read free=1
-  program A wrote free=0 and told its user: registered
-  program B wrote free=0 and told its user: registered
-  seats.txt now contains 0 - two students hold the one seat
-```
+But read that sentence again and count the facts in it. There are four, and they are about four different things:
 
-The demo controls the interleaving with two events so that the output is the same on every run; on a real machine it happens only now and then, which is worse, because a bug that appears once a week cannot be debugged by staring at the code. Guess first: what would you add to the *file* approach to fix this? Most people say "a lock file". That works for this program, until a second program (a report, a backup) also touches the file and does not know about the lock, and until the machine crashes while the lock is held. Every such fix is a small database system built again by hand, inside each application.
+| Part of the line | It is a fact about… |
+| --- | --- |
+| Ines studies CS | a **student** |
+| C1 is called Programming, and Kern teaches it | a **course** |
+| Kern belongs to CS | a **professor** |
+| Ines takes C1 | a **registration** |
 
-A database system takes this work out of the applications. For the same race, the system lets you write the check and the update as one statement:
+**Remember this:** one line mixes facts about four different things. Every problem in the next four sections comes from this one decision.
 
-```text
-$ python demo_l01.py db
-A: update seat set free = free - 1 where cid = 'C3' and free > 0 returning free  -> [['0']]
-B sends the same statement; it waits for A's row lock: True
-A commits.  B's statement finishes and returns [] = zero rows: B can tell its user 'full'
-seat table: [['C3', '0']]
-```
+We will now do four ordinary things to the file and watch what breaks.
 
-B's identical statement waited, then re-read the row after A committed, saw `free = 0`, and updated nothing. Why that is correct and how the waiting is built is the subject of L11 and L12; here it is enough to see that the guarantee lives in the system, not in the application.
+## 2. Problem 1: Redundancy, the same fact written again and again
 
-**In short:** a shared file puts four kinds of damage into the data (redundancy and three anomalies) and offers no protection when two programs write at once; a database system exists to prevent both.
+**Look.** Here are all lines about course C1 (`python demo_l01.py redundancy`):
 
-## 2. Data independence: ask what you want, not how to get it
+| student | major | course | title | professor | dept |
+| --- | --- | --- | --- | --- | --- |
+| Ines | CS | C1 | **Programming** | **Kern** | **CS** |
+| Jonas | CS | C1 | **Programming** | **Kern** | **CS** |
+| Kira | Math | C1 | **Programming** | **Kern** | **CS** |
+| Lukas | Math | C1 | **Programming** | **Kern** | **CS** |
+| Mara | CS | C1 | **Programming** | **Kern** | **CS** |
+| Nils | | C1 | **Programming** | **Kern** | **CS** |
 
-You open the registrar's application and ask for "the students of C4". With the file, your program says *how*: open the file, loop over the lines, split at the commas, compare field 3. If the file grows to a million lines, that loop is slow; to speed it up you add an index file, but then **every program** that searches must be rewritten to use it. The *how* is baked into the programs.
-
-The database idea is to split the work in two. You state **what** you want in a declarative language; the system decides **how**. The consequence has a name, **data independence**, and two halves:
-
-- **Physical data independence:** you can change how the data is stored (add an index, move to other pages, compress) without changing a single query.
-- **Logical data independence:** you can change the logical schema (split a table, add a column) and keep old programs working by offering them a *view* that looks like the old table (L06).
-
-A concrete run of the first half. A table of 20,000 rows has no index; a query asks for the rows with `grp = 7 and id > 19000`. Then an index is created and the same query is run again.
-
-```text
-$ python demo_l01.py independence
-query: select id, pad from big where grp = 7 and id > 19000
-plan before the index: ['Seq Scan']
-plan after  the index: ['Bitmap Heap Scan', 'Bitmap Index Scan']
-result rows before/after: 10 10  identical: True
-```
-
-The query text did not change; the plan did; the result did not. That is the whole point.
-
-```mermaid
-flowchart TB
-    app["Applications and users: write queries in terms of tables and columns"]
-    logical["Logical level: tables, keys, constraints, views"]
-    physical["Physical level: pages, files, indexes, buffer cache"]
-    app -->|"SQL: what I want"| logical
-    logical -->|"the optimiser picks a plan: how to get it"| physical
-    physical -. "may change without touching the queries above (physical independence)" .-> logical
-    logical -. "views keep old programs working after a schema change (logical independence)" .-> app
-```
-
-**How to read this diagram.** Solid arrows show the direction of a request: an application states what it wants in terms of tables, the system turns that into a plan over pages and indexes. Dotted arrows show the two promises that make the layering worth having: whatever happens at the lower level (new index, new storage format) must not be visible at the level above. The thing to notice is that the *only* place where the application and the stored bytes meet is the declarative query, so everything from L07 to L10 can change under your queries.
-
-The price of this arrangement is that someone has to be **very precise about what a query means**, because the system must be free to run it in any order that gives the same answer. That someone is the relational model, and the language for stating meanings exactly is relational algebra. The rest of this lecture builds both.
-
-**In short:** you describe the answer, the system chooses the route, and because the meaning of a query is mathematical the route can change without changing the answer.
-
-## 3. The relational model, with a university you can trace by hand
-
-Where do the rows of a table live, and what exactly is a table? Take the simplest honest answer. A **domain** is a set of values (integers, strings). A **relation schema** is a name with a list of attributes, each with a domain: `student(sid, name, major, start_year)`. A **relation** over that schema is a **set of tuples**, each tuple one value per attribute. Two consequences of the word *set* matter all lecture: a relation has no order of rows, and it has no duplicate rows.
-
-The course uses one small database throughout, defined in [`../labs/data/university.sql`](../labs/data/university.sql) (invented for this course; 55 rows in six tables, small enough to trace by hand). Load it with `python pgcourse.py run data/university.sql lab`. Here it is in full.
+**Ask yourself.** How many courses do you see? One. How often did we write down its title? Six times.
 
 ```text
-professor(pid, name, dept)              course(cid, title, credits, pid*)         prereq(cid, req)
-  1 Kern  CS    2 Lund  CS                C1 Programming      4  1                  C2<-C1  C3<-C2  C3<-C4
-  3 Wu    Math  4 Ilves Math                C2 Data Structures  5  1                  C5<-C4  C7<-C3  C7<-C6
-                                            C3 Databases        5  2
-student(sid, name, major*, start_year)      C4 Linear Algebra   6  3             * = may be NULL
-  1 Ines  CS      2023                      C5 Analysis         6  3
-  2 Jonas CS      2023                      C6 Logic            3  NULL           C6 has no professor yet
-  3 Kira  Math    2022                      C7 Compilers        5  2              C7 has no student
-  4 Lukas Math    2024
-  5 Mara  CS      2024                    enrolment(sid, cid, term)                16 rows; student 8 (Pavel) has none
-  6 Nils  NULL    2024                    exam(sid, cid, attempt, grade*)          14 rows; grade NULL = not graded yet
-  7 Olga  Physics 2022                      (1,C1,1,1.7) (1,C2,1,2.3) (1,C3,1,NULL)  (2,C1,1,2.3) (2,C2,1,5.0) (2,C2,2,3.0)
-  8 Pavel CS      2023                      (3,C1,1,2.3) (3,C4,1,1.0) (3,C5,1,1.7)  (4,C1,1,5.0) (4,C4,1,3.7) (5,C1,1,1.7)
-                                            (7,C4,1,2.3) (7,C5,1,1.7)
+the fact 'C1 is called Programming' is written 6 times
+the fact 'Kern belongs to CS' is written 9 times
+the whole file: 16 lines, but only 5 different courses
 ```
 
-Grades follow the German scale: 1.0 is best, **4.0 is the last passing grade**, 5.0 is a fail. Every exam row belongs to a registration (a foreign key to `enrolment`), and a student may take the same exam again (`attempt`). The data was built with traps on purpose: Pavel has no enrolment, C7 has no student, C6 has no professor, Nils has no major, Ines's exam in C3 has no grade yet, Jonas failed C2 and passed it on attempt 2, and 2.3 and 1.7 occur several times (ties).
+**The name.** Storing the same fact more than once is called **redundancy**.
 
-Three kinds of constraints turn a bag of tuples into a model of a university:
+**Why is that bad?** Disk space is cheap, so the six copies of "Programming" are not the real issue. The real issue is this: *if a fact is stored nine times, then nine places must agree with each other, forever.* Nothing in the file makes them agree. The next problem shows what happens when they stop.
 
-- A **key** is a set of attributes that no two tuples share. `sid` is a key of `student`; `(sid, cid, attempt)` is a key of `exam`. Why a *set* of attributes: for `exam`, no single column identifies a row. Formally, K is a **superkey** if no two tuples agree on K, and a **candidate key** if no proper subset is a superkey. The one you choose to identify rows is the **primary key**.
-- A **foreign key** says that a value must exist in another relation: `course.pid` must be the `pid` of some professor, *or be NULL*. The database refuses `insert into course values ('C8','X',3,99)` because professor 99 does not exist. That is **referential integrity**.
-- **NULL** means "no value is known here". It is not zero and not an empty string, and it is the source of most surprises in L02. For now: a key attribute is never NULL, and any comparison with NULL is neither true nor false.
+**Do not mix these up.** Six lines that mention C1 are not wrong in themselves. Six students really do take it, and "who takes C1" is six different facts. Redundant is only what gets *repeated without saying anything new*: the title, the professor, the department.
 
-**In short:** a relation is a set of tuples; keys say which tuples are different, foreign keys say which tuples must have a partner; NULL says "unknown" and breaks the rule that every comparison has a yes-or-no answer.
+## 3. Problem 2: Update anomaly, changing one fact in many places
 
-## 4. The operators of relational algebra
+**The situation.** Professor Kern moves from CS to the new department Informatics. In the real world, *one* thing has changed.
 
-You want to answer "which students passed Linear Algebra?" without saying how to loop. What would you need? A way to pick rows, a way to pick columns, a way to combine two tables. **Relational algebra** is the smallest toolbox that does this: every operator takes relations and returns a relation, so operators nest like arithmetic.
+**What must be done in the file?** Kern appears on 9 lines, so 9 lines must be changed.
 
-This lecture comes with a program that makes each operator executable: [`algebra.py`](../labs/lab1/algebra.py) (about 400 lines; its self-test prints `RESULT: ALL PASS`). Every operator counts the tuples it produces. Run `python demo_l01.py operators` to see the results shown below.
+**What can go wrong?** A program goes through the file and changes line after line. After the third line the power fails, or somebody closes the laptop. Here is the file now, Kern's lines only (`python demo_l01.py update`):
 
-**The six primitive operators.**
+| student | course | professor | dept | |
+| --- | --- | --- | --- | --- |
+| Ines | C1 | Kern | Informatics | changed |
+| Ines | C2 | Kern | Informatics | changed |
+| Jonas | C1 | Kern | Informatics | changed |
+| Jonas | C2 | Kern | **CS** | not reached |
+| Kira | C1 | Kern | **CS** | not reached |
+| Lukas | C1 | Kern | **CS** | not reached |
+| Mara | C1 | Kern | **CS** | not reached |
+| Mara | C2 | Kern | **CS** | not reached |
+| Nils | C1 | Kern | **CS** | not reached |
 
-- **Selection** σ_p(R): keep the tuples where the predicate p is *true*. σ_{start_year ≥ 2024}(student) keeps Lukas, Mara and Nils (3 rows).
-- **Projection** π_A(R): keep only the attributes A. Because the result is a set, tuples that become equal are merged: π_{major}(student) has 4 rows (CS, Math, Physics, NULL), not 8.
-- **Renaming** ρ: change a name, so that `student.name` and `professor.name` can sit in one tuple.
-- **Union** R ∪ S, **difference** R − S: the usual set operations; R and S must have the same attributes.
-- **Cartesian product** R × S: every tuple of R paired with every tuple of S. Students × professors has 8 · 4 = 32 tuples.
-
-Everything below can be written with these six. The first example is the one that makes the reason visible.
-
-**Joins.** Pair each course with its professor. With the product you would pair every course with every professor (28 pairs) and keep those where `course.pid = professor.pid`:
-
-R ⋈_θ S = σ_θ(R × S) — the **theta join**. When θ is equality on the attributes that share a name, and each shared attribute is written once, it is the **natural join** R ⋈ S. On the example (`course ⋈ professor`, with professor's name renamed to `prof` to avoid a clash):
+Now ask the file a simple question: *which department is Kern in?*
 
 ```text
-natural join  course |><| professor   (shared attribute: pid; C6 has pid NULL and disappears)
-cid | title           | prof
-----+-----------------+-----
-C1  | Programming     | Kern
-C2  | Data Structures | Kern
-C3  | Databases       | Lund
-C4  | Linear Algebra  | Wu  
-C5  | Analysis        | Wu  
-C7  | Compilers       | Lund
-(6 rows)
+which department is Kern in? the file answers: CS and Informatics
 ```
 
-Count the rows you expected: 7 courses, and 6 results. C6 has `pid = NULL`, so it has no partner; the equality NULL = something is never true. The tuple is not in the result, and *you are not told that it was dropped*. When you want it kept, the **left outer join** pads the unmatched left tuple with NULLs; the **right** and **full** outer joins do the same for the right side or both:
+Two answers, and no way to tell from the file which one is right.
+
+**The name.** This is an **update anomaly**: changing one real-world fact needs changes in many places, and if some are missed, the data contradicts itself.
+
+**The same thing in your life.** You get a new phone number. Your bank, your doctor, your library and your employer each have the old one written down. Tell three of them and forget one, and from then on the world has two phone numbers for you.
+
+**The actual problem** is not that the program crashed. Programs crash, and people forget. The problem is that there were nine copies to keep in step.
+
+## 4. Problem 3: Insertion anomaly, a fact with no place to live
+
+**The situation.** The university plans a new course for next term: C7, Compilers, taught by Lund. It exists, it has a title, it has a professor. Nobody has registered yet.
+
+**Try to add it to the file.** Every line is a registration, so a line needs a student. Which student?
+
+| student | major | course | title | professor | dept |
+| --- | --- | --- | --- | --- | --- |
+| **?** | **?** | C7 | Compilers | Lund | CS |
+
+There is none. You can leave C7 out, or invent a student who does not exist. Both are bad, and the first is what usually happens (`python demo_l01.py insertion`):
 
 ```text
-left outer join  course =|>< professor  (C6 kept, padded with NULL)
-cid | title           | prof
-----+-----------------+-----
-C1  | Programming     | Kern
-C2  | Data Structures | Kern
-C3  | Databases       | Lund
-C4  | Linear Algebra  | Wu  
-C5  | Analysis        | Wu  
-C6  | Logic           | NULL
-C7  | Compilers       | Lund
-(7 rows)
-
-full outer join  professor and course on pid: Ilves teaches nothing, C6 has no professor
-pid  | prof  | cid 
------+-------+-----
-1    | Kern  | C1  
-1    | Kern  | C2  
-2    | Lund  | C3  
-2    | Lund  | C7  
-3    | Wu    | C4  
-3    | Wu    | C5  
-4    | Ilves | NULL
-NULL | NULL  | C6  
-(8 rows)
+courses the university offers:     C1 C2 C3 C4 C5 C6 C7
+courses you can find in the file:  C1 C2 C3 C4 C5
 ```
 
-Two more joins return only *one side's* attributes. The **semijoin** R ⋉ S keeps the tuples of R that have a partner in S: `student ⋉ π_sid(passed exams)` gives Ines, Jonas, Kira, Lukas, Mara, Olga (6 rows). The **antijoin** R ▷ S keeps those that have none: `student ▷ π_sid(enrolment)` gives only Pavel. They answer "exists" and "does not exist" and, unlike the full join, never multiply tuples. Remember the antijoin; it is the algebra of "customers without orders" and half of L02.
+C6 and C7 exist in the university but not in its records.
 
-**Derived set operations.** Intersection is not primitive: R ∩ S = R − (R − S). The demo checks it. Think of R − S as "R without the shared part", and subtract that from R to be left with the shared part.
+**The name.** This is an **insertion anomaly**: you cannot store one fact (a course exists) without another, unrelated fact (somebody takes it).
 
-**Division.** "Which students passed *every* course of professor Kern?" The words *every* and *for all* have no direct operator among the six, so work it out. Let P(sid, cid) be the passed exams and K(cid) = {C1, C2} Kern's courses. A student qualifies when **no course of Kern is missing** from his passed courses. Step by step:
+**The tempting repair** is to write empty fields: no student, no major, then C7. But then that line is not a registration any more. Every program that counts lines to count registrations is now wrong, and nobody told it.
 
-1. Take all students that appear in P: π_sid(P) = {1, 2, 3, 4, 5, 7}.
-2. Pair each with every Kern course: π_sid(P) × K, 12 pairs. This is what *would* be in P if everybody passed everything.
-3. Remove what really is in P: (π_sid(P) × K) − P. What remains are the pairs "student s has *not* passed course c of Kern": six pairs: (3, C2), (4, C1), (4, C2), (5, C2), (7, C1), (7, C2). Note that (4, C1) is there because Lukas failed C1.
-4. Students appearing in that leftover are the ones **missing something**: π_sid of it.
-5. Subtract them from all: π_sid(P) − π_sid((π_sid(P) × K) − P).
+## 5. Problem 4: Deletion anomaly, deleting one thing and losing another
 
-The result for Kern is {1, 2}: Ines (1.7 and 2.3) and Jonas (passed C1 with 2.3 and C2 on attempt 2). This is **division**, written P ÷ K. The demo computes it three ways and gets the same answer each time:
+**The situation.** Only one student takes C3, Databases: Ines. She changes her mind and withdraws.
+
+**Before** (`python demo_l01.py deletion`):
+
+| student | major | course | title | professor | dept |
+| --- | --- | --- | --- | --- | --- |
+| Ines | CS | C3 | Databases | Lund | CS |
+
+We do the obvious thing and delete her line. **After:**
 
 ```text
-$ python demo_l01.py division
-passed every course of Kern (courses ['C1', 'C2']): formula [1, 2] | counting [1, 2] | SQL double NOT EXISTS [1, 2]
-passed every course of Wu (courses ['C4', 'C5']): formula [3, 7] | counting [3, 7] | SQL double NOT EXISTS [3, 7]
-
-Note: the algebra result only contains students who passed at least one course; the SQL has every student for an empty course set.
-professor without courses: algebra gives [1, 2, 3, 4, 5, 7] (students with a passed exam), SQL double NOT EXISTS gives all 8 students
+after: lines that mention course C3: 0
+after: lines that mention professor Lund: 0
 ```
 
-The last two lines are a warning that will return in Lab 1. "For all x in an empty set" is true for everybody, but the algebra formula starts from the students that occur in P, so Pavel (who has no exam at all) cannot appear. The two formulations agree on non-empty divisors only. When you translate a "for all" sentence, ask: *what should happen when the set is empty?*
+**What did we want to forget?** One fact: *Ines takes C3.*
 
-**Extended operators.** Two operations of every real query language are outside the six. **Grouping** γ_{G; f(a)}(R) forms one group per distinct value of the grouping attributes G and computes aggregates over each group (`count`, `sum`, `avg`, `min`, `max`), ignoring NULLs. Over the join of enrolment with course, grouped by student: Ines has 3 enrolments and 14 credits, Jonas 3 and 15, Kira 3 and 16, Lukas 2 and 10, Mara 2 and 9, Nils 1 and 4, Olga 2 and 12. **Ordering** is not an operator at all: its result is a *list*, not a set, so it can only be the last step. Both are exercised in L02.
+**What did we really forget?** Four facts:
+
+1. Ines takes C3 — intended.
+2. The course C3 exists and is called Databases — not intended.
+3. Lund teaches it — not intended.
+4. There is a professor Lund, in CS — not intended. It was the only line with that name.
+
+**The name.** This is a **deletion anomaly**: removing one fact silently destroys others that happened to live on the same line.
+
+It is the most dangerous of the four, because nothing looks wrong. No error, no contradiction. Something is just gone, and you notice months later, when somebody asks who used to teach Databases.
+
+## 6. One cause, one cure
+
+Put the four side by side and the pattern is hard to miss:
+
+| Problem | What you tried | What went wrong | Why |
+| --- | --- | --- | --- |
+| Redundancy | nothing yet | one fact is stored 9 times | the fact about Kern is repeated on every registration |
+| Update anomaly | change Kern's department | the file says two things | 9 copies, only 3 changed |
+| Insertion anomaly | add course C7 | no line for it | a course can exist only next to a student |
+| Deletion anomaly | remove one registration | a course and a professor vanish | their facts lived only on that line |
+
+The cause is the same each time: **facts about different things share one line.** So the cure is:
+
+> Give every kind of thing its own table, and write every fact exactly once, in the table of the thing it is about.
+
+We found four kinds of things in section 1, so we need four tables:
 
 ```mermaid
 flowchart LR
-    six["Six primitives: select, project, rename, union, difference, product"]
-    six --> theta["theta join = select after product"]
-    theta --> nat["natural join = theta join on equal names, then project"]
-    six --> inter["intersection = R minus (R minus S)"]
-    nat --> semi["semijoin = project the join back onto R"]
-    six --> anti["antijoin = R minus semijoin"]
-    six --> div["division = project minus project of ((project times S) minus R)"]
-    six -.-> outer["outer joins = join union the padded unmatched tuples"]
+    one["One file: student, major, course, title, professor, dept"]
+    one --> S["student: who is there, and what do they study?"]
+    one --> C["course: which courses exist, and who teaches them?"]
+    one --> P["professor: who are they, and which department?"]
+    one --> E["enrolment: who takes what?"]
 ```
 
-**How to read this diagram.** Each arrow reads "can be built from". The six primitives on the left are enough for everything else; the right-hand boxes are conveniences. The one thing to notice is that the dotted arrow for the outer joins is not a pure algebra identity of the six: it also needs a way to write NULL padding, which is why outer joins arrived later than the textbook algebra.
+**How to read this diagram.** The box on the left is the old file with its six columns. Each arrow takes out the facts about one kind of thing and gives them a table of their own. Read the question in each box on the right: that table answers this question and nothing else. The thing to notice is that the six columns were answers to *four* different questions.
 
-**In short:** pick rows with σ, pick columns with π, combine tables with joins, ask "exists" with the semijoin and "does not exist" with the antijoin, and ask "for all" with division, which is two subtractions.
+Here is our data in the new form. Students and professors get a number, so that two people with the same name stay two people:
 
-🔬 **Section Challenge — operators**
+**professor**
 
-**Challenge 1 (Trace):** Compute by hand `π_name(student ⋈ σ_{cid='C5'}(exam))` on the university data. How many rows does each intermediate step have?
+| pid | name | dept |
+| --- | --- | --- |
+| 1 | Kern | CS |
+| 2 | Lund | CS |
+| 3 | Wu | Math |
+| 4 | Ilves | Math |
 
-**Challenge 2 (Predict):** What does `course ▷ π_cid(enrolment)` return, and what would `course ⋉ π_cid(enrolment)` have?
+**course**
+
+| cid | title | pid |
+| --- | --- | --- |
+| C1 | Programming | 1 |
+| C2 | Data Structures | 1 |
+| C3 | Databases | 2 |
+| C4 | Linear Algebra | 3 |
+| C5 | Analysis | 3 |
+| C6 | Logic | *(nobody yet)* |
+| C7 | Compilers | 2 |
+
+**student** (first three of eight)
+
+| sid | name | major |
+| --- | --- | --- |
+| 1 | Ines | CS |
+| 2 | Jonas | CS |
+| 3 | Kira | Math |
+
+**enrolment** (first five of sixteen)
+
+| sid | cid |
+| --- | --- |
+| 1 | C1 |
+| 1 | C2 |
+| 1 | C3 |
+| 2 | C1 |
+| 2 | C2 |
+
+Look at what `enrolment` says: "1 – C3" means *student number 1 takes course C3*, that is Ines and Databases. It holds only numbers that point to the other tables. That is exactly the fact "Ines takes C3", with nothing else mixed in.
+
+This way of splitting has a name and a theory behind it, **normalisation**. L05 shows how to find the right split for any table, and how to prove that nothing was lost.
+
+## 7. Does it really help? The same four changes again
+
+Do not take my word for it. `python demo_l01.py split` repeats all four changes on the new tables.
+
+**Redundancy.** "Kern belongs to CS" now stands in exactly one place: the first row of `professor`.
+
+**Update.** Kern moves to Informatics:
+
+```text
+rows changed: 1
+departments of Kern now: ['Informatics']
+```
+
+Nine lines have become one row. With only one copy there is nothing that could disagree.
+
+**Insertion.** C7 without students is no problem, and a brand-new course C8 is none either:
+
+| cid | title | registrations |
+| --- | --- | --- |
+| C7 | Compilers | 0 |
+| C8 | Networks | 0 |
+
+**Deletion.** Ines withdraws from C3. We delete one row of `enrolment`:
+
+| cid | title | taught by | registrations |
+| --- | --- | --- | --- |
+| C3 | Databases | Lund | 0 |
+
+The registration is gone. The course and its professor are still there.
+
+| Problem | One big file | Four tables |
+| --- | --- | --- |
+| How often is "Kern belongs to CS" stored? | 9 times | once |
+| Change Kern's department | 9 lines, may stop half-way | 1 row |
+| Add a course without students | impossible | one row in `course` |
+| Ines withdraws from C3 | the course disappears | only the registration disappears |
+
+**"But now I cannot read it any more!"** That is a fair objection. In the old file you saw at a glance that Ines takes Programming with Kern; now you see "1 – C1". The good news is that you can always get the old view back by joining the tables along the numbers (`python demo_l01.py joinback`):
+
+| student | major | course | title | professor | dept |
+| --- | --- | --- | --- | --- | --- |
+| Ines | CS | C1 | Programming | Kern | CS |
+| Ines | CS | C2 | Data Structures | Kern | CS |
+| Ines | CS | C3 | Databases | Lund | CS |
+
+So we **store** the facts separately, each once, and **combine** them whenever somebody wants to look. How combining works is the subject of Part 2.
+
+## 8. Keys: how the tables hold together
+
+Splitting gives us a new job: "1 – C3" is only useful if "1" certainly means Ines. Two simple ideas take care of that.
+
+**A primary key: "which one exactly?"** Suppose two students are called Ines. The name does not tell you which one is meant; the number does. A **primary key** is a column, or a group of columns, whose value is different in every row, so it points to exactly one row.
+
+| Table | Primary key | In words |
+| --- | --- | --- |
+| student | `sid` | no two students share a number |
+| course | `cid` | no two courses share a code |
+| professor | `pid` | no two professors share a number |
+| enrolment | `sid` **and** `cid` together | one student may take many courses, one course has many students, but the same *pair* occurs only once |
+
+The last row deserves a second look. Could `sid` alone be the key of `enrolment`? No: student 1 appears three times. Could `cid`? No: C1 appears six times. Only the pair is unique. A key made of several columns is called a **composite key**.
+
+(The exact words, for later: a **superkey** is any set of columns in which no two rows agree. A **candidate key** is a superkey from which you cannot leave a column out. The **primary key** is the candidate key you choose.)
+
+**A foreign key: "this number must really exist."** In `course`, the column `pid` holds the number of a professor. What if somebody writes 99 there, and there is no professor 99? Then the course points into nothing. A **foreign key** is a column whose value must exist as a key in another table. The database checks this for you.
+
+```mermaid
+erDiagram
+    professor ||--o{ course : teaches
+    course ||--o{ enrolment : "is taken in"
+    student ||--o{ enrolment : "has"
+    professor {
+        int pid PK
+        text name
+        text dept
+    }
+    course {
+        text cid PK
+        text title
+        int pid FK
+    }
+    student {
+        int sid PK
+        text name
+        text major
+    }
+    enrolment {
+        int sid PK,FK
+        text cid PK,FK
+    }
+```
+
+**How to read this diagram.** Each box is a table, PK marks its primary key and FK a foreign key. On a connecting line, the two short strokes mean "exactly one" and the crow's foot means "any number, also none". So the top line says: one professor teaches any number of courses. The thing to notice is `enrolment`: it has two crow's feet. "A student takes many courses" and "a course has many students" together form a **many-to-many** relationship, and such a relationship always needs a table of its own.
+
+**Let us try to break it.** `python demo_l01.py refuse` sends six statements to the server. Guess which ones it accepts:
+
+| We try to store… | The database says |
+| --- | --- |
+| a second student with number 1 | refused: duplicate key value |
+| the same registration twice | refused: duplicate key value |
+| a course taught by professor 99 | refused: violates foreign key constraint |
+| *delete* professor Kern, who still has courses | refused: violates foreign key constraint |
+| a student without a name | refused: null value in column "name" |
+| a course without a professor | **accepted** |
+
+The fourth one surprises many people. The foreign key works in both directions: you may not point to something that does not exist, *and* you may not remove something others are still pointing to. Compare that with section 5, where a whole course vanished without a word.
+
+The last one is accepted on purpose. That brings us to one more small but important idea.
+
+## 9. NULL: "we do not know"
+
+Course C6, Logic, has no professor yet. What should stand in its `pid`? Not 0, since there is no professor 0. Not an empty text, since the column holds numbers. The database has a special mark for this: **NULL**, meaning "no value is known here".
+
+Three cases from our data:
+
+| Where | NULL means |
+| --- | --- |
+| `course.pid` of C6 | nobody has been assigned yet |
+| `student.major` of Nils | he has not chosen yet |
+| `exam.grade` of Ines in C3 | the exam has not been graded yet |
+
+NULL is not zero, and it is not an empty text. And now the part that trips up everybody once: if you do not know a value, you cannot say whether it equals another one. *Is Nils's major CS?* We do not know. *Is it not CS?* We do not know that either. So a comparison with NULL is neither true nor false; its result is **unknown**. For now, just remember that this is so. L02 shows the traps that follow from it.
+
+## 10. Two programs at the same moment
+
+The four anomalies had to do with the *shape* of the data. Here is a fifth problem, which has to do with *time*.
+
+**The situation.** One seat is left in C3. The program writes the number of free seats into a small file. To register somebody, it does three things: **read** the number, **check** that it is greater than zero, **write** it back, one smaller. Two students click "register" in the same second, so two copies of the program run (`python demo_l01.py seat`):
+
+| Step | Program A | Program B | In the file |
+| --- | --- | --- | --- |
+| 1 | reads 1 | | 1 |
+| 2 | | reads 1 | 1 |
+| 3 | 1 > 0, fine. Writes 0, tells its user "registered" | | 0 |
+| 4 | | 1 > 0, fine. Writes 0, tells its user "registered" | 0 |
+
+Two people have the last seat. Each program did everything right; they just did it at the same time. Program B decided on the basis of a number that was no longer true.
+
+"Then let the program lock the file while it works." Good idea, and it works, until a second program (a report, a backup) opens the file and knows nothing of the lock, or until the machine crashes while the lock is held and nobody can register any more. Bit by bit, every application would grow its own little database system.
+
+A real one has this built in. The check and the change go into one statement, and the second one has to wait for the first (`python demo_l01.py db`):
+
+```sql
+update seat set free = free - 1 where cid = 'C3' and free > 0
+```
+
+A's statement changes one row. B's statement waits until A is finished, then looks again, finds 0 free seats, and changes nothing, so B can tell its user "sorry, full". How this waiting works, and when it is not enough, is the subject of L11 and L12.
+
+**Part 1 in short**
+
+- One file for everything stores facts about different things on one line. That causes **redundancy** and the **update**, **insertion** and **deletion anomalies**.
+- One table per kind of thing, every fact once: all four problems disappear.
+- A **primary key** says which row exactly. A **foreign key** says that what you point to must exist. **NULL** says "not known".
+- A database also protects you when several programs work at the same time.
+
+🔬 **Section Challenge — Find the anomalies**
+
+A library keeps one table: `loan(book_id, title, author, reader_id, reader_name, reader_address, due)`, one row per book that is currently lent out.
+
+**Challenge 1 (Find):** Give one example each of an update, an insertion and a deletion anomaly in this table.
+
+**Challenge 2 (Repair):** Split it into tables. Name the primary key and the foreign keys of each.
 
 <details><summary>Answer</summary>
 
-1. `σ_{cid='C5'}(exam)` keeps (3,C5,1,1.7) and (7,C5,1,1.7): 2 rows. Joining with student on `sid` matches sid 3 and 7, giving Kira and Olga (2 rows). Projecting on `name` gives {Kira, Olga}: 2 rows.
-2. C6 and C7 appear in no enrolment row, so the antijoin returns C6 and C7 (2 rows); the semijoin returns the other five: C1 to C5.
+**1.** *Update:* a reader with four borrowed books moves house. Her address is on four rows; change three, and the library has two addresses for her. *Insertion:* a new book that nobody has borrowed cannot be stored, because every row is a loan. The same holds for a reader who has registered but not borrowed yet. *Deletion:* when a book is returned and its row is deleted, its title and author are forgotten, and perhaps the reader too, if it was her only loan.
+
+**2.** Three kinds of things, so three tables:
+
+| Table | Columns | Primary key | Foreign keys |
+| --- | --- | --- | --- |
+| book | book_id, title, author | book_id | – |
+| reader | reader_id, name, address | reader_id | – |
+| loan | book_id, reader_id, due | book_id | book_id → book, reader_id → reader |
+
+Why is `book_id` alone the key of `loan`, and not the pair? Because the table holds *current* loans, and one copy of a book can be lent to only one reader at a time. If the library also wanted to keep past loans, the same book would appear several times, and the key would need the date as well. The key depends on what a row *means*; nobody can tell you the key without knowing that.
 
 </details>
 
-## 5. Equivalent expressions are not equally expensive
+---
 
-Look at two ways to ask "which students passed Linear Algebra (C4)?". Guess before you read on: do they do the same amount of work?
+# Part 2 — Asking questions: relational algebra
 
-- **A:** π_name(σ_{s.sid = x.sid ∧ cid = 'C4' ∧ grade ≤ 4.0}(student × exam)): build all pairs, then filter.
-- **B:** π_name(student ⋈ π_sid(σ_{cid = 'C4' ∧ grade ≤ 4.0}(exam))): filter the exams first, then join.
+## 11. Say what you want, not how to get it
 
-Both give the same students. A produces a pair for every student and every exam. The evaluator counts every tuple that every operator hands to the next one:
+You want a list of everybody who takes C4. With a file, your program has to say *how*: open the file, read line after line, compare the third field, print the first. If the file becomes large, you build an index file, and then you have to rewrite **every program** so that it uses the index.
 
-```text
-$ python demo_l01.py pushdown
-A  pi(sigma(student x exam))  [university.sql] tuples produced
-  scan student                          8
-  rename s                              8
-  scan exam                            14
-  rename x                             14
-  product                             112
-  select (join + filter)                3
-  project                               3
-  TOTAL (intermediate + result)       162
+With a database you only say *what*: "the students who take C4". The system decides how to find them. If somebody adds an index tomorrow, the same question simply gets answered with less work. We tried it on a table with 20,000 rows (`python demo_l01.py independence`):
 
-B  pi(student |><| pi(sigma(exam)))  [university.sql] tuples produced
-  scan student                          8
-  scan exam                            14
-  select on exam (pushed down)          3
-  project                               3
-  natural join                          3
-  project                               3
-  TOTAL (intermediate + result)        34
+| | How the server found the rows | Rows found |
+| --- | --- | --- |
+| before the index | `Seq Scan`: read the whole table | 10 |
+| after the index | `Bitmap Index Scan`: look it up | the same 10 |
 
-same result size: 3 = 3; intermediate tuples A:162  B:34  (A produces 4.8 times more)
+Not one letter of the query was changed. This is called **physical data independence**: the way data is stored may change without changing the questions. Its sibling, **logical data independence**, means that even the tables may change while old programs keep working, because you show them a *view* that looks like the old table (L06).
+
+There is a condition for all this. If the system may choose the way, it must know exactly what your question *means*, so that every way it considers gives the same answer. That exact meaning is what the rest of this lecture is about.
+
+## 12. What is a table, exactly?
+
+Everyday word first, then the mathematical one:
+
+| You say | The theory says | Example |
+| --- | --- | --- |
+| table | **relation** | student |
+| row | **tuple** | (3, Kira, Math, 2022) |
+| column | **attribute** | major |
+| the values allowed in a column | **domain** | whole numbers, texts |
+| the heading | **schema** | student(sid, name, major, start_year) |
+
+A relation is a **set** of tuples. That one little word has two consequences: there is **no order** (a set has no first element), and there are **no duplicates** (a set contains something or not, but not twice). Keep the second one in mind; in section 18 SQL will go its own way.
+
+From here on we use the complete example, defined in [`../labs/data/university.sql`](../labs/data/university.sql): 55 rows in six tables. Load it with `python pgcourse.py run data/university.sql lab`. Besides the four tables you know, there are two more:
+
+- `prereq(cid, req)`: to take `cid` you need `req` first. C2 needs C1; C3 needs C2 and C4; C5 needs C4; C7 needs C3 and C6.
+- `exam(sid, cid, attempt, grade)`: the grades follow the German scale. 1.0 is the best, **4.0 just passes**, and 5.0 is a fail.
+
+| sid | cid | attempt | grade | | sid | cid | attempt | grade |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 Ines | C1 | 1 | 1.7 | | 3 Kira | C4 | 1 | 1.0 |
+| 1 Ines | C2 | 1 | 2.3 | | 3 Kira | C5 | 1 | 1.7 |
+| 1 Ines | C3 | 1 | NULL | | 4 Lukas | C1 | 1 | **5.0** |
+| 2 Jonas | C1 | 1 | 2.3 | | 4 Lukas | C4 | 1 | 3.7 |
+| 2 Jonas | C2 | 1 | **5.0** | | 5 Mara | C1 | 1 | 1.7 |
+| 2 Jonas | C2 | 2 | 3.0 | | 7 Olga | C4 | 1 | 2.3 |
+| 3 Kira | C1 | 1 | 2.3 | | 7 Olga | C5 | 1 | 1.7 |
+
+Jonas failed C2 and passed at the second attempt. Nils (6) is registered but has no exam. Pavel (8) is a student but is registered for nothing. They are there on purpose; they will catch careless queries.
+
+## 13. The basic operations, one at a time
+
+**Relational algebra** is a small toolbox. Every tool takes one or two tables and gives back a table, so you can feed the result of one into the next, just as you write (2 + 3) × 4. We go through the tools one by one. `python demo_l01.py ops` prints all results shown here.
+
+**Selection σ: keep some rows.** *Who started in 2024 or later?* Go through the rows and keep those for which the condition is true.
+
+σ<sub>start_year ≥ 2024</sub>(student)
+
+| sid | name | major | start_year |
+| --- | --- | --- | --- |
+| 4 | Lukas | Math | 2024 |
+| 5 | Mara | CS | 2024 |
+| 6 | Nils | NULL | 2024 |
+
+SQL: `select * from student where start_year >= 2024`. Careful with the names: the algebra's *selection* is SQL's `WHERE`, not its `SELECT`.
+
+**Projection π: keep some columns.** *Which majors are there?* Keep only the column `major`.
+
+π<sub>major</sub>(student)
+
+| major |
+| --- |
+| CS |
+| Math |
+| Physics |
+| NULL |
+
+Eight students, but four rows. Why? The result is a set, so equal rows become one. SQL: `select distinct major from student`.
+
+**Union ∪ and difference −: combine two lists of the same kind.** *Who takes C4 or C5?* Union: students 2, 3, 4, 7. *Who takes C4 but not C5?* Difference: students 2 and 4. Both tables must have the same columns, because you cannot put students and courses into one list. In SQL they are called `union` and `except`.
+
+**Product ×: every row beside every row.** Take `course` (7 rows) and `professor` (4 rows) and put each course next to each professor:
+
+| cid | course.pid | professor.pid | name | fits? |
+| --- | --- | --- | --- | --- |
+| C1 | 1 | 1 | Kern | **yes** |
+| C1 | 1 | 2 | Lund | no |
+| C1 | 1 | 3 | Wu | no |
+| C1 | 1 | 4 | Ilves | no |
+| C2 | 1 | 1 | Kern | **yes** |
+| … | | | | |
+
+That gives 7 × 4 = 28 rows, and most of them are nonsense: Lund does not teach C1. On its own the product is hardly ever what you want. But somewhere among the 28 rows are exactly the sensible ones, and that leads to the most important tool of all.
+
+**Renaming ρ** only changes a name. You need it when both tables have a column called `name`, so that you can tell the two apart.
+
+## 14. Join: put back together what belongs together
+
+*Which professor teaches which course?* The title is in `course`, the name in `professor`. The number `pid` connects them.
+
+**Build it from what you already have.** Take the product with its 28 rows, and keep those where the two numbers are equal. That is a **join**:
+
+course ⋈ professor = σ<sub>course.pid = professor.pid</sub>(course × professor)
+
+| cid | title | name |
+| --- | --- | --- |
+| C1 | Programming | Kern |
+| C2 | Data Structures | Kern |
+| C3 | Databases | Lund |
+| C4 | Linear Algebra | Wu |
+| C5 | Analysis | Wu |
+| C7 | Compilers | Lund |
+
+```sql
+select c.cid, c.title, p.name from course c join professor p on p.pid = c.pid
 ```
 
-On 8 students the difference is small. Run the same two expressions on 400 students and 2,400 exams (generated with a fixed seed in the demo):
+**Now count.** We have 7 courses, and the result has 6 rows. Which one is missing, and why?
 
-```text
-A  pi(sigma(student x exam))  [generated: 400 students, 2400 exams] tuples produced
-  scan student                        400
-  rename s                            400
-  scan exam                          2400
-  rename x                           2400
-  product                          960000
-  select (join + filter)              270
-  project                             203
-  TOTAL (intermediate + result)    966073
+It is C6, Logic. Its `pid` is NULL, so it finds no partner, and a join shows only rows that have one. Notice that *nobody warned you*. If you counted your courses in this result, you would be wrong by one and never know.
 
-B  pi(student |><| pi(sigma(exam)))  [generated: 400 students, 2400 exams] tuples produced
-  scan student                        400
-  scan exam                          2400
-  select on exam (pushed down)        270
-  project                             203
-  natural join                        203
-  project                             203
-  TOTAL (intermediate + result)      3679
+**If you want to keep the lonely ones**, use an **outer join**. The *left* outer join keeps every row of the left table; if there is no partner, it fills the gap with NULL:
 
-same result size: 203 = 203; intermediate tuples A:966073  B:3679  (A produces 262.6 times more)
-```
+| cid | title | name |
+| --- | --- | --- |
+| C5 | Analysis | Wu |
+| **C6** | **Logic** | **NULL** |
+| C7 | Compilers | Lund |
 
-The product alone is 400 × 2,400 = 960,000 tuples, and it grows with the *product* of the table sizes, while B grows with their *sum*. This is the entire job of a query optimiser in one picture: keep the meaning, change the route. It is allowed to do so only because of **equivalence rules**. The most important one says when a selection may be moved below a join.
+(C1 to C4 as before, 7 rows in total.) The *right* outer join does the same for the right table, and the *full* outer join for both; that one would also show Ilves, who teaches nothing.
+
+**If you only want to know whether a partner exists**, there are two smaller joins. They return columns of one table only:
+
+| Question | Name | Result |
+| --- | --- | --- |
+| Which professors teach something? | **semijoin** ⋉ | Kern, Lund, Wu |
+| Which professors teach nothing? | **antijoin** ▷ | Ilves |
+
+Kern appears once in the semijoin, although he teaches two courses. That is the point of it: "does one exist?" does not care how many there are. In SQL you write them with `exists` and `not exists`. You will meet the antijoin again and again, because every question with "without", "never" or "not yet" is one: customers *without* an order, students who have *not yet* paid.
 
 ```mermaid
 flowchart TB
-    subgraph A["Expression A: filter last"]
-        a1["student"] --> ap["product"]
-        a2["exam"] --> ap
-        ap --> as["select: same sid, C4, grade at most 4.0"]
-        as --> aq["project name"]
-    end
-    subgraph B["Expression B: filter first"]
-        b2["exam"] --> bs["select: C4, grade at most 4.0"]
-        bs --> bj["join on sid"]
-        b1["student"] --> bj
-        bj --> bq["project name"]
-    end
+    q{"What do you want to see?"}
+    q -->|"only pairs that fit together"| j["join"]
+    q -->|"also rows without a partner"| o["outer join: the gap is filled with NULL"]
+    q -->|"only: does a partner exist?"| s["semijoin, in SQL: exists"]
+    q -->|"only: is there no partner?"| a["antijoin, in SQL: not exists"]
 ```
 
-**How to read this diagram.** Each box is an operator, and arrows carry the tuples between them, bottom of the page being the result. In A the widest arrow is the one leaving "product": it carries all 112 (or 960,000) pairs. In B the filter sits directly on `exam`, so the arrow into the join carries only the 3 (or 270) exams that can matter. The thing to notice is that the two diagrams contain the same operators with the same conditions; only the order differs.
+**How to read this diagram.** Start at the question and follow the answer that matches yours. The thing to notice is that the first two branches show columns of both tables, while the last two show one table only and never repeat a row.
 
-**The rule, and its proof.** *Claim:* if the predicate p mentions only attributes of R, then σ_p(R ⋈ S) = σ_p(R) ⋈ S. *Proof.* Show that the two sets contain the same tuples. Take a tuple t. Then t ∈ σ_p(R ⋈ S) ⟺ t ∈ R ⋈ S and p(t) is true ⟺ there are r ∈ R and s ∈ S that agree on the shared attributes, t is r and s glued together, and p(t) is true. Because p reads only attributes of R, p(t) is true exactly when p(r) is true. So this is ⟺ r ∈ σ_p(R) and s ∈ S agree on the shared attributes, and t is r glued to s ⟺ t ∈ σ_p(R) ⋈ S. Every step is an equivalence, so the sets are equal. ∎
+## 15. "Every": the question that needs a detour
 
-Similar proofs give: σ commutes with ∪, σ_p(R − S) = σ_p(R) − S, and a projection can be pushed through a join as long as the join attributes are kept. **In short:** a selection may move to the side of the join that supplies all the attributes it mentions, because it only ever looked at that side.
+*Which students have passed **every** course of professor Kern?*
 
-**A rule that fails.** Does the same hold for an *outer* join? Test it before believing it. Let p = (grade ≤ 4.0), and compare σ_p(student ⟕ exam) with student ⟕ σ_p(exam).
+We have tools for "some": a join finds students who passed *a* course of Kern. We have no tool for "every". What do we do? We use a trick you know from everyday life. How do you check that everybody has handed in their homework? You do not look for "everybody". You look for **somebody who has not**. If there is nobody like that, everybody has.
 
-```text
-$ python demo_l01.py counterexample
-claim:  sigma_p(S left-join X)  =  S left-join sigma_p(X)   with p = (grade <= 4.0)
-left side  (filter after the join):  6 students  [1, 2, 3, 4, 5, 7]
-right side (filter before the join): 8 students  [1, 2, 3, 4, 5, 6, 7, 8]
-only on the right: [(6,), (8,)] - students without a passing exam, kept with NULL
+So turn the question round: *find the students who are missing at least one of Kern's courses, and take all the others.* Step by step (`python demo_l01.py every`):
 
-for the inner join the two sides agree: True
+| Step | What we do | Result |
+| --- | --- | --- |
+| 1 | Who has passed anything at all? | students 1, 2, 3, 4, 5, 7 |
+| 2 | Which courses does Kern teach? | C1, C2 |
+| 3 | The **wish list**: everybody from step 1 beside every course of step 2 | 6 × 2 = 12 pairs |
+| 4 | Cross off every pair that really happened. What remains did *not* come true | 3–C2, 4–C1, 4–C2, 5–C2, 7–C1, 7–C2 |
+| 5 | Who appears in what remains? They are missing something | 3, 4, 5, 7 |
+| 6 | Everybody from step 1 except those | **1 and 2: Ines and Jonas** |
 
-sigma_p(R - T) = sigma_p(R) - T : True
-sigma_p(R - T) = R - sigma_p(T) :  False    (false: it is R minus fewer tuples)
-```
+Check it with the exam table. Ines passed C1 with 1.7 and C2 with 2.3. Jonas passed C1, failed C2 and passed it later. Lukas is missing C1, because his 5.0 is a fail.
 
-Nils (6) and Pavel (8) are the counterexample. On the left side the outer join keeps them with NULL grades, and then the selection throws them away, because `NULL ≤ 4.0` is unknown and a selection keeps only *true*. On the right side the selection runs first on `exam`, and the outer join afterwards keeps every student, padding with NULL. Where does the proof break? At the step "p(t) depends only on r": for a padded tuple, p reads the *padding*, and the padding exists only after the join. **In short:** a selection on the null-supplying side of an outer join cannot be pushed below it; it changes meaning, not just cost. This is also why the placement of a condition in `ON` versus `WHERE` matters in L02.
+This combination is called **division**, written P ÷ K, with P the passed exams and K Kern's courses. As one formula it looks frightening, but you have just done every piece of it:
 
-🔬 **Section Challenge — equivalences**
+P ÷ K = π<sub>sid</sub>(P) − π<sub>sid</sub>( (π<sub>sid</sub>(P) × K) − P )
 
-**Challenge 3 (Prove):** Show that σ_p(R ∪ S) = σ_p(R) ∪ σ_p(S).
+Read it from the inside out: the product is the wish list, the inner minus crosses off, the outer minus takes everybody else. In SQL you say the same with two negations: *a student for whom there is **no** course of Kern that he has **not** passed.*
 
-**Challenge 4 (Counterexample):** Is π_A(R ∩ S) = π_A(R) ∩ π_A(S)? If not, give a small R and S.
+**A trap to remember.** What if the professor teaches no courses at all, like Ilves? "Passed every course of Ilves" is then true for everybody, since nobody is missing anything. The formula above, however, starts from the students who passed *something*, so Pavel, who has no exam, is left out, while the SQL version with two negations includes him. Neither is wrong; they answer slightly different questions. When you write an "every" query, decide what should happen when the list is empty.
+
+**Grouping γ.** One more operation that every real query language has: make one pile per value and compute something about each pile. *How many registrations does each course have?* C1 has 6, C2 has 3, C3 has 1, C4 has 4, C5 has 2. C6 and C7 do not appear, because without registrations there is no pile. L02 treats grouping properly.
+
+**Sections 13 to 15 in short**
+
+| Tool | Everyday meaning | SQL |
+| --- | --- | --- |
+| selection σ | keep some rows | `where` |
+| projection π | keep some columns | `select distinct` |
+| union ∪, difference − | this or that; this but not that | `union`, `except` |
+| product × | everything beside everything | `from a, b` |
+| join ⋈ | put together what belongs together | `join … on` |
+| outer join ⟕ | the same, and keep the lonely ones | `left join` |
+| semijoin ⋉, antijoin ▷ | has a partner; has none | `exists`, `not exists` |
+| division ÷ | "for every": nobody is missing anything | two `not exists` |
+
+Only six are basic: σ, π, ρ, ∪, − and ×. The rest can be built from them, as you have seen with the join and the division. (Outer joins also need a way to write NULL, and grouping is a genuine addition.)
+
+🔬 **Section Challenge — Using the tools**
+
+**Challenge 3 (Trace):** Compute by hand: π<sub>name</sub>(student ⋈ σ<sub>cid = 'C5'</sub>(exam)). Write down the table after every step.
+
+**Challenge 4 (Choose):** Which tool answers each question? (a) courses nobody has registered for; (b) all students with the courses they take, including those who take none; (c) students who have an exam in C4; (d) students who took every course of Wu.
 
 <details><summary>Answer</summary>
 
-3. t ∈ σ_p(R ∪ S) ⟺ t ∈ R ∪ S and p(t) is true ⟺ (t ∈ R and p(t)) or (t ∈ S and p(t)) ⟺ t ∈ σ_p(R) ∪ σ_p(S). The selection looks at one tuple at a time, so the union can be taken before or after.
-4. No. Let R = {(1, a)} and S = {(1, b)} with attributes (A, B). R ∩ S = ∅, so the left side is empty, but π_A(R) ∩ π_A(S) = {1}. Projection loses the information that decides whether two tuples are the same tuple. (The inclusion ⊆ always holds.)
+**3.** From the inside out. First σ: the exams in C5 are (3, C5, 1, 1.7) and (7, C5, 1, 1.7), two rows. Then the join with student on `sid`: Kira and Olga, each beside her exam, two rows. Then π: **Kira, Olga**.
+
+**4.** (a) antijoin of course with enrolment: C6 and C7. (b) left outer join, student on the left; Pavel appears with NULL. (c) semijoin; a plain join would work too, but it would list a student twice if she had taken the exam twice. (d) division.
 
 </details>
 
-## 6. Sets and bags: the first place SQL differs from the algebra
+## 16. Same answer, different amount of work
 
-How many rows does `select major from student` return: 4 or 8? The algebra says 4, because a relation is a set. SQL says 8, because a SQL table is a **bag** (multiset): it may hold duplicates and counts them. Removing duplicates is a separate, deliberate act: `select distinct`.
+*Who has passed Linear Algebra (C4)?* Two people write two queries.
+
+- **Plan A:** put every student beside every exam (product), then keep the pairs that fit, are about C4 and are passed.
+- **Plan B:** first keep the passed C4 exams, then look up only those students.
+
+Both find Kira, Lukas and Olga. Is it the same amount of work? Let us count how many rows each step hands to the next (`python demo_l01.py pushdown`):
+
+| Plan A, step | Rows | | Plan B, step | Rows |
+| --- | --- | --- | --- | --- |
+| read student, read exam | 8 + 14 | | read student, read exam | 8 + 14 |
+| product | **112** | | keep passed C4 exams | 3 |
+| keep what fits | 3 | | join with student | 3 |
+
+On our tiny example it hardly matters. Now the same two plans with 400 students and 2,400 exams:
 
 ```text
-$ python demo_l01.py bag
-pi[major](student) as a set: 4 tuples
-pi[major](student) as a bag: 8 tuples
+A: 966,073 rows handed over in total
+B:   3,679 rows handed over in total
+```
+
+A does about 260 times more. Where does the difference come from? The product has 400 × 2,400 = 960,000 rows: it grows with one table *times* the other. Plan B reads 400 *plus* 2,400 and then works with 270.
+
+**The rule of thumb:** filter early, combine late. In SQL you do not even have to think about it here, because the database turns your query into algebra, looks for a cheaper form with the same meaning, and runs that. This part of a database is called the **optimiser**, and L10 is about it.
+
+## 17. When may a filter move? A small proof, and a case where it fails
+
+The optimiser moved the filter from after the join to before it. Why is it allowed to?
+
+**The claim.** If the condition p looks only at columns of R, then σ<sub>p</sub>(R ⋈ S) = σ<sub>p</sub>(R) ⋈ S.
+
+**The idea in words.** A joined row consists of a piece from R and a piece from S. If p looks only at the R piece, then p does not care whether the S piece has been glued on yet. So it makes no difference whether you throw out the bad R pieces before or after gluing.
+
+**The proof.** We show that a row t is in the left side exactly when it is in the right side.
+
+1. t is in σ<sub>p</sub>(R ⋈ S).
+2. That means: t is in R ⋈ S, and p is true for t.
+3. That means: t is some r from R glued to some s from S that agree in the shared columns, and p is true for t.
+4. p looks only at columns of R, and there t has the values of r. So p is true for t exactly when it is true for r.
+5. So: r is in σ<sub>p</sub>(R), s is in S, they agree, and t is the two glued together.
+6. That means: t is in σ<sub>p</sub>(R) ⋈ S. ∎
+
+Every step can also be read backwards, so the two sides contain exactly the same rows.
+
+**Does it also work for the outer join?** It is tempting to say "of course, it is nearly the same". Test before you believe. *All students with their passed exams*, as a left outer join, with the condition grade ≤ 4.0 (`python demo_l01.py counterexample`):
+
+| Order | Students in the result |
+| --- | --- |
+| join first, filter afterwards | 6: without Nils and Pavel |
+| filter exams first, join afterwards | 8: all of them |
+
+Follow Pavel, who has no exam.
+
+- *Filter last:* the outer join keeps Pavel and fills his grade with NULL. Then the filter asks: is NULL ≤ 4.0? Unknown. It keeps only what is true, so Pavel is thrown out.
+- *Filter first:* the filter sees only exams, and Pavel has none to lose. Then the outer join keeps him, as outer joins do.
+
+Where does our proof break? At step 4. In the outer join, t may contain a NULL that came from *no* row at all. It did not exist before the join, so the condition could not have looked at it earlier.
+
+**In short:** a filter may move below a join to the table it talks about. On the side that an outer join fills with NULL, it may not, because there the answer itself would change. You will meet this again in L02, as the difference between `ON` and `WHERE`.
+
+🔬 **Section Challenge — Moving things around**
+
+**Challenge 5 (Prove):** Show that σ<sub>p</sub>(R ∪ S) = σ<sub>p</sub>(R) ∪ σ<sub>p</sub>(S), in the same style as above.
+
+**Challenge 6 (Find a counterexample):** Is π<sub>A</sub>(R ∩ S) always equal to π<sub>A</sub>(R) ∩ π<sub>A</sub>(S)? One row in each table is enough.
+
+<details><summary>Answer</summary>
+
+**5.** t is on the left ⟺ t is in R or in S, and p is true for t ⟺ (t is in R and p is true) or (t is in S and p is true) ⟺ t is on the right. It works because a selection looks at one row at a time and does not care which table the row came from.
+
+**6.** No. Take R = {(A: 1, B: x)} and S = {(A: 1, B: y)}. The two rows are different, so R ∩ S is empty, and so is its projection. But if you project first, both become {1}, and the intersection is {1}. The projection throws away the very column that made them different.
+
+</details>
+
+## 18. Where SQL goes its own way: duplicates
+
+`select major from student`: how many rows will you get? The algebra says 4, because a result is a set. Ask PostgreSQL (`python demo_l01.py bag`):
+
+```text
 SQL: select major from student -> 8 rows; select distinct major -> 4 rows
-
-bags R = {1,1,1,2}, T = {1,1,3}
-  R union all T     : [1, 1, 1, 1, 1, 2, 3]
-  R intersect all T : [1, 1]
-  R except all T    : [1, 2]
-  sets: union / intersect / except: [1, 2, 3] [1] [2]
-  SQL check: [['1'], ['2']]
-
-for sets, intersection is a join on all attributes; with duplicates the counts differ:
-  R join T (bag) has 6 tuples, R intersect all T has 2
 ```
 
-Why does SQL keep duplicates? Because removing them is expensive (it needs sorting or hashing of the whole result, L09) and, more importantly, because aggregates need them: `avg(grade)` over a list of grades must count a grade of 2.3 twice if two exams got 2.3. If duplicates were removed in the middle, averages would be wrong. The multiplicity rules for bags are: UNION ALL adds multiplicities, INTERSECT ALL takes the minimum, EXCEPT ALL subtracts (never below zero). Several set-algebra laws stop holding. For sets, R ∩ S equals the natural join of R and S on all attributes; for the bags above, the join has 3 · 2 + 0 = 6 tuples and the bag intersection has 2.
+Eight. A table in SQL is not a set but a **bag** (also called multiset): the same row may be in it several times, and the number of times counts.
 
-**In short:** the algebra works on sets, SQL on bags; equivalences proved for sets must be re-checked for bags, and the multiplicity of every operator needs a rule.
+**Why did they do that?** For two good reasons. First, finding and removing duplicates is work, and it would be done for every query, wanted or not. Second, duplicates often mean something. Two students with a grade of 2.3 are *two* results. If SQL merged them, the average would come out wrong.
 
-## 7. Languages with the same power, and what "complete" means
+With bags, the set operations need to know how often something counts. Take R = {1, 1, 1, 2} and T = {1, 1, 3}:
 
-So far you described *how to compute*: take the product, filter, project. There is a second way to describe the same answer: say what the answer *is*. In **tuple relational calculus** a query is `{ t.name | t ∈ student ∧ ∃e ∈ exam (e.sid = t.sid ∧ e.cid = 'C4' ∧ e.grade ≤ 4.0) }`: "the names of the students for whom a passing C4 exam exists". The algebra is procedural (a recipe), the calculus is declarative (a specification), and SQL is a mix of the two that leans to the calculus.
+| SQL | Rule | Result |
+| --- | --- | --- |
+| `R union all T` | add the counts | 1, 1, 1, 1, 1, 2, 3 |
+| `R intersect all T` | take the smaller count | 1, 1 |
+| `R except all T` | subtract, not below zero | 1, 2 |
+| `R union T` (without `all`) | as sets | 1, 2, 3 |
 
-A calculus formula can ask nonsense: `{ t | ¬(t ∈ student) }` means "everything that is not a student", an infinite set. A formula is **safe** if its answer only uses values that occur in the database. **Codd's theorem** says that the relational algebra and the safe tuple calculus can express exactly the same queries. A language is called **relationally complete** if it can express every algebra query. SQL is relationally complete (selection is `where`, projection is the select list, product is `from a, b`, union and difference are `union` and `except`, renaming is `as`).
+**What to take with you:** write `distinct`, or leave out `all`, when you mean a set. Otherwise you get a bag.
 
-Complete does not mean *all-powerful*. The algebra has no loop. Consider "all courses you must take before C7", directly or indirectly: this is the transitive closure of `prereq`. With one join you find prerequisites of prerequisites; for a chain of any length you need as many joins as the chain is long:
+## 19. What this language cannot say
 
-```text
-$ python demo_l01.py closure
-prereq edges (cid requires req): [('C2', 'C1'), ('C3', 'C2'), ('C3', 'C4'), ('C5', 'C4'), ('C7', 'C3'), ('C7', 'C6')]
-  expression with 0 join(s): 6 pairs
-  expression with 1 join(s): 9 pairs
-  expression with 2 join(s): 10 pairs
-fixpoint iteration: 10 pairs after 3 rounds (the last round adds nothing)
-longest chain needs: 2 joins - the number depends on the DATA, and no fixed algebra expression has that property
+Algebra describes *steps*. You can also describe only the *result*: "the names of those students for whom a passed C4 exam exists." Written as a formula this is called **tuple relational calculus**:
+
+{ t.name | t ∈ student ∧ ∃e ∈ exam (e.sid = t.sid ∧ e.cid = 'C4' ∧ e.grade ≤ 4.0) }
+
+Read the bar as "such that" and ∃ as "there is". SQL looks a lot like it. **Codd's theorem** (stated here without proof) says that the two can express exactly the same questions, as long as a formula talks only about values that occur in the database. A query language that can do everything the algebra can is called **relationally complete**. SQL is.
+
+But "complete" does not mean "can do everything". Ask: *which courses do I need before C7, directly **or indirectly**?*
+
+```mermaid
+flowchart LR
+    C1 --> C2 --> C3 --> C7
+    C4 --> C3
+    C4 --> C5
+    C6 --> C7
 ```
 
-An algebra expression has a fixed number of joins, written before the data is seen; the chain length is a property of the data. It is a known result (Aho and Ullman, 1979) that the closure cannot be written in the algebra at all; it is stated here without proof, and the demo shows the reason in miniature. The fix is to add a loop that runs until nothing new appears, a **fixpoint**, which is the subject of L03's recursive queries.
+**How to read this diagram.** An arrow X → Y means that X is needed before Y. To answer the question for C7, walk all arrows backwards from C7: first C3 and C6, then C2 and C4, then C1. The thing to notice is that you do not know beforehand how many steps you will need. That depends on the data.
 
-**In short:** algebra, safe calculus and the core of SQL can say the same things; none of them can say "keep joining until nothing changes", and that needs recursion.
+One join takes one step back, two joins take two. `python demo_l01.py closure` counts the pairs "X is needed before Y" that you find:
 
-🔬 **Section Challenge — bags and closure**
+| Joins | Pairs found |
+| --- | --- |
+| 0 | 6 |
+| 1 | 9 |
+| 2 | **10**, complete for this data |
 
-**Challenge 5 (Predict):** For the bag R = {1, 1, 2} and T = {1, 2, 2}, what are R ∩ T (all), R − T (all) and R ∪ T (all)?
+Two joins happen to be enough *here*. Add one more course to the chain and you need three. An algebra expression is written down before anybody sees the data, with a fixed number of joins in it, so for every expression there is a chain that is too long for it. What is missing is a loop: "repeat until nothing new appears". SQL has one, the recursive query, and it is the heart of L03.
 
-**Challenge 6 (Explain):** Why would a company that stores its organisation chart as (employee, manager) rows need recursion to ask for "everybody below Eva, at any depth"?
+🔬 **Section Challenge — Bags and loops**
+
+**Challenge 7 (Predict):** R = {1, 1, 2} and T = {1, 2, 2}. Give R `intersect all` T, R `except all` T and R `union all` T.
+
+**Challenge 8 (Explain):** A company stores who reports to whom: `(employee, manager)`. Why is "everybody below Eva, at any depth" a question for a recursive query?
 
 <details><summary>Answer</summary>
 
-5. Intersect all takes minima: {1, 2}. Except all subtracts: 1 appears 2 − 1 = 1 time, 2 appears max(0, 1 − 2) = 0 times: {1}. Union all adds: {1, 1, 1, 2, 2, 2}.
-6. One join finds the direct reports, a second one the reports of reports, and so on. The depth is a fact about the data; a fixed expression handles only a fixed depth, exactly as the closure demo shows.
+**7.** Intersect all, the smaller count of each: 1 once, 2 once, so {1, 2}. Except all, subtract: 1 has 2 − 1 = 1 left, 2 has 1 − 2, not below zero, so {1}. Union all: {1, 1, 1, 2, 2, 2}.
+
+**8.** One join finds the people who report to Eva, a second one those who report to them, and so on. How deep it goes is a property of the company, and it changes when somebody is promoted. A query with a fixed number of joins handles only a fixed depth.
 
 </details>
 
-## 8. What goes wrong in practice
+## 20. What goes wrong in practice
 
-| Symptom | Cause | How to find it | Fix |
+| What you notice | What is behind it | How to find it | What to do |
 | --- | --- | --- | --- |
-| A count is off by one or more after a join | A tuple with a NULL join value has no partner, so an inner join drops it silently | Compare `count(*)` of the left table with the join result; look for NULL in the join column | Use a left outer join, or declare the column `NOT NULL` if it must not be missing |
-| "Students who passed everything" returns people who did nothing, or nobody | Division with an empty or unexpected divisor; the formula starts from the wrong set | Run the query once with the divisor emptied | Decide explicitly what the empty case means and write it in the query (`not exists`, see Lab 1) |
-| A query is fast on test data and unusable in production | Equivalent expression forms cost differently; a product or an unfiltered join is built first | Read the plan (L10); count rows between nodes | State the query so that filters are on the right side of joins; let the optimiser push them |
-| An outer join returns fewer rows than expected | A condition on the null-supplying side was put in `WHERE`, which removes the padded rows | Move the condition into `ON` and compare | Use `ON` for join conditions that must not remove preserved tuples (L02) |
-| Row counts differ between "the same" queries | One of them uses set semantics (`distinct`, `union`) and the other bag semantics (`union all`) | Count both with and without `distinct` | Decide which semantics you mean; write it |
-| Two registrations for the last seat | A read-check-write done in the application | The lost-update demo; look for `select` followed by `update` in the code | One statement that checks and updates, or a constraint (L11) |
-| A professor has two departments | The fact "dept of professor" was stored on every registration line | `select name, count(distinct dept) ... group by name having count(distinct dept) > 1` | Store each fact once, in its own table (L04, L05) |
+| The same customer has two addresses | The address is stored in several places | `select name, count(distinct address) … group by name having count(distinct address) > 1` | Give the fact one home (sections 6 and 7) |
+| You cannot create a product before its first sale | One table holds both products and sales: insertion anomaly | Ask of each row: what is this a row *of*? | Split the table |
+| A count is slightly too small after a join | Rows with NULL, or without a partner, were dropped | Compare `count(*)` before and after the join | Left outer join, or `not null` if a value must be there |
+| "Everyone who did all of them" returns strange people | The list behind "all" was empty | Run the query once with an empty list | Decide what empty should mean |
+| A left join behaves like an inner join | A condition in `WHERE` threw out the rows filled with NULL | Move the condition into `ON` and compare | Section 17, and L02 |
+| Two "identical" queries return different numbers of rows | One keeps duplicates, the other does not | Look for `distinct`, `union`, `union all` | Decide whether you mean a set or a bag |
+| Two people got the last seat | Read, check and write were separate steps | Look for a `select` followed by an `update` in the code | One statement, or a lock (L11) |
 
-## 9. Summary
+## 21. The lecture on one page
 
-- A shared file gives redundancy, update, insertion and deletion anomalies, and lost updates; a database system exists to prevent them, and data independence lets you ask for results without fixing the route.
-- A relation is a set of tuples over named attributes. Keys, foreign keys and NULL are the vocabulary of integrity; NULL breaks two-valued logic.
-- Relational algebra has six primitives (σ, π, ρ, ∪, −, ×); joins, intersection, semijoin, antijoin and division are built from them, and grouping and ordering extend them.
-- Equivalence rules are provable; pushing a selection below a join is correct, below the null-supplying side of an outer join it is not. Equivalent expressions can differ by a factor of hundreds in the tuples they produce.
-- SQL works on bags; relational completeness is a floor, not a ceiling, and the algebra cannot express transitive closure.
+- **The problem.** One line for everything mixes facts about different things. The result is redundancy, and update, insertion and deletion anomalies.
+- **The cure.** One table per kind of thing, every fact once. Primary keys say which row, foreign keys guarantee that a reference leads somewhere, NULL means "not known".
+- **The questions.** Selection keeps rows, projection keeps columns, the join puts together what belongs together, outer joins keep the lonely rows, semijoin and antijoin ask "is there one?" and "is there none?". "Every" is answered by looking for somebody who is missing something.
+- **The freedom.** Because the meaning is exact, the system may reorder the work. Filtering early made one query 260 times cheaper. It is allowed when the filter looks only at its own side, and not on the NULL side of an outer join.
+- **The differences.** SQL counts duplicates. And neither algebra nor plain SQL can follow a chain of unknown length; that needs recursion.
 
-**Next:** [L02](L02_SQL_Queries_Joins_Grouping_And_NULL.md) turns these operators into SQL and shows what the SQL form of each does with NULL, duplicates and order.
+**Can you explain it?** Close the page and tell somebody, or the wall: what is a deletion anomaly, with an example that is *not* from this lecture? Why does a join lose rows without saying so? How do you find "those who did everything"? If you get stuck on one, go back to that section. If not, do [Lab 1](../labs/LAB1_SQL_Queries.md).
 
-## 10. Reading
+**Next:** [L02](L02_SQL_Queries_Joins_Grouping_And_NULL.md) turns all of this into SQL, and shows the tricks that NULL and duplicates play there.
 
-- DSC Ch 1 *Introduction*, Ch 2 *Introduction to the Relational Model* (the syllabus lists the verified chapter titles).
-- Do next: [Lab 1](../labs/LAB1_SQL_Queries.md) uses the data set above; [Sheet 1](../exercises/SHEET1_Algebra_And_SQL.md) exercises 1-4 use the evaluator.
+## Reading
+
+- DSC Ch 1 *Introduction* and Ch 2 *Introduction to the Relational Model*.
+- Exercises: [Sheet 1](../exercises/SHEET1_Algebra_And_SQL.md), exercises 1 to 4.
+
+Chapter titles were checked on 2026-12-10 against the book's own slide page; the explanations here are this course's own, not the book's.

@@ -34,12 +34,23 @@ How to write a course artifact (lecture, lab, exercise sheet, project, exam) so 
    - Use at most one analogy per idea, and say where it stops being true.
    - After a hard passage, add one sentence starting **In short:** that a tired reader could remember.
    - No slang, no jokes at the reader's expense, no "simply", "obviously" or "trivially", no praise and no filler: friendly means clear and patient, not chatty.
+   **The model page is [L01 of the databases course](../S03/CSE302_Databases_And_SQL/lectures/L01_Relational_Model_And_Algebra.md). Every idea gets its own section, and every section follows the same steps:**
+   1. **The situation**: something ordinary that somebody wants to do, with the real data in view.
+   2. **Before**: show the table, the memory, the files or the code as it is now. Real values, few enough to take in at a glance.
+   3. **Do it**, one visible step at a time. No step is skipped because it is "clear".
+   4. **After**: show the same picture again, with what changed marked.
+   5. **What happened?** in plain words, and only now **the name** for it, in bold.
+   6. **Why it matters, or why it works**: "the actual problem is not … but …". The proof comes here, with the idea in words first and one step per line.
+   7. **A comparison from everyday life**, if it fits, and where it stops fitting.
+   8. **What people mix up**, and how to tell the two apart.
+   Then, after a group of ideas: a table that puts them side by side, and **In short** in a few lines. When a fix is introduced, **repeat the same experiment with the fix**, so that the reader sees the difference.
+   **Never pack several new ideas into one paragraph.** If a paragraph introduces more than one term in bold, split it. Raw program output is evidence, not explanation: turn it into a table the reader can read, and keep the command so that it can be repeated.
 8. **Save early.** Save the file as soon as its outline exists and re-save after every section; usage limits stop agents mid-task and only saved work survives.
 
 ## Lecture
 
 - Header table: learning outcomes (observable verbs: derive, compute, prove, choose, explain why), prerequisites (programme IDs or lecture numbers), reading, time, verified-on.
-- About **4,000–5,000 words of prose** (code blocks and output not counted). A lecture well beyond that, or one that needs two weeks, should be split.
+- Length follows clarity: usually 5,000–9,000 words, divided into parts that fit one sitting each. Never shorten by skipping steps or by merging ideas; remove repetition and side topics instead. Beyond about 9,000 words, split the lecture.
 - Numbered sections; 2–4 explained diagrams; 2–3 `🔬 **Section Challenge — topic**` blocks, each with `**Challenge N (Type):**` questions and `<details><summary>Answer</summary>` worked answers specific to the section (numbering continues through the lecture).
 - A "what goes wrong in practice" table (symptom, cause, how to find it, fix), a short summary, a "Next" line and the reading list.
 
