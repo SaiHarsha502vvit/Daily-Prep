@@ -1372,6 +1372,38 @@ _Curriculum/S01/CSE104_Computer_Systems/12_IO_Files_Unix_Philosophy.md,B1-ARCH,l
 _Curriculum/S01/CSE104_Computer_Systems/README.md,B1-ARCH,index,high,folder index
 _Curriculum/S01/README.md,META,index,high,folder index
 _Curriculum/S02/CSE201_Data_Structures/README.md,B2-ADS,index,high,folder index
+_Curriculum/S02/CSE201_Data_Structures/exam/EXAM.md,B2-ADS,exercise,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/exercises/SHEET1_Analysis_And_Sequences.md,B2-ADS,exercise,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/exercises/SHEET2_Hashing.md,B2-ADS,exercise,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/exercises/SHEET3_Sorting.md,B2-ADS,exercise,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/exercises/SHEET4_Priority_Queues_And_Search_Trees.md,B2-ADS,exercise,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/exercises/SHEET5_Balanced_Trees_And_Graph_Traversal.md,B2-ADS,exercise,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/exercises/SHEET6_Shortest_Paths_And_Spanning_Trees.md,B2-ADS,exercise,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/exercises/SHEET7_Greedy_And_Dynamic_Programming.md,B2-ADS,exercise,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/labs/LAB1_Dynamic_Arrays_And_Deques.md,B2-ADS,lab,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/labs/LAB2_Hash_Tables.md,B2-ADS,lab,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/labs/LAB3_Sorting_And_Selection.md,B2-ADS,lab,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/labs/LAB4_Priority_Queues.md,B2-ADS,lab,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/labs/LAB5_Balanced_Search_Trees.md,B2-ADS,lab,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/labs/LAB6_Graph_Traversal.md,B2-ADS,lab,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/labs/LAB7_Shortest_Paths_And_Spanning_Trees.md,B2-ADS,lab,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L01_Analysing_Algorithms.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L02_Dynamic_Arrays_And_Amortised_Analysis.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L03_Linked_Lists_Stacks_Queues_Deques.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L04_Hashing_Chaining_And_Universal_Hashing.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L05_Open_Addressing_Probing_And_Deletion.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L06_Sorting_I_Merge_Sort_And_The_Lower_Bound.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L07_Sorting_II_Quicksort_Heapsort_Selection_Radix.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L08_Priority_Queues_Binary_Heaps_And_Decrease_Key.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L09_Binary_Search_Trees_And_AVL_Trees.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L10_AB_Trees_B_Trees_And_Red_Black_Trees.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L11_Graphs_Traversal_Topological_Order_And_Components.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L12_Shortest_Paths_And_Minimum_Spanning_Trees.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/lectures/L13_Greedy_Algorithms_And_Dynamic_Programming.md,B2-ADS,lecture,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/project/PROJECT_Build_Planner.md,B2-ADS,project,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/project/RUBRIC.md,B2-ADS,project,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/reference/previous_CSE201_wrapper_2026-10.md,B2-ADS,reference,high,course folder CSE201
+_Curriculum/S02/CSE201_Data_Structures/reference/previous_CSE202_wrapper_2026-10.md,B2-ADS,reference,high,course folder CSE201
 _Curriculum/S02/CSE202_Algorithms_And_Complexity/README.md,B2-ADS,index,high,folder index
 _Curriculum/S02/CSE203_Probability_And_Statistics/01_Probability_Axioms_Sample_Spaces.md,B4-PROB,lecture,high,course folder CSE203
 _Curriculum/S02/CSE203_Probability_And_Statistics/02_Counting_Permutations_Combinations.md,B4-PROB,lecture,high,course folder CSE203

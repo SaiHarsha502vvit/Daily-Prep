@@ -26,7 +26,7 @@ The numbered topic folders (`02_Data_Structures`, `08_SQL`, `22_DevOps`, …) ar
 | A graduate aiming at industry work | The track you want; it lists the courses it assumes | Do those prerequisite exams first |
 | Preparing for interviews | B2-ADS (algorithms and data structures) | Its practice layer, then `PRACTICE-INTERVIEW` |
 
-**What is ready today.** The rebuild is in progress and the programme page shows each course's real status. **B3-OS, Operating Systems, is finished to the full standard** — start there to see what every course will look like: [its syllabus](_Curriculum/S04/CSE401_Operating_Systems/README.md). For courses not yet marked ✅, read the existing chapters, but treat them as material that has not yet been checked against the standard.
+**What is ready today.** The rebuild is in progress and the programme page shows each course's real status. Two courses are finished to the full standard: **B2-ADS, Algorithms and Data Structures** ([syllabus](_Curriculum/S02/CSE201_Data_Structures/README.md), Java labs) and **B3-OS, Operating Systems** ([syllabus](_Curriculum/S04/CSE401_Operating_Systems/README.md), Python labs on Linux). Start with either to see what every course will look like. For courses not yet marked ✅, read the existing chapters, but treat them as material that has not yet been checked against the standard.
 
 ## 3. What every finished course contains
 

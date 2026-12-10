@@ -1,0 +1,36 @@
+> **Navigation**: [← B2-ADS syllabus](../README.md) · [Project: Build planner](PROJECT_Build_Planner.md)
+
+# Rubric — Build Planner Project
+
+**Verified on** Windows 11 Home (10.0.26200), Oracle JDK 1.8.0_211, Python 3.13, 2026-12-09 (the numbers quoted come from the reference run of the project).
+
+The project is worth 20% of the course grade. It tests outcomes 1, 2, 3, 5, 7, 8, 9 and 10 of the [syllabus](../README.md). Every row below names the outcomes it measures. Total: 100 points.
+
+**Gate.** If `python check_project.py BuildPlanner.java` does not print `RESULT: ALL PASS` for the submitted `BuildPlanner.java`, the maximum mark is 59, and every row that depends on a failing check is capped at its partial level. Reason: the report's numbers come from code the checker could not certify. A submission whose `BuildPlanner.java` was edited to detect the checker (for example by special-casing the generated names), or whose counters (`OpCounter.probe`, `OpCounter.edge`, `OpCounter.heap`) are not called where the page says, scores 0 on the project and is reported.
+
+| Row | Points | Measures (outcomes) | Full credit | Partial | None |
+| --- | --- | --- | --- | --- | --- |
+| **A. Parsing and hashing** | 20 | 3 (hashing), 2 (amortised growth) | Own hash table with growth (load factor bounded, expected probes per operation constant); a hash function that is not `String.hashCode` and a reason given; forward references, duplicates, missing dependencies and bad durations handled with the exception the page specifies; all six `M1` checks pass; the student can derive the expected probe count for their load factor and explain why a single insertion that triggers growth is expensive but the average is not | Table works but never grows, or relies on `hashCode`, or one `M1` error check fails, or the amortised argument is missing | No own table (uses a forbidden class), or no probes counted |
+| **B. Cycles** | 20 | 7 (strongly connected components), 1 (running time) | All three `M2` checks pass: every cyclic component reported exactly (self-dependencies, components sharing a task, tasks below a cycle not reported), no recursion per task (a cycle through 300,000 tasks at `-Xss1m`), one pass over the edges; the student can say why a single back edge does not identify a component | Correct on small graphs but one large check fails, or components are over- or under-reported in one situation | Reports "some cycle" only, or cannot handle a cycle of 300,000 tasks |
+| **C. Order and critical path** | 15 | 7 (topological order), 8 (longest path in a DAG as relaxation) | All `M3` checks pass including the chain of 1,000,000 tasks; the critical chain is a real chain; the student explains why one pass in topological order suffices (Sheet 6, Exercise 9) and why the same code with minimum instead of maximum is a shortest path | One `M3` check fails, or the explanation is "it is dynamic programming" without the order argument | Order not valid, or length wrong |
+| **D. The k-worker schedule** | 20 | 5 (priority queue), 9 (greedy) | All four `M4` checks pass: schedule equals the stated rule start time by start time; the ready queue is a priority queue keyed by remaining critical-path length with the specified tie-break; makespan reported with both lower bounds; the student can say what the greedy rule guarantees (Graham's bound, cited) and give an input where it is not optimal (for example the five-task file with `k = 2`: 7 against 6) | Valid schedules that follow a different priority, or the rule is right but a large check fails | Schedules that violate dependencies or worker counts |
+| **E. Measurement and report** | 15 | 10 (counted operations), 1 (analysis), 2, 9 | Predictions written before the numbers; the table reproduces from one command; each column explained, including every difference from the prediction (for example `probes/op` flat while *n* grows 256-fold; edge reads a small multiple of *m*; heap operations a fixed multiple of *n*); the Graham table for 8 values of *k* with the correct reading (greedy within a whisker of the lower bound on random input, a worst-case bound is not a typical-case estimate); says what the counts cannot show | Numbers right but unexplained, or predictions written after the fact, or the table is not reproducible | Timings instead of counts, or numbers that contradict the code |
+| **F. Review (15 minutes, live)** | 10 | all of the above | Answers the probes of the [project page, Section 9](PROJECT_Build_Planner.md#9-failure-modes-a-reviewer-will-probe) from the code: forward references, equal-`hashCode` names, two cycles sharing a task, tie-breaks, `k` larger than the width; predicts the checker's response to a change before running it | Answers about half, or only by reading the code aloud | Cannot explain the submitted code |
+
+## Grade bands
+
+| Points | Meaning |
+| --- | --- |
+| 90 to 100 | Correct, reproducible, and the explanations come from the mechanism; the reviewer's extra questions (a changed load factor, a different tie-break) are answered by predicting the checker's response |
+| 75 to 89 | Correct and honest numbers; explanations partly numerical rather than mechanistic |
+| 60 to 74 | The checker passes, but the report or the review is thin |
+| below 60 | The checker does not pass, or the work is not the student's own understanding |
+
+## Marking notes for the reviewer
+
+- **Run the checker yourself** (`python check_project.py BuildPlanner.java`; about 80 seconds on the reference machine, `--quick` about 20). Then run `--measure` and compare with the table in the report. A mismatch of more than the hash column is a gate failure.
+- **The checker certifies answers, not code quality.** Read the file for the things a certificate cannot see: that the counters are called where the page says (grep for `OpCounter`), that the hash table is the student's own, and that nothing in the file is specific to the generated inputs.
+- **Row A, load factor.** The checker allows 8 probes per name operation. A table at load factor 1/2 with linear probing needs about 2 per operation in the reference run (1.75 to 1.87 measured across sizes, re-insertions during growth included). A student whose table passes with 6 or 7 probes per operation runs it very full; ask what happens at the next size.
+- **Row D, the rule is a specification.** A valid schedule with a different priority fails the checker by design. Do not give credit for "it is also a good schedule": the project asks for this rule so that the result is comparable across students and so that the checker can certify it.
+- **Row E, Graham.** A report that "proves" `makespan ≤ (2 − 1/k)·OPT` without the argument, or writes that the experiment "confirms" the theorem, loses points: the page cites the result and asks only for an experiment that stays under it. A report that notices the bound is far from the observed ratio on random input, and finds the 7-against-6 example, earns the row.
+- **Recursion.** If the student claims an iterative version but `grep` shows a method that calls itself in `BuildPlanner.java`, ask them to run `java -Xss256k` on the chain; the checker's 1 MB stack may hide a shallow recursion on a smaller input.

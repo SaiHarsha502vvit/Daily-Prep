@@ -57,7 +57,7 @@ flowchart TD
 | ID | Course | Modelled on (ECTS) | Repo material now | Status |
 | --- | --- | --- | --- | --- |
 | B2-SE | Introduction to Software Engineering | TUM IN0006 Einführung in die Softwaretechnik (6) | No course. Partial material: `13_Developer_Essentials` (git, testing, clean code, code review, agile) | ⬜ Gap |
-| B2-ADS | Algorithms and Data Structures | TUM IN0007 Grundlagen: Algorithmen und Datenstrukturen (6) | [Course page](S02/CSE201_Data_Structures/README.md) (CSE201 and CSE202 merged): syllabus final; builds on `02_Data_Structures`, `03_Algorithms`, `14_Mental_Models`; practice in `05_Problem_Solving`, `04_Patterns_Templates` | 🔨 In rebuild |
+| B2-ADS | Algorithms and Data Structures | TUM IN0007 Grundlagen: Algorithmen und Datenstrukturen (6) | [Course page](S02/CSE201_Data_Structures/README.md) (CSE201 and CSE202 merged): 13 lectures, 7 Java labs with graders, 7 sheets, project, exam; builds on `02_Data_Structures`, `03_Algorithms`, `14_Mental_Models`; practice in `05_Problem_Solving`, `04_Patterns_Templates` | ✅ |
 | B2-FPV | Functional Programming and Verification | TUM IN0003 Funktionale Programmierung und Verifikation (5) | No course. Partial: functional style in `07_Modern_Java` (Ch06) | ⬜ Gap |
 | B2-LA | Linear Algebra | TUM MA0901 Lineare Algebra für Informatik (8) | [CSE103 Linear Algebra](S01/CSE103_Linear_Algebra/README.md), 14 chapters | 🟨 Chapters exist |
 | B2-ARCHLAB | Computer Architecture Lab | TUM IN0005 Grundlagenpraktikum: Rechnerarchitektur (5) | [CSE204 Computer Architecture](S02/CSE204_Computer_Architecture/README.md), 10 chapters; the lab component is missing | 🟨 Chapters exist |

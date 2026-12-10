@@ -160,7 +160,7 @@ The course guide requires three tests before a lab counts. All were run on Windo
 
 **1. The empty starter fails.** `python check_lab3.py Lab3Student.java` on the starter you are given: 34 checks, **32 `[FAIL]`** (each with `UnsupportedOperationException: ... not implemented`), 2 `[PASS]` (it compiles; it uses no library sort), `RESULT: SOME FAILED`, exit code 1.
 
-**2. Plausible wrong implementations fail.** Each variant below was derived from the reference solution by one change and run through the grader:
+**2. Plausible wrong implementations fail.** The failing ones are kept in [`lab3/mutants/`](lab3/mutants/), so you can run the grader on them yourself: `python check_lab3.py mutants/w1_first_pivot.java`. Each variant below was derived from the reference solution by one change and run through the grader:
 
 | Variant (one mistake) | Result | Checks that caught it |
 | --- | --- | --- |

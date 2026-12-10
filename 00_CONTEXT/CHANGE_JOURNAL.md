@@ -4,6 +4,16 @@
 
 Add short entries when context, structure, or domain boundaries change.
 
+## 2026-12-10 - B2-ADS Algorithms and Data Structures Rebuilt to the Course Standard
+
+Scope: `_Curriculum/S02/CSE201_Data_Structures/` (programme course B2-ADS; CSE202 merged into it and redirects), plus status lines in `_Curriculum/PROGRAMME.md`, `_Curriculum/03_BUILDOUT_PLAN.md` and `START_HERE.md`; the authoring guide now takes exam length from the course syllabus.
+
+- **Course.** Syllabus sized to TUM IN0007 (6 ECTS, 90-minute exam); 13 lectures (`lectures/L01`–`L13`), 7 Java labs (`labs/LAB1`–`LAB7`, code in `labs/labN/`, demos `DemoLNN.java` produce every lecture number), 7 exercise sheets with worked solutions and grading notes, a build-planner project with checker, rubric and reference solution, and a 90-point exam with grading criteria. The previous CSE201/CSE202 wrapper pages are kept in `reference/`.
+- **Verification.** JDK 1.8.0_211 and Python 3.13 on Windows 11. Labs measure work by counted operations (element copies, probes, comparisons, edge reads, rotations, tree heights read from memory), never wall-clock time. Every grader was rerun by the coordinator on its starter (fails), its reference extracted from the lab page (passes) and its mutants in `labs/labN/mutants/` (all fail); two Lab 7 tests were strengthened after mutants first passed. Every computed sheet and exam answer is reproduced by a script (`sheetN_check`, `exam/exam_check.py`).
+- **Source fixes.** Wrong claims found while linking were corrected in place in `02_Data_Structures` (01c, 01e, 01f, A3) and `03_Algorithms` (A2, 02a, 02b, 04a, 05b, 07c, 12), and in `14_Mental_Models/11`; each is listed in the unit's commit message.
+
+Follow-ups: several lectures exceed the 5,000-word prose guideline (L01, L06–L09, L11, L13); known wrong content left in unlinked sections (01b array proofs, A2_DS dynamic-array class, A4 cuckoo hashing code, parts of 01e) still needs a pass; JDK 9+ not tested.
+
 ## 2026-11-30 - B3-OS Operating Systems Rebuilt to the Course Standard
 
 Scope: `_Curriculum/S04/CSE401_Operating_Systems/` (programme course B3-OS), plus status lines in `_Curriculum/PROGRAMME.md`, `_Curriculum/03_BUILDOUT_PLAN.md` and `START_HERE.md`; new `_Curriculum/TEMPLATES/course_authoring_guide.md` and `tools/check_md_links.py` (relative links and #anchors).

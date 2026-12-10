@@ -194,7 +194,7 @@ RESULT: SOME FAILED
 exit=1
 ```
 
-**2. Plausible wrong implementations fail.** Each was made from the reference solution with one change; the table lists the change and the checks that caught it (check names are those printed by the grader):
+**2. Plausible wrong implementations fail.** They are kept in [`lab1/mutants/`](lab1/mutants/) (all but the endless-loop variant), so you can run the grader on them yourself: `python check_lab1.py mutants/w1_plus1.java`. Each was made from the reference solution with one change; the table lists the change and the checks that caught it (check names are those printed by the grader):
 
 | Wrong implementation | One-line change | Checks that fail |
 | --- | --- | --- |
