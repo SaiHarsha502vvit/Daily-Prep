@@ -204,7 +204,7 @@ public class DemoL07 {
         }
 
         System.out.println("\n== 2. random pivot: measured average vs the derived formula 2(n+1)H_n - 4n ==");
-        System.out.printf("%7s %8s %12s %12s %10s %12s%n", "n", "trials", "measured avg", "formula", "std dev", "1.39 n lg n");
+        System.out.printf("%7s %8s %12s %12s %10s %12s%n", "n", "trials", "measured avg", "formula", "std dev", "2 n ln n");
         for (int m : new int[]{100, 1000, 10000, 100000}) {
             int trials = m >= 100000 ? 50 : 400;
             double sum = 0, sumsq = 0;
@@ -276,8 +276,10 @@ public class DemoL07 {
         int[] chk = small.clone(); Arrays.sort(chk);
         System.out.println("counting sort, n = 1,000,000 keys in 0..999: correct = " + Arrays.equals(cs, chk)
                 + ", array operations = " + String.format("%,d", touches) + " (= 3n + k = " + String.format("%,d", 3L * n + 1000) + ")");
-        System.out.println("a comparison sort needs at least ceil(log2 n!) ~ n lg n - 1.44 n = "
-                + String.format("%,.0f", n * Math.log(n) / Math.log(2) - 1.4427 * n) + " comparisons for n = 1,000,000");
+        double lgFactorial = 0;
+        for (int i = 2; i <= n; i++) lgFactorial += Math.log(i) / Math.log(2);
+        System.out.println("the worst case of a comparison sort for n = 1,000,000 is at least ceil(log2 n!) = "
+                + String.format("%,.0f", Math.ceil(lgFactorial)) + " comparisons");
         int[] big = new int[n];
         for (int i = 0; i < n; i++) big[i] = r6.nextInt(Integer.MAX_VALUE);
         chk = big.clone(); Arrays.sort(chk);

@@ -200,11 +200,12 @@ def main():
         lomuto_rec(a, lo, i)
         lomuto_rec(a, i + 2, hi)
 
-    r = [(1, 'a'), (1, 'b'), (1, 'c')]
-    lomuto_rec(r, 0, 2)
-    assert r == [(1, 'c'), (1, 'a'), (1, 'b')]
+    r = [(1, 'a'), (1, 'b')]
+    lomuto_rec(r, 0, 1)
+    assert r == [(1, 'b'), (1, 'a')]
+    assert all(selection_rec([(x, 'a'), (y, 'b')]) == sorted([(x, 'a'), (y, 'b')], key=lambda t: t[0]) for x in (1, 2) for y in (1, 2))   # two records are too few for selection sort
     assert heap_sort_records([(2, 'a'), (2, 'b')]) == [(2, 'b'), (2, 'a')]
-    print("Ex 3: selection turns 2a 2b 1c into 1c 2b 2a; Lomuto turns 1a 1b 1c into 1c 1a 1b; heap sort turns 2a 2b into 2b 2a")
+    print("Ex 3: selection turns 2a 2b 1c into 1c 2b 2a; Lomuto turns 1a 1b into 1b 1a; heap sort turns 2a 2b into 2b 2a")
 
     # Exercise 4
     assert round(1 / math.log2(1.5), 4) == 1.7095 and round(1 / math.log2(10 / 9), 3) == 6.579

@@ -49,10 +49,6 @@ def strip_comments(src):
     return re.sub(r"//[^\n]*", "", src)
 
 
-def log2_factorial_ceil(n):
-    return math.ceil(sum(math.log2(i) for i in range(2, n + 1)))
-
-
 def main():
     if len(sys.argv) < 2:
         print("usage: python check_lab3.py Lab3Student.java")
@@ -97,8 +93,8 @@ def main():
         check("A mergeSort uses at most n*ceil(log2 n) comparisons (bound 10000 for n=1000)", not bad,
               bad[0] if bad else "largest count seen %d" % worst)
         r = harness(tmp, "merge", "random", 1000, 5, BIG)
-        lower = log2_factorial_ceil(1000)
-        check("A mergeSort count on random input is at least ceil(log2 n!) = %d (you must count through c.compare)" % lower,
+        lower = 8500         # at most 2**8500 of the 1000! > 2**8529 orders can be sorted with 8500 comparisons or fewer (L06, section 11)
+        check("A mergeSort count on random input is at least %d (you must count through c.compare; log2 1000! = 8529.4)" % lower,
               r[0] == "OK" and r[1] >= lower, ("average %d" % r[1]) if r[0] == "OK" else r[1])
 
         # ---- B: quicksort ----

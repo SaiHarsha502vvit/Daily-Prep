@@ -199,6 +199,53 @@ public class DemoL06 {
     }
     static int[] toArray(List<Integer> l) { int[] a = new int[l.size()]; for (int i = 0; i < a.length; i++) a[i] = l.get(i); return a; }
 
+    // ---------- counting inversions while merging ----------
+    static long inversions;
+    static void countInversions(int[] a, int[] aux, int lo, int hi) {
+        if (hi - lo < 2) return;
+        int mid = lo + (hi - lo) / 2;
+        countInversions(a, aux, lo, mid);
+        countInversions(a, aux, mid, hi);
+        int i = lo, j = mid, k = lo;
+        while (i < mid && j < hi) {
+            if (a[j] < a[i]) { inversions += mid - i; aux[k++] = a[j++]; }   // smaller than everything left in the left run
+            else aux[k++] = a[i++];
+        }
+        while (i < mid) aux[k++] = a[i++];
+        while (j < hi) aux[k++] = a[j++];
+        System.arraycopy(aux, lo, a, lo, hi - lo);
+    }
+
+    static long inversionsByPairs(int[] a) {
+        long c = 0;
+        for (int i = 0; i < a.length; i++) for (int j = i + 1; j < a.length; j++) if (a[i] > a[j]) c++;
+        return c;
+    }
+
+    static void moreOnMerging() {
+        Random r = new Random(17);
+        int same = 0;
+        for (int t = 0; t < 300; t++) {
+            int[] a = new int[r.nextInt(60)];
+            for (int i = 0; i < a.length; i++) a[i] = r.nextInt(20);
+            long want = inversionsByPairs(a);
+            inversions = 0;
+            countInversions(a, new int[a.length], 0, a.length);
+            if (inversions == want) same++;
+        }
+        int[] five = {4, 2, 5, 1, 3};
+        inversions = 0;
+        countInversions(five.clone(), new int[5], 0, 5);
+        System.out.println("inversions of 4 2 5 1 3: " + inversions + " while merging, " + inversionsByPairs(five) + " by checking all pairs; equal on " + same + " of 300 random arrays with duplicates");
+        for (int n : new int[]{1000, 1000000}) {
+            Integer[] a = new Integer[n];
+            for (int i = 0; i < n; i++) a[i] = i;
+            final long[] c = new long[1];
+            Arrays.sort(a, new java.util.Comparator<Integer>() { public int compare(Integer x, Integer y) { c[0]++; return x.compareTo(y); } });
+            System.out.printf("Arrays.sort for objects on sorted input, n = %,d: %,d comparisons%n", n, c[0]);
+        }
+    }
+
     public static void main(String[] args) {
         System.out.println("== 1. simple sorts, n = 1000: comparisons counted ==");
         int n = 1000;
@@ -251,5 +298,8 @@ public class DemoL06 {
             int lb = 0; while ((1L << lb) < all.size()) lb++;
             System.out.printf("%2d %,8d %14d %18d %14d%n", m, all.size(), lb, d, worstFormula(m));
         }
+
+        System.out.println("\n== 6. two by-products of merging ==");
+        moreOnMerging();
     }
 }

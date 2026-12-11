@@ -5,7 +5,7 @@
 | | |
 | --- | --- |
 | **Learning outcomes** | After this lecture you can (1) explain why sorted and unsorted arrays fail as priority queues; (2) derive the array index arithmetic and height of a heap; (3) implement sift-up and sift-down and bound the comparisons of insert and extract-min; (4) derive why bottom-up construction costs at most 2n comparisons; (5) implement decrease-key with a position map and say what lazy deletion costs instead; (6) choose the arity of a d-ary heap; (7) describe a binomial heap as a binary counter and derive meld and amortised insert. |
-| **Prerequisites** | L02 (amortised analysis), L06–L07 (comparisons as the unit of cost; heap sort previewed in L07 §5); B1-DISC (logarithms, binary representation) |
+| **Prerequisites** | L02 (amortised analysis), L06–L07 (comparisons as the unit of cost; heap sort previewed in L07 §8); B1-DISC (logarithms, binary representation) |
 | **Reading** | algs4 §2.4 *Priority Queues*; ODS Ch 10 *Heaps* |
 | **Time** | 2 hours lecture, 4 hours reading |
 | **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The program is [`../labs/lab4/DemoL08.java`](../labs/lab4/DemoL08.java); run it with `javac DemoL08.java` and `java DemoL08 <command>`, where the command is named above each output. All counts are of priority comparisons, swaps or element moves, never of time; random inputs come from fixed seeds, so your numbers must match exactly. |
@@ -201,7 +201,7 @@ sum of h/2^h for h = 0..59: 1.9999999999999998
 
 The measured counts equal 2n − 2k exactly for all four sizes, so the bound is the true worst case on perfect trees. On random input heapify uses about 1.88n comparisons, always below 2n. Compare the last three rows with n inserts: on **random** input the inserts cost 2.28n, not much more than 1.88n, because random inserts rarely sift far; on **decreasing** input they cost 17.95n while heapify still costs 2n; on sorted input both cost n − 1. The guarantee, not the average, is the point: bottom-up construction is linear on *every* input, repeated insertion only on average over random inputs.
 
-Heap sort ([L07 §5](L07_Sorting_II_Quicksort_Heapsort_Selection_Radix.md#5-heap-sort)) uses exactly this build, then n extract-mins. The repository chapter on this question claimed that *most* inserts sift all the way up, which is true only for adversarial input; for random input the measurement above (2.28 comparisons per insert) says otherwise, and the chapter now states both cases.
+Heap sort ([L07 §8](L07_Sorting_II_Quicksort_Heapsort_Selection_Radix.md#8-heap-sort-array-and-tree-side-by-side)) uses exactly this build, then n extract-mins. The repository chapter on this question claimed that *most* inserts sift all the way up, which is true only for adversarial input; for random input the measurement above (2.28 comparisons per insert) says otherwise, and the chapter now states both cases.
 
 🔬 **Section Challenge — Heap operations and construction**
 
