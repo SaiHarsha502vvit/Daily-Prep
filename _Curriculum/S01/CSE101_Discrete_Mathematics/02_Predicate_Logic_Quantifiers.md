@@ -6,6 +6,35 @@
 
 ---
 
+| | |
+| --- | --- |
+| **Why this matters** | "Every user has a role" and "there is a role that every user has" sound alike. They need different database constraints, different tests and different proofs. |
+| **What you can do afterwards** | (1) write a claim about many objects with ∀ and ∃; (2) negate it without changing its meaning; (3) explain why the order of quantifiers matters, with a proof in one direction and a counterexample in the other; (4) say what a claim means over an empty domain |
+| **You need** | [Chapter 01](01_Propositional_Logic.md): →, ¬, De Morgan. |
+| **Time and route** | About 3 hours reading, 3 hours practice. Core: sections 1–5. Section 7 is needed for Chapters 03 and 04. |
+| **Verified on** | Quantifier examples recomputed over finite domains with Python 3.13 ([`check_claims.py`](labs/audit/check_claims.py)). Graded practice: [Lab 1](labs/LAB1_Truth_Tables_And_Quantifiers.md). |
+
+## Before you start
+
+- **Implication.** P → Q fails only if P is true and Q is false ([Chapter 01, section 7](01_Propositional_Logic.md)).
+- **De Morgan.** ¬(P ∧ Q) ≡ ¬P ∨ ¬Q. The rules for negating ∀ and ∃ are the same idea for many parts.
+
+## The big picture
+
+A predicate is a sentence with an open slot: "x is even". It becomes true or false when you fill the slot with a value, or when a quantifier says how many values must work. With two slots, the order of the quantifiers decides who chooses first.
+
+```mermaid
+flowchart LR
+    P["Predicate with a slot: x is even"] -->|"put in 4"| V["true or false"]
+    P -->|"for all x"| A["one failure refutes it"]
+    P -->|"there is an x"| X["one success proves it"]
+    A -->|"negate"| X2["there is an x that fails"]
+```
+
+**How to read this diagram.** The two middle arrows give you the work plan. To prove ∀ you need an argument for an arbitrary x; to refute it, one x. For ∃ it is the other way round. Negating swaps the two.
+
+---
+
 ## Why You're Here
 
 Propositional logic gave you the ability to reason about specific true-or-false statements. But almost every interesting claim involves a COLLECTION:
@@ -106,7 +135,7 @@ Yes! Vacuously true. There are no passengers to violate the claim.
 [].every(p => false)  // returns TRUE (yes, really)
 ```
 
-This trips beginners up. But it's mathematically necessary — any property "for all elements of the empty set" is trivially true because there's no element to fail.
+This trips beginners up. But it's mathematically necessary — any property "for all elements of the empty set" is true, because there is no element that could break it.
 
 ### Translating English to ∀
 
@@ -157,7 +186,7 @@ This is the dual of ∀ vacuous truth.
 | "There's a prime number greater than 100" | ∃x. (Prime(x) ∧ x > 100) |
 | "Some triangles have a right angle" | ∃x. (Triangle(x) ∧ HasRightAngle(x)) |
 
-Note: ∃ uses **conjunction** (∧), not implication. "Some students are tall" means "there is at least one thing that is BOTH a student AND tall." Using implication here would be vacuously true (any non-student trivially satisfies "student → tall").
+Note: ∃ uses **conjunction** (∧), not implication. "Some students are tall" means "there is at least one thing that is BOTH a student AND tall." With an implication the statement would be true as soon as there is one non-student, for example a chair, because "student → tall" holds for the chair.
 
 This is the dual of the ∀-with-implication trap. Memorize:
 - **∀** typically uses **→** (restriction by implication)
@@ -204,21 +233,38 @@ You've probably seen calculus definitions like:
 
 > "lim(x→a) f(x) = L means: for every ε > 0, there exists δ > 0 such that ..."
 >
-> Formally: ∀ε > 0. ∃δ > 0. (|x - a| < δ → |f(x) - L| < ε)
+> Formally: ∀ε > 0. ∃δ > 0. ∀x. (0 < |x - a| < δ → |f(x) - L| < ε)
 
 The order is critical. Read it as:
 
 > "Pick any tolerance ε you want. I (the function) promise that I can find a δ (which can depend on your choice of ε) that works."
 
-If we swapped: ∃δ > 0. ∀ε > 0. (...). This would say:
+If we swapped the first two quantifiers: ∃δ > 0. ∀ε > 0. (...). This would say:
 
-> "There's one δ that works for every ε you might pick."
+> "There is one δ that works for every ε you might pick."
 
-That's a uniform limit — a much stronger condition, true for "well-behaved" functions but not arbitrary ones.
+That is far too strong. With that one δ, |f(x) - L| would have to be smaller than *every* positive ε, so f(x) = L for every x ≠ a within distance δ of a. The function would have to be **constant near a**. The harmless function f(x) = x has the limit 0 at a = 0, and it fails the swapped version: whatever δ you offer, x = δ/2 and ε = δ/4 break it, because |f(x) - 0| = δ/2 is not smaller than δ/4.
+
+(Do not mix this up with *uniform* continuity, a different and weaker demand: there δ may still depend on ε, but not on the point a.)
 
 The δ-ε definition has a specific order BECAUSE the order matters.
 
-### 4.4 In code: the difference
+### 4.4 One direction always works: a proof
+
+**Claim.** ∃y. ∀x. P(x, y) implies ∀x. ∃y. P(x, y).
+
+*Idea in words:* a master key is also a key for each single locker.
+
+1. Assume ∃y. ∀x. P(x, y). Call one such element y₀, so ∀x. P(x, y₀).
+2. Take an arbitrary x. We must find some y with P(x, y).
+3. By step 1, P(x, y₀) is true, so y = y₀ does it.
+4. Since x was arbitrary, ∀x. ∃y. P(x, y). ∎
+
+**The other direction fails.** One counterexample is enough. Domain: the integers, P(x, y): x < y. Every integer has a larger one, so ∀x. ∃y. x < y is true (take y = x + 1). But no integer is larger than all of them, so ∃y. ∀x. x < y is false (take x = y).
+
+Look at step 3 to see why: the y we used did not depend on x. In the integers it does (y = x + 1), and then you cannot pull it in front of the ∀.
+
+### 4.5 In code: the difference
 
 Statement A — `∀ user. ∃ role. HasRole(user, role)`:
 ```javascript
@@ -280,7 +326,7 @@ Negation:
 ≡ ∃u. ∀s. (¬Session(s) ∨ ¬ValidFor(s, u))
 ```
 
-Reading the negation: "There exists a user u such that, for every session s, either s is not a session (vacuously useful) or s is not valid for u."
+Reading the negation: "There exists a user u such that, for every session s, either s is not a session at all or is not valid for u."
 
 In plain English: "There's at least one user with no valid session." Compact, clear.
 
@@ -331,8 +377,6 @@ vs
 P(x)                       ← x is free; whether P(x) is true depends on assignment
 ```
 
-In computer science, this is the difference between a function definition (parameters bound to specific args at call time) and a function expression (parameters free at definition).
-
 ---
 
 ## 7. Putting It Together — Domain Restrictions
@@ -355,7 +399,7 @@ Two ways to encode this:
 ∀x. ((Prime(x) ∧ x > 2) → Odd(x))
 ```
 
-Way 2 is more rigorous because it uses the universal domain (all numbers, or all "things") and uses an implication to restrict. This is what mathematicians prefer for proofs.
+Both say the same thing: Way 1 is an abbreviation for Way 2, and both are equally rigorous. Way 2 is the one to write out when you negate or prove the statement, because it shows the implication you have to work with.
 
 **Existential mirror:**
 
@@ -367,7 +411,7 @@ Way 2: `∃x. (Student(x) ∧ Taller(x, 6ft))`
 For ∃, we use ∧ (conjunction). NOT implication.
 
 ```
-∃x. (Student(x) → Tall(x))     ← WRONG! Vacuously true (any non-student satisfies this)
+∃x. (Student(x) → Tall(x))     ← WRONG! True as soon as the domain contains one non-student
 ∃x. (Student(x) ∧ Tall(x))     ← RIGHT! Asserts existence of a thing that IS BOTH a student AND tall
 ```
 
@@ -396,27 +440,32 @@ The "∀-with-→ / ∃-with-∧" pattern is one of the most-asked questions on 
 (a) "Every employee has a unique badge number"
 
 DEFINITIONS:
-  E(x) = "x is an employee"
-  B(x, n) = "x's badge number is n"
-  Domain: people for x, integers for n
+  E(x)    = "x is an employee"
+  B(x, n) = "n is a badge number of x"
+  Domain: people for x and y, integers for n
+
+"Has a unique badge number" contains two promises, and it pays to write
+them separately:
 
 TRANSLATION:
-  ∀x. ∀y. ((E(x) ∧ E(y) ∧ x ≠ y) → ∀n. ¬(B(x, n) ∧ B(y, n)))
-
-  Reading: "For every pair of distinct employees x and y, there is no
-            badge number n that they both have."
-
-  More compact: ∀x. ∀y. ((E(x) ∧ E(y) ∧ x ≠ y) → BadgeOf(x) ≠ BadgeOf(y))
+  (i)  every employee has a badge number:
+       ∀x. (E(x) → ∃n. B(x, n))
+  (ii) no two employees share one:
+       ∀x. ∀y. ∀n. ((E(x) ∧ E(y) ∧ B(x, n) ∧ B(y, n)) → x = y)
+  The claim is (i) ∧ (ii).
+  (In a company where a person might hold two badges you would add a third
+   promise: at most one n per x.)
 
 NEGATION:
-  ¬(∀x. ∀y. ((E(x) ∧ E(y) ∧ x ≠ y) → BadgeOf(x) ≠ BadgeOf(y)))
-  ≡ ∃x. ∃y. ((E(x) ∧ E(y) ∧ x ≠ y) ∧ BadgeOf(x) = BadgeOf(y))
+  ¬((i) ∧ (ii)) ≡ ¬(i) ∨ ¬(ii)          [De Morgan]
+  ¬(i)  ≡ ∃x. (E(x) ∧ ∀n. ¬B(x, n))
+  ¬(ii) ≡ ∃x. ∃y. ∃n. (E(x) ∧ E(y) ∧ B(x, n) ∧ B(y, n) ∧ x ≠ y)
 
 PLAIN ENGLISH:
-  "There exist two distinct employees with the same badge number."
+  "Some employee has no badge number, or two different employees share one."
 
-  That's a single concrete counterexample — Alice and Bob both have badge 4321.
-  ONE such collision invalidates the uniqueness claim.
+  Either kind of counterexample is enough: Carol without a badge, or Alice and
+  Bob both with badge 4321.
 
 ═══════════════════════════════════════════════════════════
 (b) "There is a manager who supervises every junior engineer"
@@ -502,18 +551,110 @@ That question is the negation reflex.
 1. Translate to predicate logic: "Every cat in the shelter has been vaccinated."
 2. Translate the negation of "Some software has bugs" into plain English without using "not" or "some."
 3. State which is stronger: ∀x.∃y. Loves(x, y) or ∃y.∀x. Loves(x, y). Why?
-4. Negate `∀ε > 0. ∃δ > 0. (|x - a| < δ → |f(x) - L| < ε)`. What does the negation mean about non-continuous functions?
+4. Continuity of f at a says `∀ε > 0. ∃δ > 0. ∀x. (|x - a| < δ → |f(x) - f(a)| < ε)`. Negate it, and use the result to show that the step function f(x) = 0 for x < 0, f(x) = 1 for x ≥ 0 is not continuous at 0.
 5. In SQL terms, what's the difference between `WHERE EXISTS (SELECT ...)` and `WHERE NOT EXISTS (SELECT ...)`? Which quantifier is each?
+
+<details>
+<summary>Worked answers</summary>
+
+**1.** ∀x. ((Cat(x) ∧ InShelter(x)) → Vaccinated(x)).
+
+**2.** "Some software has bugs" is ∃x. (Software(x) ∧ Buggy(x)). Its negation is ∀x. (Software(x) → ¬Buggy(x)): "every piece of software is free of bugs".
+
+**3.** ∃y. ∀x. Loves(x, y) is the stronger one: it implies the other (proof in section 4.4), and the other does not imply it. Counterexample with two people: each loves only themselves.
+
+**4.** The negation is ∃ε > 0. ∀δ > 0. ∃x. (|x - a| < δ ∧ |f(x) - f(a)| ≥ ε). For the step function at a = 0 we have f(0) = 1. Choose ε = 1/2. For any δ > 0 take x = -δ/2. Then |x - 0| = δ/2 < δ, and |f(x) - f(0)| = |0 - 1| = 1 ≥ 1/2. So the negation is true and f is not continuous at 0.
+
+**5.** `EXISTS (subquery)` is ∃: at least one row comes back. `NOT EXISTS` is ¬∃, which is ∀ with the condition negated: every candidate fails. To say "all rows satisfy c", write "there is no row that does not satisfy c". In SQL a row whose condition is *unknown* (NULL) must be counted as not satisfying it, so the inner test is `(c) IS NOT TRUE`. PostgreSQL, MySQL and SQLite have this test. SQL Server does not. There you write `CASE WHEN c THEN 0 ELSE 1 END = 1`.
+
+</details>
+
+---
+
+## Practice: change one assumption
+
+Try each one before you open the answer. Each answer names the step that earns the credit.
+
+**Problem 2.1** **Predict first.** Over the integers, does ∀x (P(x) ∨ Q(x)) imply (∀x P(x)) ∨ (∀x Q(x))? **Then replace both ∨ by ∧.**
+
+<details>
+<summary>Worked answer</summary>
+
+*With ∨: no.* P = "x is even", Q = "x is odd". Every integer is one of them, but not all are even and not all are odd. *With ∧: yes.* Let ∀x (P(x) ∧ Q(x)) hold. Take an arbitrary x. P(x) holds, so ∀x P(x). In the same way ∀x Q(x). *Credit:* seeing that with ∨ the choice between P and Q may change from x to x.
+
+</details>
+
+**Problem 2.2** In general ∀x∃y R(x, y) does not imply ∃y∀x R(x, y). **Change the domain** so that it contains exactly one element. What happens?
+
+<details>
+<summary>Worked answer</summary>
+
+Let the domain be {a}. Both statements say R(a, a), so they are equivalent. The counterexample for the general case needs at least two elements: on {1, 2} let R be "x = y". *Credit:* writing both statements out over {a} and not only saying "clearly the same".
+
+</details>
+
+---
+
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "Not all" means "none". | ¬∀x P(x) says: at least one x fails. The others may be fine. |
+| ∀x ∃y and ∃y ∀x say the same. | In ∀x ∃y the y may depend on x. In ∃y ∀x one y must serve everybody. |
+| A claim about an empty collection is false or undefined. | ∀ over the empty domain is true, ∃ is false. `[].every(...)` returns true for the same reason. |
+| "All admins are active" is ∀x (admin(x) ∧ active(x)). | That says everybody is an active admin. The right form is ∀x (admin(x) → active(x)). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Predicate** | a statement with a variable; true or false once the variable has a value |
+| **Domain** | the values the variable may take |
+| **∀x P(x)** | P holds for every x in the domain |
+| **∃x P(x)** | P holds for at least one x |
+| **Counterexample** | an x with P(x) false; it refutes ∀x P(x) |
+| **Bound variable** | a variable a quantifier speaks about; its name does not matter |
+
+## Self-test
+
+Answer first, then open the answers.
+
+1. Negate: every test passes.
+2. Domain {1, 2, 3}. Is ∀x ∃y (x ≤ y) true? Is ∃y ∀x (x ≤ y)?
+3. Is "every unicorn in this room is pink" true?
+4. Write "some admin is inactive" with symbols.
+5. A program checked P(n) for n = 1 to one million. Is ∀n P(n) proved?
+6. Which direction always holds: ∃y∀x R(x,y) ⇒ ∀x∃y R(x,y), or the reverse?
+
+<details>
+<summary>Answers with reasons</summary>
+
+1. There is a test that does not pass.
+2. Both. For the second take y = 3. (Over all natural numbers the second is false: no largest number.)
+3. Yes, if there is no unicorn in the room. A counterexample would have to be a unicorn in the room.
+4. ∃x (admin(x) ∧ ¬active(x)). With → instead of ∧ it would already be true if somebody is not an admin.
+5. No. It is proved for these values only. n² + n + 41 is prime for n = 0 to 39 and fails at 40.
+6. The first. The one y that works for everybody works for each person. The reverse fails for "x = y" on {1, 2}.
+
+</details>
+
+**The chapter on one page.**
+
+- **Prove ∀:** take an arbitrary x. **Refute ∀:** one counterexample.
+- **Prove ∃:** show one. **Refute ∃:** an argument for every x.
+- **Negate:** swap ∀ and ∃, and negate the inside.
 
 ---
 
 ## Connections
 
 - **Chapter 03 — Proof Techniques:** quantifier elimination is the heart of constructive proofs.
-- **Chapter 04 — Induction:** strong induction is `∀n. (P(n) → P(n+1))` — a universally-quantified implication.
-- `08_SQL/05_Queries_SELECT_WHERE.md` — `EXISTS` is ∃; `NOT EXISTS ALL` is essentially ∀.
+- **Chapter 04 — Induction:** the step of ordinary induction is `∀n. (P(n) → P(n+1))`. The step of strong induction is `∀n. ((∀j ≤ n. P(j)) → P(n+1))`: it may use all earlier cases.
+- `08_SQL/05_Queries_SELECT_WHERE.md` — `EXISTS` is ∃. For ∀, write `NOT EXISTS` with a row that breaks the condition (problem 5 above).
 - `17_TypeScript/02_TS_Advanced_Types.md` — TypeScript's `extends` constraint is universal quantification over the type domain.
 - `03_Algorithms/A1_Correctness_Proofs.md` — loop invariant proofs use ∀ extensively.
+
+**Next:** [Chapter 03 Proof Techniques](03_Proof_Techniques.md)
 
 ---
 

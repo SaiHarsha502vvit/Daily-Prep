@@ -6,6 +6,37 @@
 
 ---
 
+| | |
+| --- | --- |
+| **Why this matters** | Ten green tests show that ten cases work. A proof shows that no case can fail. You need to know which of the two you have, and how to get the second. |
+| **What you can do afterwards** | (1) choose between direct proof, cases, contradiction, contrapositive and counterexample, and give the reason; (2) write a proof in which every line has a justification; (3) find the broken line in a faulty proof; (4) say what a finite check proves |
+| **You need** | [Chapter 01](01_Propositional_Logic.md): contrapositive. [Chapter 02](02_Predicate_Logic_Quantifiers.md): ∀, ∃ and their negations. |
+| **Time and route** | About 4 hours reading, 4 hours practice. Core: sections 1–6. Section 7 pays off when you write your own proofs. |
+| **Verified on** | Examples and counterexamples recomputed with Python 3.13 ([`check_claims.py`](labs/audit/check_claims.py)). Graded practice: [Lab 2](labs/LAB2_Proof_Or_Finite_Check.md). |
+
+## Before you start
+
+- **Contrapositive.** P → Q and ¬Q → ¬P are equivalent ([Chapter 01](01_Propositional_Logic.md)).
+- **Arbitrary x.** To prove ∀x, use only what is true of every x ([Chapter 02](02_Predicate_Logic_Quantifiers.md)).
+- **Even and odd.** n is even if n = 2k for some integer k, and odd if n = 2k + 1.
+
+## The big picture
+
+Every claim has the form "if these assumptions hold, then this conclusion holds". The techniques differ in where you start. If the start gives you an equation to calculate with, walk forwards. If the conclusion's negation gives you more to hold on to, start there.
+
+```mermaid
+flowchart TD
+    C["Claim: P implies Q"] -->|"P gives an equation"| D["Direct: from P to Q"]
+    C -->|"not Q gives an equation"| K["Contrapositive: from not Q to not P"]
+    C -->|"P splits into kinds"| S["Cases: every kind"]
+    C -->|"nothing to build"| W["Contradiction: assume P and not Q"]
+    C -->|"you doubt it"| X["Counterexample: one P without Q"]
+```
+
+**How to read this diagram.** Read it as a list of first questions, from left to right. Doubt comes last in the picture and first in practice: try small values before you try to prove something false.
+
+---
+
 ## Why You're Here
 
 In Chapters 01-02 you learned to STATE claims precisely. This chapter teaches you to **prove** them — to make a claim that withstands skeptical scrutiny.
@@ -39,7 +70,7 @@ A proof is structurally identical: a chain where each step is defensible.
 
 ### Standards for a valid proof
 
-1. **Every step is justified.** No "obviously..." that hides an unargued assumption.
+1. **Every step is justified.** If a step needs an argument, the argument is written down.
 2. **The premises are stated.** What are you ASSUMING vs. proving?
 3. **The conclusion matches the claim.** You don't accidentally prove something stronger or weaker.
 4. **No circular reasoning.** The conclusion can't appear (in disguise) as a premise.
@@ -191,15 +222,15 @@ The detective didn't prove "the butler didn't do it" directly — they assumed t
 
 ### Worked example: "√2 is irrational."
 
-**Background:** A number is "rational" if it can be written as p/q where p, q are integers with no common factor (other than 1) — i.e., in lowest terms.
+**Background:** A number is "rational" if it can be written as p/q where p and q are integers and q ≠ 0. Such a fraction can always be reduced until p and q have no common factor other than 1 ("lowest terms").
 
 **Proof:**
 
-Assume for contradiction that √2 is rational. Then √2 = p/q for some integers p, q with no common factor.
+Assume for contradiction that √2 is rational. Then √2 = p/q for some integers p, q with q ≠ 0, and we may take the fraction in lowest terms, so p and q have no common factor.
 
 Squaring both sides: 2 = p²/q², so p² = 2q².
 
-This means p² is even. Therefore p is even (because if p were odd, p² would be odd).
+This means p² is even. Therefore p is even, because if p were odd, p² would be odd. (Section 5 proves this step: "If n² is even, then n is even".)
 
 So p = 2k for some integer k. Substituting back:
 ```
@@ -216,15 +247,24 @@ But we said p and q have no common factor. Yet we've just shown BOTH are even �
 
 ### Why proof by contradiction is so powerful
 
-You don't need to construct the conclusion; you just need to show its opposite breaks something. For claims like "there is no X" (negative existential), contradiction is often the ONLY natural approach. You can't "directly construct" a proof that nothing exists — but you can assume something exists and derive a contradiction.
+You don't need to construct the conclusion; you just need to show its opposite breaks something. For claims like "there is no X" it is the natural first try: assume an X exists, and you have an object in your hand to work with until something breaks.
 
 ### Famous proofs by contradiction
 
-- **There are infinitely many prime numbers** (Euclid). Assume finitely many, multiply them all and add 1, derive a new prime → contradiction.
+- **There are infinitely many prime numbers** (Euclid). Full proof just below.
 - **The halting problem is undecidable** (Turing). Assume a halting decider exists, construct a self-referential program, contradiction.
 - **Cantor's diagonal argument** showing the real numbers are uncountable.
 
-These are foundational results in mathematics and computer science. Each uses contradiction because the claim is "there is no X" or "X cannot exist."
+### Worked example: "There are infinitely many primes", and a tempting mistake
+
+We use one fact: every integer n ≥ 2 has a prime divisor (Chapter 04, practice problem 4).
+
+1. Assume there are only finitely many primes, and list all of them: p₁, p₂, …, pₖ.
+2. Let N = p₁ · p₂ · … · pₖ + 1. Then N ≥ 2, so N has a prime divisor q.
+3. Is q on the list? If q = pᵢ, then q divides the product and q divides N, so it divides the difference N − p₁p₂…pₖ = 1. No prime divides 1.
+4. So q is a prime that is not on the list. But the list had all of them. Contradiction. ∎
+
+**The tempting mistake:** "so N is a new prime". The proof does not say that, and it is false. With the list 2, 3, 5, 7, 11, 13 we get N = 30031 = 59 · 509. N is not prime; its prime divisors are the new ones.
 
 ---
 
@@ -310,7 +350,7 @@ Property: ∀ string s. reverse(reverse(s)) === s
 
 The framework tries thousands of strings to find a counterexample. If none found, you have empirical evidence (not proof) of the property.
 
-If a counterexample is found, the framework reports the SMALLEST one (via "shrinking"), making debugging easier.
+If a counterexample is found, the framework makes it smaller step by step as long as the test still fails ("shrinking"). You get a small failing input, which is easier to debug. It is not always the smallest one.
 
 ---
 
@@ -340,9 +380,13 @@ Triangles are one TYPE of polygon. Squares, pentagons, hexagons exist. The proof
 
 "WLOG" lets you assume a specific configuration when symmetry permits. But you have to verify the symmetry exists.
 
-**Bad proof:** "For any triangle, WLOG the base is the longest side. ..."
+**A fair use:** "In any triangle, WLOG let c be a longest side." Some side is at least as long as the other two (in an equilateral triangle, any of them), and giving it the name c changes nothing about the triangle. Only the labels moved.
 
-NOT every triangle has a "longest side" — equilateral triangles have all sides equal. The WLOG was used to skip work that wasn't legitimately skippable.
+**Bad proof:** "Claim: for all integers a and b, a − b ≥ 0. WLOG a ≥ b, so a − b ≥ 0."
+
+Here a and b do not play the same role: swapping them changes the claim from a − b ≥ 0 into b − a ≥ 0. The step threw away every case with a < b, and these are the counterexamples (a = 1, b = 2).
+
+**The test:** swap the names in the *claim*. If the claim stays the same, you may say WLOG. If it changes, you may not.
 
 ### 7.5 Confusing necessary vs sufficient
 
@@ -441,17 +485,33 @@ PROOF:
   Therefore n = d · k is a product of two factors both strictly
   between 1 and n. By definition, n is composite. ∎
 
-THE CONTRAPOSITIVE (useful for primality testing):
+CAN WE TURN THIS INTO A PRIMALITY TEST?
 
-  "If n is prime, then n has no divisor strictly between 1 and √n."
+  The contrapositive of what we proved is:
+    "If n is not composite, n has no divisor strictly between 1 and √n."
+  That is true, and it is NOT what a test needs. A test looks for divisors,
+  finds none, and wants to conclude "n is prime". That is the CONVERSE
+  direction, and it has to be proved on its own.
 
-  This is the basis of TRIAL DIVISION primality testing: to check if n
-  is prime, test divisibility only up to √n. If no divisor exists in
-  that range, n has no divisor at all (other than 1 and itself), so n
-  is prime.
+  With "strictly between 1 and √n" it is even FALSE:
+    n = 9. The only integer strictly between 1 and √9 = 3 is 2, and 2 does
+    not divide 9. No divisor found, but 9 = 3 · 3 is composite.
+  The same happens for 4, 25, 49: every square of a prime.
 
-  This is why isPrime(n) runs in O(√n), not O(n). The contrapositive
-  IS the algorithm.
+  CORRECT LEMMA: if n ≥ 2 is composite, then n has a divisor d with
+                 1 < d ≤ √n.   (note the ≤)
+
+  PROOF:
+    n is composite, so n = a · b with 1 < a ≤ b < n
+      (we may call the smaller factor a: a and b play the same role).
+    If a > √n, then b ≥ a > √n as well, so a · b > √n · √n = n.
+      But a · b = n. Contradiction. So a ≤ √n, and d = a does it. ∎
+
+  CONTRAPOSITIVE OF THE LEMMA: if n ≥ 2 has no divisor d with 1 < d ≤ √n,
+  then n is prime. THIS is trial division. In code the loop condition must be
+  d * d <= n. Writing d * d < n reports 4, 9, 25, 49, … as prime.
+
+  Cost: at most about √n divisions instead of about n.
 
 ═══════════════════════════════════════════════════════════
 
@@ -481,7 +541,98 @@ GOOD ENGINEERING INSTINCT:
 2. Prove by contradiction: "There is no smallest positive rational number."
 3. Prove by contrapositive: "If 3n + 2 is odd, then n is odd."
 4. Disprove: "All numbers of the form 2ⁿ - 1 are prime." (These are Mersenne candidates.)
-5. Prove by cases: "For any integer n, n³ - n is divisible by 6." (Hint: split by n mod 6.)
+5. Prove by cases: "For any integer n, n³ - n is divisible by 6." (Hint: split by n mod 6, or factor first.)
+
+<details>
+<summary>Worked answers</summary>
+
+**1.** Let the integers be n and n + 1. Their product is n² + n, and section 3 proved that it is even. Directly: one of two consecutive integers is even, say 2k, and 2k times any integer is even. ∎
+
+**2.** Assume r is the smallest positive rational number, r = p/q with p, q positive integers. Then r/2 = p/(2q) is rational, positive, and smaller than r. Contradiction. ∎
+
+**3.** Contrapositive: if n is even, then 3n + 2 is even. Let n = 2k. Then 3n + 2 = 6k + 2 = 2(3k + 1), which is even. ∎
+
+**4.** n = 4 gives 2⁴ − 1 = 15 = 3 · 5, not prime. One counterexample is enough. (A prime exponent does not save the claim: 2¹¹ − 1 = 2047 = 23 · 89.)
+
+**5.** n³ − n = (n − 1) · n · (n + 1), three consecutive integers. *Divisible by 2:* one of n − 1 and n is even. *Divisible by 3:* look at n mod 3. If n = 3k, the factor n is divisible by 3. If n = 3k + 1, the factor n − 1 is. If n = 3k + 2, the factor n + 1 is. These are all cases. *Together:* write the number as 3m. It is even, and 3 is odd, so m must be even, m = 2j, and the number is 6j. ∎ (The last step needs that 2 and 3 have no common factor. Divisible by 2 and by 4 does not give divisible by 8.)
+
+</details>
+
+---
+
+## Practice: change one assumption
+
+Try each one before you open the answer. Each answer names the step that earns the credit.
+
+**Problem 3.1** **Predict first:** is the product of two irrational numbers always irrational? **Change one factor:** is the product of a rational number r and an irrational number x always irrational? Find the missing condition and prove the repaired claim.
+
+<details>
+<summary>Worked answer</summary>
+
+*First:* no, √2 · √2 = 2. *Second:* no, r = 0 gives 0. *Repaired claim:* if r is rational and not 0 and x is irrational, then r·x is irrational. *Proof:* assume r·x = s is rational. Since r ≠ 0, x = s/r, a quotient of two rational numbers, so rational. Contradiction. ∎ *Credit:* the division by r, with the reason why it is allowed.
+
+</details>
+
+**Problem 3.2** The proof that √2 is irrational uses "if p² is even, p is even". **Replace 2 by 4** and run the same proof for √4. At which line does it stop working?
+
+<details>
+<summary>Worked answer</summary>
+
+Start: √4 = p/q in lowest terms, so p² = 4q². Then p² is even and p = 2k. Put in: 4k² = 4q², so k² = q². In the proof for √2 we got p² = 2q² and 2k² = q², so q was even too: contradiction. Here k² = q² says nothing about q being even. No contradiction, as it must be, because √4 = 2. *Credit:* the exact line. A proof that would "work" for √4 as well would be a wrong proof.
+
+</details>
+
+---
+
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| Many examples prove a general claim. | They prove those examples. One counterexample still refutes the claim. |
+| "No divisor below √n" makes n prime. | 9 has no divisor strictly between 1 and 3. The test must include √n. |
+| Euclid's product plus one is a new prime. | It *has* a prime divisor that is not on the list. 2·3·5·7·11·13 + 1 = 59 · 509. |
+| WLOG is a way to skip cases. | It is allowed only if renaming turns the skipped case into the one you treat. |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Direct proof** | assume P, derive Q |
+| **Proof by contrapositive** | assume ¬Q, derive ¬P |
+| **Proof by contradiction** | assume the claim is false, derive something impossible |
+| **Proof by cases** | split into cases that cover everything |
+| **Counterexample** | one object that satisfies the assumptions and not the conclusion |
+| **WLOG** | without loss of generality; needs a symmetry |
+
+## Self-test
+
+Answer first, then open the answers.
+
+1. What do you assume in a proof of "if n² is even, n is even" by contrapositive?
+2. A proof starts with "assume Q" and ends with "so Q holds". What is wrong?
+3. Refute: "if a·b is divisible by 6, then a or b is."
+4. Is 91 prime? How far must you test?
+5. You proved a claim for even n and for n ≥ 10. Is it proved for all n ≥ 1?
+6. A program tried all 2²⁰ settings of 20 switches and found no failure. Proof or sample?
+
+<details>
+<summary>Answers with reasons</summary>
+
+1. n is odd. The goal is: n² is odd.
+2. It uses the conclusion as an assumption (circular). It proves Q → Q.
+3. a = 2, b = 3: the product is 6, and neither factor is divisible by 6.
+4. Up to 9, because 9² = 81 ≤ 91 < 100. 7 divides it: 91 = 7 · 13. Not prime.
+5. No. 1, 3, 5, 7, 9 are in neither case.
+6. A proof for these 20 switches, if the program is right: there are no other cases.
+
+</details>
+
+**The chapter on one page.**
+
+- Try small values first.
+- Write what you may assume and what you must show.
+- Each line: a definition, an earlier line, or a known theorem.
+- Finite domain, all cases: proof. Infinite domain, many cases: evidence.
 
 ---
 
@@ -492,6 +643,8 @@ GOOD ENGINEERING INSTINCT:
 - `03_Algorithms/A1_Correctness_Proofs.md` — loop invariants are direct proofs over loop iterations.
 - `03_Algorithms/A3_Lower_Bounds_And_NP.md` — Cook-Levin theorem uses reduction proofs; halting problem uses contradiction.
 - `02_Data_Structures/A1_DS_Correctness_Invariants.md` — preserving structural invariants is proof-by-cases (every operation must preserve the invariant).
+
+**Next:** [Chapter 04 Induction Variants](04_Induction_Variants.md)
 
 ---
 

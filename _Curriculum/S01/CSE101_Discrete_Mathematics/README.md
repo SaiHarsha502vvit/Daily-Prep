@@ -1,393 +1,223 @@
-# CSE101 — Discrete Mathematics
-
-## Semester 1 · Foundations
-
-> **Total estimated time:** ~130 hours (16 weeks, ~8h/week)
-> **Outcome:** You can read a mathematical claim, decide whether it's true, and prove it (or disprove it with a counterexample). You can model real problems with sets, relations, and graphs without translating to code first. You can count combinatorial objects without ever undercounting or double-counting.
-> **Capstone:** Write a "proof portfolio" — 10 mathematical claims you formally prove (induction, contradiction, contrapositive, pigeonhole, direct). At least 3 must come from computer science (algorithm correctness, complexity lower bound, graph property).
-
----
-
-## Why This Course Exists
-
-Every other CS course rests on this one. When CSE201 asks "prove your BST search is O(log n)," you need induction. When CSE301 asks "prove the visitor pattern preserves type safety," you need quantified logic. When CSE302 asks "why does this query plan return at most N rows," you need set reasoning. When CSE703 asks "what's the probability your classifier is right?," you need counting.
-
-The student who skips this course CAN write code, but every claim they make about that code is folk wisdom. The student who masters it can DEFEND every claim.
-
----
-
-## Navigation
-
-| Course                                                                              | Description |
-| ----------------------------------------------------------------------------------- | ----------- |
-| **CSE101 — Discrete Mathematics**                                                   | This course |
-| **[CSE102 — Programming Fundamentals](../CSE102_Programming_Fundamentals/README.md)** | S01 sibling — gives you something to prove things about |
-| **[CSE103 — Linear Algebra](../CSE103_Linear_Algebra/README.md)**                   | S01 sibling — different math, different problems |
-| **[CSE104 — Introduction to Computer Systems](../CSE104_Computer_Systems/README.md)** | S01 sibling |
-
-| Where you'll use it                              | Specific application                                          |
-| ------------------------------------------------ | ------------------------------------------------------------- |
-| `03_Algorithms/A1_Correctness_Proofs.md`          | Loop invariants, induction proofs for correctness             |
-| `03_Algorithms/A2_Complexity_FirstPrinciples.md`  | Big-O bounds proven from limit definitions                   |
-| `02_Data_Structures/A1_DS_Correctness_Invariants.md` | BST + heap structural invariants stated formally           |
-| `08_SQL/03_DataModeling_Schema.md`                | Relations, functions, normalization theory                    |
-| `06_OOP_Design/`                                  | Boolean algebra in SOLID's interface segregation              |
-
----
-
-## Prerequisites
-
-- None. High-school algebra (solving for x, basic exponents/logs) is enough.
-- A notebook + pen. Most of this course should NOT be done on a computer. Proofs build by hand first.
-
-**Constraint:** This course can feel "useless" early on. The first 4 weeks are abstract. The payoff is delayed — usually it lands in Week 8 when you're trying to prove induction and suddenly understand why your CSE201 BST proof is wrong. Trust the sequence. Don't skip ahead to "applications."
-
----
-
-## Chapter Index
-
-| # | Chapter | Weeks |
-|---|---------|-------|
-| [01](01_Propositional_Logic.md) | Propositional Logic | 1 |
-| [02](02_Predicate_Logic_Quantifiers.md) | Predicate Logic & Quantifiers | 2 |
-| [03](03_Proof_Techniques.md) | Proof Techniques | 3 |
-| [04](04_Induction_Variants.md) | Mathematical Induction | 4 |
-| [05](05_Sets_Operations.md) | Sets & Operations | 5 |
-| [06](06_Relations_Properties.md) | Relations & Properties | 6 |
-| [07](07_Functions_Properties.md) | Functions & Properties | 7 |
-| [08](08_Counting_Combinatorics.md) | Counting & Combinatorics | 8 |
-| [09](09_Pigeonhole_Principle.md) | Pigeonhole Principle | 9 |
-| [10](10_Recurrence_Relations.md) | Recurrence Relations | 10 |
-| [11](11_Graph_Theory_Foundations.md) | Graph Theory Foundations | 11–14 |
-| [12](12_Boolean_Algebra_Circuits.md) | Boolean Algebra & Circuits | 15 |
-
-Every chapter includes a Section Challenge; Ch01–Ch04 also have Practice Problems.
-
----
-
-## 🗓️ Week-by-Week Plan
-
-### UNIT 1 — Logic & Proof (Weeks 1–4)
-
-**Learning Outcomes:**
-
-- Translate English statements into propositional logic and back
-- Decide if a logical argument is valid by truth table or natural deduction
-- Prove statements by induction, contradiction, contrapositive — knowing when each fits
-
----
-
-#### Week 1 — Propositional Logic
-
-**Real-world analogy: A house's alarm system**
-- "IF (door OR window opens) AND (alarm is armed) THEN sound the siren" — this is pure propositional logic with three variables (`door_open`, `window_open`, `armed`) and one output (`siren`). Every conditional in code, every database WHERE clause, every electrical circuit obeys the same rules you'll learn this week.
-
-**Mental model: a truth table is just exhaustive enumeration.**
-With 3 boolean variables there are 2³ = 8 rows. The table is the GROUND TRUTH of what the formula means — every other logical equivalence reduces to "two different formulas have the same truth table."
-
-| Day | Topic                                | Read                                              | Do                                                                  |
-| --- | ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------- |
-| 1   | Propositions, connectives (¬ ∧ ∨ → ↔) | [Ch01](01_Propositional_Logic.md) §1–3                                      | Translate 20 English statements; mark which connective                |
-| 2   | Truth tables, tautologies, contradictions | [Ch01](01_Propositional_Logic.md) §4–5                                  | Verify De Morgan's laws by truth table                              |
-| 3   | Logical equivalences                  | [Ch01](01_Propositional_Logic.md) §6                                     | Simplify (P → Q) ∧ (¬P → Q) to "Q"                                |
-| 4   | Implications: converse, inverse, contrapositive | [Ch01](01_Propositional_Logic.md) §7                             | For "if it rains then ground is wet": state the contrapositive       |
-| 5   | Lab — code conditional simplification  | —                                                 | **Lab:** Refactor 5 messy if-statements using De Morgan + simplification |
-| 6–7 | Review + Problem Set DM-PS1            | —                                                 | [Ch01](01_Propositional_Logic.md) Section Challenge + Practice Problems                          |
-
-**Section Challenge (Contrapositive vs Inverse):**
-
-> "If it rains, the ground is wet."
-> Mark each of the following as TRUE / FALSE / CANNOT TELL based ONLY on the original statement:
->
-> 1. If the ground is wet, it rained.
-> 2. If it doesn't rain, the ground isn't wet.
-> 3. If the ground is NOT wet, it didn't rain.
-
-<details>
-<summary>Answer + the principle this teaches</summary>
-
-```
-ORIGINAL:    rain → wet      (P → Q)
-CONVERSE:    wet → rain      (Q → P)        — claim #1
-INVERSE:     ¬rain → ¬wet    (¬P → ¬Q)      — claim #2
-CONTRAPOSITIVE: ¬wet → ¬rain (¬Q → ¬P)      — claim #3
-
-ONLY THE CONTRAPOSITIVE IS LOGICALLY EQUIVALENT TO THE ORIGINAL.
-
-Claim #1 (CANNOT TELL): a sprinkler could have wet the ground.
-  The original doesn't say rain is the ONLY cause. Asserting the
-  converse from the original is the "affirming the consequent" fallacy.
-
-Claim #2 (CANNOT TELL): a sprinkler could STILL wet the ground.
-  Same reasoning — wet has other causes.
-
-Claim #3 (TRUE): if the ground is dry, then it can't have rained
-  (because if it had, the ground would be wet). This is the
-  contrapositive, which is ALWAYS equivalent to the original.
-
-WHY THIS MATTERS IN CODE:
-  if (user.isAdmin()) { allowAccess(); }
-  Reading this and concluding "if access was allowed, the user must be admin"
-  is affirming the consequent. Maybe access is also allowed for paid users.
-
-  The CONTRAPOSITIVE: "if access was DENIED, the user is not admin." THIS IS
-  GUARANTEED if the IF was the only path to allowAccess.
-
-  Junior debuggers default to the converse. Senior debuggers default to the
-  contrapositive. The shift is what makes "logical reasoning about code"
-  feel slow at first, then automatic.
-
-REAL-WORLD ECHO:
-  "Vaccinated people don't get severely ill" (P → Q).
-  Many people heard a critic say "I know a vaccinated person who got sick,
-  therefore the statement is wrong." They were converting to the converse.
-  The original claim doesn't say sickness is impossible — it says vaccination
-  reduces severity. The contrapositive: "If someone got severely ill, they
-  weren't vaccinated" — would be the equivalent reformulation, and is also
-  not quite right because the original is statistical, not absolute. The
-  distinction between logical and statistical reasoning is exactly what this
-  course teaches you to navigate.
-```
-
-</details>
-
----
-
-#### Week 2 — Predicate Logic & Quantifiers
-
-**Real-world analogy: Database queries**
-- `SELECT * FROM users WHERE age > 18` is ∃x. user(x) ∧ age(x) > 18 — there exists at least one such user
-- `SELECT count(*) ... HAVING count(*) = (SELECT count(*) FROM users)` finds users such that ∀ — for ALL users a property holds
-
-The quantifiers ∀ ("for all") and ∃ ("there exists") aren't abstract — they're literally the operators every database, every test framework, every type checker uses.
-
-**Topic:** Universal vs existential quantifiers, scope, nested quantifiers, negation of quantifiers (`¬∀x.P(x) ≡ ∃x.¬P(x)`), free vs bound variables. Read [Ch02](02_Predicate_Logic_Quantifiers.md).
-
-**Aha moment to chase:** "Every student has a favorite subject" vs "There is one favorite subject every student loves" — same English template, very different logic. ∀x.∃y. vs ∃y.∀x.
-
----
-
-#### Week 3 — Proof Techniques
-
-**Real-world analogy: Court cases**
-- **Direct proof:** "Evidence A, B, C all point to defendant. Therefore guilty." — chain of implications.
-- **Proof by contradiction:** "Assume defendant is innocent. Then he couldn't have been in the city. But the security camera shows him there. Contradiction." — assume the opposite, derive a false statement.
-- **Proof by contrapositive:** "If the defendant was at home (¬guilty in this hypothetical), then the witness was lying. But the witness's story corroborates. Therefore the defendant was NOT at home."
-- **Counterexample:** "The prosecution claims ALL guilty people had motive. But here's a known random act — defies the claim."
-
-Mathematical proofs ARE structured arguments. You're already used to following them on TV; now you formalize the structure.
-
-Read [Ch03](03_Proof_Techniques.md): direct proof, proof by cases, contradiction, contrapositive, counterexample.
-
----
-
-#### Week 4 — Induction
-
-**Real-world analogy: A domino chain**
-- Base case: knock the first domino down. ✓ (this is trivial, but required)
-- Inductive step: prove that IF the k-th domino falls, the (k+1)-th falls. ✓
-- Conclusion: all dominoes fall.
-
-If either part fails (no first push, or some gap between dominoes), the chain breaks. Induction is the mathematical formalization of "the chain reaction works."
-
-| Day | Topic                                | Read                                              | Do                                                                  |
-| --- | ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------- |
-| 1   | Weak induction                        | [Ch04](04_Induction_Variants.md) §2                                     | Prove: 1+2+...+n = n(n+1)/2                                          |
-| 2   | Strong induction                      | [Ch04](04_Induction_Variants.md) §3                                     | Prove: every n ≥ 12 cents can be made from 4¢ and 5¢ stamps          |
-| 3   | Structural induction (preview)        | [Ch04](04_Induction_Variants.md) §4                                     | Prove: a binary tree of height h has ≤ 2^(h+1) - 1 nodes             |
-| 4   | When induction fails (off-by-one trap) | [Ch04](04_Induction_Variants.md) §5                                     | Find the bug in a "proof" that all horses are the same color         |
-| 5–7 | Review + Problem Set DM-PS4           | —                                                 | [Ch04](04_Induction_Variants.md) Section Challenge + Practice Problems                          |
-
-**Section Challenge (the classic horses-fallacy):**
-
-> Claim: All horses are the same color.
-> "Proof" by induction:
-> - Base: 1 horse. Trivially the same color as itself. ✓
-> - Inductive step: assume any group of k horses are the same color. Take any group of (k+1) horses. Remove one — the remaining k are the same color (by hypothesis). Put it back, remove a different one — those k are also the same color. So all (k+1) share the color. ✓
->
-> The conclusion is obviously wrong. WHERE is the bug?
-
-<details>
-<summary>Answer + why this trap is the most important induction lesson</summary>
-
-```
-THE BUG IS IN THE STEP FROM k=1 TO k=2.
-
-The inductive step claims: from "any group of k horses are same color"
-we can conclude "any group of k+1 horses are same color."
-
-Let's apply it with k=1:
-  Group of 2 horses: {A, B}.
-  Remove A: {B} — trivially same color (single horse). ✓
-  Remove B: {A} — trivially same color. ✓
-  "Therefore A and B are the same color."
-
-THE FAILURE: when we remove different horses, the two leftover singletons
-({A} and {B}) NEVER SHARE A HORSE. The argument needs the two subgroups
-to OVERLAP in at least one horse so we can transitively conclude color
-equality. For k ≥ 2, the subgroups overlap in (k-1) horses, so the
-transitivity works. For k = 1, the subgroups don't overlap at all.
-
-WHAT THIS TEACHES:
-  Strong induction's inductive step must hold for EVERY k from base
-  through infinity. The horse "proof" works for k ≥ 2 but FAILS at k=1.
-  Since the chain breaks at k=1, the whole induction collapses.
-
-THE LIFE LESSON:
-  Verify the inductive step works AT THE BASE CASE BOUNDARY.
-  Many real induction proofs have this exact bug:
-  - "For n ≥ 1, ..." but the inductive step assumes "k ≥ 2 elements".
-  - Algorithm correctness proofs that assume the array has ≥ 2 elements.
-  - Tree proofs that assume "internal node has 2 children" but the base
-    case is a leaf with 0 children — the inductive step doesn't fire correctly.
-
-THIS IS THE MOST COMMON BUG IN ALGORITHM CORRECTNESS PROOFS.
-  Junior interviewers won't catch it. Senior ones will. And it bites
-  in production when a recursive function works for n=2,3,4,... but
-  silently crashes for n=1.
-```
-
-</details>
-
----
-
-### UNIT 2 — Sets, Relations, Functions (Weeks 5–7)
-
-**Real-world analogy: A library**
-- The set of all books is the universe.
-- "Books in section A" is a subset.
-- "Books written by author X" is a function (each book maps to one author).
-- "Books citing book X" is a relation (one book can cite many; one cited by many).
-
-Sets aren't abstract — they're how your brain already organizes the world.
-
-| Week | Topic                                                                                            |
-| ---- | ------------------------------------------------------------------------------------------------ |
-| 5    | Set operations (∪ ∩ \ ×), Venn diagrams, power sets — [Ch05](05_Sets_Operations.md)                    |
-| 6    | Relations: properties (reflexive, symmetric, transitive), equivalence relations — [Ch06](06_Relations_Properties.md) |
-| 7    | Functions: injective/surjective/bijective, inverse, composition — [Ch07](07_Functions_Properties.md)                |
-
-**Aha link:** Equivalence relations literally define equality in your codebase. Java's `equals()` MUST be reflexive, symmetric, and transitive — that's the contract. When you override it incorrectly (forget transitivity), `HashMap` breaks. This is the mathematical reason for the contract.
-
----
-
-### UNIT 3 — Counting (Weeks 8–10)
-
-**Real-world analogy: Lottery + Birthday surprise**
-- "How many ways to pick 6 from 49 lottery numbers?" → combinations C(49,6) = 14M
-- "What's the chance two people in your class of 30 share a birthday?" → counterintuitive 70%+ via pigeonhole + complement
-
-| Week | Topic                                                                                              |
-| ---- | -------------------------------------------------------------------------------------------------- |
-| 8    | Permutations + combinations, multinomial, Pascal's triangle — [Ch08](08_Counting_Combinatorics.md)             |
-| 9    | Pigeonhole principle (simple + generalized) — [Ch09](09_Pigeonhole_Principle.md); also see `03_Algorithms/A3_Lower_Bounds_And_NP.md` §1 for hashing application |
-| 10   | Recurrence relations — [Ch10](10_Recurrence_Relations.md) (generating functions not covered); also see `03_Algorithms/A2_Complexity_FirstPrinciples.md` §2 (Master Theorem) |
-
-**Section Challenge (Pigeonhole power):**
-
-> A computer system has IP addresses in the range 10.0.0.0 to 10.0.0.255 (256 addresses). If 300 devices try to connect, how many MUST collide on the same IP — at minimum?
+# CSE101: Discrete Mathematics
+
+> [Semester 1](../README.md) | [Chapter 01](01_Propositional_Logic.md) | [Lab 1](labs/LAB1_Truth_Tables_And_Quantifiers.md) | [Homework 1](exercises/SHEET1_Logic_And_Quantifiers.md) | [Portfolio](portfolio/README.md) | [Final exam](exam/final_exam.md)
+
+| | |
+| --- | --- |
+| **What you can do afterwards** | (1) Translate a claim into logic, and negate it. (2) Choose a proof method, write the proof, and find the hole in a wrong one. (3) Work with sets, relations and functions. (4) Count without missing or repeating a case. (5) Prove facts about graphs and Boolean functions. (6) Say whether a program run proves a claim or only supports it. |
+| **Time** | 16 weeks, about 8 hours a week |
+| **Before you start** | School algebra: solving for x, powers, logarithms. The labs need basic Python from week 1 on: functions, loops, lists and sets. [Programming Fundamentals](../CSE102_Programming_Fundamentals/README.md) runs in the same semester. |
+| **Status** | Complete. 12 chapters, 5 graded labs, 5 graded homework sheets, a proof portfolio with a rubric, and a final exam with model answers. |
+| **Check everything** | `python verify_course.py` in this folder. The last line must be `RESULT: ALL PASS`. |
+
+## Why you need this course
+
+You write code, and you say things about it: "this loop always ends", "two users can never get the same id", "this query finds every late order". This course gives you the tools to prove such a sentence or to find the case that breaks it.
+
+Later courses use it all the time. [Data Structures](../../S02/CSE201_Data_Structures/README.md) proves that a *balanced* search tree has height O(log n), and that needs induction. [Databases](../../S03/CSE302_Databases_And_SQL/README.md) treats tables as relations. Probability starts with counting.
+
+The first four weeks are abstract. If you feel lost in week 2, that is normal. Work with small examples on paper, and do not skip ahead.
+
+## How to work through one week
+
+1. Read the chapter with pen and paper. At each "Predict first", write your answer down before you read on.
+2. Do the practice problems of the chapter. Open a solution only after a real attempt.
+3. Do the self-test on the next day, without the page.
+4. When a unit is finished, do its lab and then its homework sheet. Grade the sheet with the notes in the solutions.
+5. Keep a list of your own errors. Before the exam, this list is worth more than the chapters.
+
+## Plan
+
+| Week | Read | Do |
+| --- | --- | --- |
+| 1 | [01 Propositional logic](01_Propositional_Logic.md) | [Lab 1](labs/LAB1_Truth_Tables_And_Quantifiers.md), steps 1 and 2 |
+| 2 | [02 Predicate logic and quantifiers](02_Predicate_Logic_Quantifiers.md) | Lab 1, steps 3 and 4. [Homework 1](exercises/SHEET1_Logic_And_Quantifiers.md) |
+| 3 | [03 Proof techniques](03_Proof_Techniques.md) | [Lab 2](labs/LAB2_Proof_Or_Finite_Check.md), steps 1 and 2 |
+| 4 | [04 Induction](04_Induction_Variants.md) | Lab 2, steps 3 and 4. [Homework 2](exercises/SHEET2_Proof_And_Induction.md) |
+| 5 | [05 Sets](05_Sets_Operations.md) | [Portfolio](portfolio/README.md), slots 1 and 2 |
+| 6 | [06 Relations](06_Relations_Properties.md) | [Lab 3](labs/LAB3_Relations_And_Functions.md), steps 1 to 3 |
+| 7 | [07 Functions](07_Functions_Properties.md) | Lab 3, step 4. [Homework 3](exercises/SHEET3_Sets_Relations_Functions.md) |
+| 8 | [08 Counting](08_Counting_Combinatorics.md) | [Lab 4](labs/LAB4_Counting_Pigeonhole_Recurrences.md), step 1. Portfolio, slots 3 and 4 |
+| 9 | [09 Pigeonhole principle](09_Pigeonhole_Principle.md) | Lab 4, steps 2 and 3 |
+| 10 | [10 Recurrences](10_Recurrence_Relations.md) | Lab 4, step 4. [Homework 4](exercises/SHEET4_Counting_Pigeonhole_Recurrences.md) |
+| 11 | [11 Graphs](11_Graph_Theory_Foundations.md): definitions and degree | Portfolio, slots 5 and 6 |
+| 12 | Chapter 11: connectivity and trees | Portfolio, slots 7 and 8 |
+| 13 | Chapter 11: bipartite graphs, Euler, Hamilton, topological order | [Lab 5](labs/LAB5_Graphs_And_Boolean_Functions.md), steps 1 to 3 |
+| 14 | Chapter 11: planar graphs and colouring | Portfolio, slots 9 and 10 |
+| 15 | [12 Boolean algebra and circuits](12_Boolean_Algebra_Circuits.md) | Lab 5, step 4. [Homework 5](exercises/SHEET5_Graphs_And_Boolean_Algebra.md) |
+| 16 | Your list of errors | Finish the portfolio. [Final exam](exam/final_exam.md) |
+
+## Reading
+
+The chapters here are enough to pass. A second explanation by another author often helps, and both of these books are free.
+
+**Main book:** Oscar Levin, *Discrete Mathematics: An Open Introduction*, 4th edition ([contents](https://discrete.openmathbooks.org/dmoi4/dmoi4.html), licence CC BY-NC-SA 4.0).
+
+| Week | Section |
+| --- | --- |
+| 1 | [1.1 Mathematical Statements](https://discrete.openmathbooks.org/dmoi4/sec_logic-statements.html), [1.2 Implications](https://discrete.openmathbooks.org/dmoi4/sec_logic-implications.html) |
+| 2 | [1.3 Rules of Logic](https://discrete.openmathbooks.org/dmoi4/sec_logic-rules.html), and the part "Quantifiers and Predicates" of 1.1 |
+| 3 | [1.4 Proofs](https://discrete.openmathbooks.org/dmoi4/sec_logic-proofs.html) |
+| 4 | [4.5 Proof by Induction](https://discrete.openmathbooks.org/dmoi4/sec_seq-induction.html), [4.6 Strong Induction](https://discrete.openmathbooks.org/dmoi4/sec_seq-strong-induction.html) |
+| 5 | [5.1 Sets](https://discrete.openmathbooks.org/dmoi4/sec_structures-sets.html) |
+| 6 | [2.6 Relations and Graphs](https://discrete.openmathbooks.org/dmoi4/sec_gt-relations.html) |
+| 7 | [5.2 Functions](https://discrete.openmathbooks.org/dmoi4/sec_structures-functions.html) |
+| 8 | [3.4 Combinations and Permutations](https://discrete.openmathbooks.org/dmoi4/sec_counting-combperm.html), [3.5 Counting Multisets](https://discrete.openmathbooks.org/dmoi4/sec_counting-multisets.html), [3.6 Combinatorial Proofs](https://discrete.openmathbooks.org/dmoi4/sec_comb-proofs.html) |
+| 9 | No section of its own in this book. Use Chapter 09 here. |
+| 10 | [4.4 Exponential Sequences](https://discrete.openmathbooks.org/dmoi4/sec_seq-exponential.html), with the part "The Characteristic Root Technique" |
+| 11, 12 | [2.1 Problems and Definitions](https://discrete.openmathbooks.org/dmoi4/sec_gt-intro.html), [2.2 Trees](https://discrete.openmathbooks.org/dmoi4/sec_trees.html) |
+| 13 | [2.4 Euler Trails and Circuits](https://discrete.openmathbooks.org/dmoi4/sec_gt-paths.html) |
+| 14 | [2.3 Planar Graphs](https://discrete.openmathbooks.org/dmoi4/sec_gt-planar.html), [2.5 Coloring](https://discrete.openmathbooks.org/dmoi4/sec_coloring.html) |
+| 15 | Not in this book. Use Chapter 12 here. |
+
+**If you want more depth:** Lehman, Leighton and Meyer, *Mathematics for Computer Science*, the book of the MIT course 6.042J ([reading list, Spring 2015](https://ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-spring-2015/pages/readings/)). Its first unit, Proofs, uses chapters 1 to 7. Unit 2, Structures, uses chapters 8, 9 and 11. Unit 3, Counting, uses chapters 13 and 14.
+
+Both pages were opened on 2026-12-11. The section titles of the main book come from its contents page. The MIT page shows chapter numbers without titles, so this list gives only units for that book.
+
+## What counts for your result
+
+| Part | Weight | You pass it with |
+| --- | --- | --- |
+| Labs 1 to 5 | 15 % | all five graders print `RESULT: ALL PASS` |
+| Homework 1 to 5 | 20 % | 20 of 40 points on at least four sheets |
+| Proof portfolio | 25 % | 60 of 100 points, no proof below 4 points, at least three claims from computer science |
+| Final exam | 40 % | 50 of 100 points |
+
+You pass the course if you pass all four parts.
+
+## Three questions to warm up
+
+These three questions were answered wrongly or incompletely in an earlier version of this page. Try them before you open the answers.
+
+### 1. What is left of this condition?
+
+Simplify (P → Q) ∧ (¬P → Q).
 
 <details>
 <summary>Answer</summary>
 
-```
-PIGEONHOLE:
-  300 devices distributed among 256 IPs.
-  By the pigeonhole principle: ⌈300/256⌉ = 2.
+| P | Q | P → Q | ¬P → Q | both |
+| --- | --- | --- | --- | --- |
+| F | F | T | F | F |
+| F | T | T | T | T |
+| T | F | F | T | F |
+| T | T | T | T | T |
 
-So AT LEAST ONE IP must host at least 2 devices.
-
-But the question asks "how many MUST collide" — the MINIMUM number
-of devices that share an IP.
-
-ANSWER: 2 devices (at minimum).
-
-Could be more: in the worst case, ALL 300 collide on 1 IP, with 255
-IPs unused. The question is the LOWER bound on collision count.
-
-WHY THIS MATTERS IN PRODUCTION:
-  Hash table sizing: if you have N items and M slots, with M < N,
-  COLLISIONS ARE GUARANTEED. The pigeonhole principle is the mathematical
-  reason hash tables need collision resolution (chaining, open addressing).
-  No clever hash function can defeat the principle when N > M.
-
-  Birthday paradox: 23 people, 365 days. Pigeonhole alone says no
-  collision is GUARANTEED (23 < 365). But probability gives us 50%+
-  chance of a shared birthday — because pigeonhole is a worst-case
-  guarantee, not the expected behavior.
-
-THE PIGEONHOLE TRICK IN ALGORITHMS:
-  Lower bound: comparison sorts require Ω(n log n).
-  Proof sketch: n! permutations of n items. A comparison tree must
-  have ≥ n! leaves to distinguish them. Height of binary tree with
-  n! leaves is ≥ log₂(n!) ≈ n log n. PIGEONHOLE applied to decision
-  trees — n! "input pigeons" need ≥ n log n "decision-path holes."
-```
+The last column is the same as Q in all four rows. So the formula is equivalent to **Q**. In words: if Q follows from P and also from not P, then Q holds anyway. The table has every case, so it is a proof.
 
 </details>
 
----
+### 2. What does "access denied" tell you?
 
-### UNIT 4 — Graph Theory (Weeks 11–14)
+```java
+if (user.isAdmin()) { allowAccess(); }
+```
 
-**Real-world analogy: Multiple analogies for graphs**
-- **Social network:** people are vertices, friendships are edges (undirected). "Friend of a friend" is path of length 2.
-- **Road map:** intersections are vertices, roads are edges (with weights = distance). "Shortest route" is Dijkstra.
-- **Dependency graph:** tasks are vertices, "X must finish before Y" is directed edge. "Build order" is topological sort.
-- **Web pages:** URLs are vertices, hyperlinks are directed edges. "PageRank" is eigenvector centrality.
+Access was denied. Is it certain that this user is not an admin? Which fact about the program do you need: "this is the only way to get access", or "every admin who comes here gets access"?
 
-| Week | Topic                                              | Read                                                |
-| ---- | -------------------------------------------------- | --------------------------------------------------- |
-| 11   | Graph terminology, representations                  | `03_Algorithms/05c_Graphs_Fundamentals.md` §1       |
-| 12   | Paths, cycles, connectivity, trees as special graphs | `03_Algorithms/05c_Graphs_Fundamentals.md` §2-3   |
-| 13   | Euler + Hamiltonian paths, bipartite graphs         | [Ch11](11_Graph_Theory_Foundations.md) (Euler, bipartite; Hamiltonian not covered) |
-| 14   | Planarity, graph coloring, applications             | [Ch11](11_Graph_Theory_Foundations.md) §Graph Coloring                         |
+<details>
+<summary>Answer</summary>
 
----
+You need the second fact, the rule *admin → access*. Its contrapositive is *no access → not admin*. The rule holds if the code reached this line, `allowAccess()` finished without an error, and nothing took the access away later.
 
-### UNIT 5 — Boolean Algebra (Week 15)
+"This is the only way to get access" is a different fact: *access → admin*. It does not help here. Counterexample: an admin was refused because the program crashed before this line. Then it is still true that only admins get access. But access was denied, and the user *is* an admin.
 
-**Real-world analogy: A light circuit**
-- AND gate: both switches must be on for the bulb to light
-- OR gate: either switch lights the bulb
-- NOT gate: a switch that INVERTS its input
-- Every digital circuit, every CPU, every memory cell is built from these primitives.
+| Fact that holds | Access denied: "not an admin"? | Access given: "an admin"? |
+| --- | --- | --- |
+| only the rule: admin → access | **certain** (contrapositive) | not certain |
+| only "the only way": access → admin | not certain | **certain** |
+| both | certain | certain |
 
-Read [Ch12](12_Boolean_Algebra_Circuits.md): minimization, Karnaugh maps, CNF/DNF, SAT problem preview.
+</details>
 
----
+### 3. 300 devices, 256 addresses. How many collide at least?
 
-### Week 16 — Capstone: Proof Portfolio
+<details>
+<summary>Answer</summary>
 
-Write 10 formal proofs:
-- 3 by induction (one weak, one strong, one structural)
-- 2 by contradiction
-- 2 by contrapositive
-- 1 by direct construction
-- 2 disproof by counterexample
+The question has three meanings, and each has its own answer.
 
-At least 3 must be from computer science:
-- Algorithm correctness (e.g., binary search invariant)
-- Complexity lower bound (e.g., why sorting is Ω(n log n))
-- Data structure invariant (e.g., heap property preservation)
+| Precise question | At least | Why not fewer | A distribution that reaches it |
+| --- | --- | --- | --- |
+| How many devices has the fullest address? | **2** | with at most 1 per address there is room for only 256 | 44 addresses with 2 devices, 212 with 1 |
+| How many devices arrive at an address that is already used? | **44** | at most 256 devices can be the first on their address | the same one |
+| How many devices share their address with another device? | **45** | at most 255 addresses can have exactly one device, because 256 of them would be only 256 devices | 1 address with 45 devices, 255 with 1 |
 
----
+Check the sums: 44 · 2 + 212 = 300 and 45 + 255 = 300. The proof for all numbers is in [Chapter 09](09_Pigeonhole_Principle.md#one-english-question-three-mathematical-questions). In a real network with 256 addresses, two are normally reserved. With 254 the answers are 2, 46 and 47.
 
-## Capstone Project
+"At least 2" does not mean that 2 devices collide in practice. The principle gives the smallest possible number. It does not give the expected one.
 
-[CAP01 — DSA Toolkit](../../../00_CURRICULUM/PROJECTS/CAP01_DSA_Toolkit.md) — your proofs justify the correctness claims you'll make about the DSA toolkit's operations.
+</details>
 
-## Problem Sets
+## Two facts that the labs and later courses use
 
-Each chapter's Section Challenge (Ch01–Ch04 also have Practice Problems) — see the Chapter Index above.
+**Database example.** Take any finite table of users and define the predicate “this user's age is known and greater than 18.” The query `SELECT * FROM users WHERE age > 18` returns the rows that satisfy it. Wrap that query in `SELECT EXISTS (...)` to ask whether at least one matching row exists. To ask whether every user satisfies the predicate, use `SELECT NOT EXISTS (SELECT 1 FROM users WHERE (age > 18) IS NOT TRUE)`. A row with a missing age is a counterexample under this definition. On an empty table the existential query is false and the universal query is true.
 
-## Where The Math Lives
+**A birthday question.** "What's the chance at least two people in a class of 30 share a birthday?" Under independent, uniform birthdays over 365 days, subtract the probability of all distinct birthdays from one. It is about 70.63%. The pigeonhole principle alone gives no guarantee for 30 people.
 
-Real working examples of these principles elsewhere in the repo:
+## Finite check or proof?
 
-- **Induction** in algorithm correctness — `03_Algorithms/A1_Correctness_Proofs.md`
-- **Master Theorem** for recurrences — `03_Algorithms/A2_Complexity_FirstPrinciples.md` §2
-- **Set operations** in SQL — `08_SQL/07_JOINs_Complete.md` (joins are relational algebra)
-- **Functions** in TypeScript — `17_TypeScript/01_TS_Foundations.md` (functions formalize input → output mapping)
-- **Graphs** — `03_Algorithms/05_*.md` series
-- **Boolean algebra** — every if/else in your code
+Every page of this course keeps these apart:
+
+| What was done | What it shows |
+| --- | --- |
+| All cases of a finite question were examined, such as all 8 rows of a table | A proof, if the program is right |
+| One case breaks a claim about all cases | The claim is refuted |
+| Many cases of an infinite question were examined | Evidence. The proof has to come from the text. |
+
+The scripts in this folder belong to the first two rows or say "evidence only". They cannot check whether a written proof is right. Somebody has to read it.
+
+## Files
+
+| Part | Where | What checks it |
+| --- | --- | --- |
+| Chapters | `01_…md` to `12_…md` | [`check_claims.py`](labs/audit/check_claims.py): 29 statements of the old text. [`check_chapters.py`](labs/audit/check_chapters.py): theorems on all small cases, numbers of the practice problems |
+| Labs | [`labs/`](labs/LAB1_Truth_Tables_And_Quantifiers.md), one folder `labN/` each | a grader per lab, 66 wrong solutions in `labN/mutants/` that it must reject |
+| Homework | [`exercises/`](exercises/SHEET1_Logic_And_Quantifiers.md) | [`check_sheets.py`](exercises/check_sheets.py): the answers on the sheets |
+| Portfolio | [`portfolio/`](portfolio/README.md) | [`test_claims.py`](portfolio/test_claims.py) searches for counterexamples. The rubric judges the proofs. |
+| Exam | [`exam/`](exam/final_exam.md) | [`check_exam.py`](exam/check_exam.py): the numbers in the model answers |
+| All checks | [`verify_course.py`](verify_course.py) | `python verify_course.py` |
+| How the course was built | [`decisions.tsv`](decisions.tsv) | the main decisions, with evidence and result |
+
+## Where you meet this again
+
+| Topic | In this repository |
+| --- | --- |
+| Induction and loop invariants | `03_Algorithms/A1_Correctness_Proofs.md`, `02_Data_Structures/A1_DS_Correctness_Invariants.md` |
+| Recurrences and the Master Theorem | `03_Algorithms/A2_Complexity_FirstPrinciples.md`, `03_Algorithms/04a_DP_Internals.md` |
+| Lower bounds | `03_Algorithms/A3_Lower_Bounds_And_NP.md` |
+| Relations, functions and normal forms | `08_SQL/03_DDL_Creating_Structure.md`, `08_SQL/10_Normalization.md` |
+| Sets and joins | `08_SQL/07_JOINs_Complete.md` |
+| Graph algorithms | `03_Algorithms/05c_Graphs_Fundamentals.md` |
+| A project that uses your proofs | [DSA Toolkit](../../../00_CURRICULUM/PROJECTS/CAP01_DSA_Toolkit.md) |
+
+Not covered here: generating functions, and probability beyond equally likely cases.
+
+## Record of this revision (2026-12-11)
+
+**What changed**
+
+- All 12 chapters were checked in order. Wrong statements were corrected, and proofs were added where the text only claimed something. Examples: "no divisor below √n means prime" (9 is a counterexample), "50 % collisions at √m keys" (it is about 39 %), and the running time of a recursive function mixed up with the value it returns.
+- Each chapter got practice problems with a changed assumption, key terms, a self-test and a one-page summary.
+- The three questions above were decided with a table, a counterexample and a construction.
+- New: five labs with graders, five homework sheets, the portfolio, the final exam and the check scripts.
+
+**What was verified** (Python 3.13, Java 1.8.0, Windows 11)
+
+| Check | Result |
+| --- | --- |
+| `python verify_course.py` | `RESULT: ALL PASS` |
+| Labs | 5 empty starters fail, 5 reference solutions pass, 66 of 66 wrong solutions fail. A reviewer's own five solutions, written without the reference, pass as well. |
+| Homework and exam | 35 exercises and 8 questions recomputed. Every bold number was changed in a copy, and the scripts noticed all 36 changes. |
+| `python tools/check_md_links.py` on this folder | `0 broken link(s)` |
+| Mermaid diagrams | 12 of 12 render |
+| `tools/lesson_gate.py` on the 12 chapters | all `ok` |
+| Reading | The written proofs were read by the author (Claude Code, Opus model) and then by two separate reviewers (Claude Sonnet). A third one solved the labs and the exam. They reported 36 points. All were checked and corrected. |
+
+**What is still open**
+
+- No person has worked through the course yet. The times in the plan are estimates.
+- No program checks the written proofs. If you find a gap in one, that is a real find.
+- The scripts ran on Windows only, and `NearIntDemo.java` on Java 8 only.
+- Some older sections of the chapters are longer and less direct than the new ones.
+- Generating functions are not covered.

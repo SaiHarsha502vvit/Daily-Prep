@@ -4,6 +4,35 @@
 
 ---
 
+| | |
+| --- | --- |
+| **Why this matters** | A processor, a permission mask and a WHERE clause all compute with 0 and 1. The same few laws simplify all three, and over finitely many bits you can check everything. |
+| **What you can do afterwards** | (1) turn a truth table into a formula and a circuit, and explain why this always works; (2) simplify with laws and with a Karnaugh map, with overlapping groups; (3) prove that NAND is functionally complete and that AND with OR is not; (4) use bit masks without the "any or all" mistake; (5) say what SAT asks and what NP-complete means |
+| **You need** | [Chapter 01](01_Propositional_Logic.md): the laws of logic. [Chapter 08](08_Counting_Combinatorics.md): 2ⁿ rows. |
+| **Time and route** | About 4 hours reading, 4 hours practice. Core: laws, sum of products, minimization, bitwise operations. SAT is an outlook on later courses. |
+| **Verified on** | All identities checked over all rows, the minimum of 4 gates by building every circuit with 3 gates, with Python 3.13 ([`check_claims.py`](labs/audit/check_claims.py)). Graded practice: [Lab 5](labs/LAB5_Graphs_And_Boolean_Functions.md). |
+
+## Before you start
+
+- **Truth tables and laws** from [Chapter 01](01_Propositional_Logic.md). Only the notation changes: A·B for ∧, A + B for ∨, Ā for ¬.
+- **Binary numbers.** 110₂ = 4 + 2 = 6. Bit 0 is the rightmost.
+
+## The big picture
+
+Start from a table that says what the output should be. Every row with a 1 gives one product; the sum of these products is a correct formula. It is usually too long. Laws or a Karnaugh map make it shorter, and a second table check shows that nothing was lost.
+
+```mermaid
+flowchart LR
+    T["Truth table"] -->|"one product per 1"| S["Sum of products"]
+    S -->|"laws or Karnaugh map"| M["Shorter formula"]
+    M -->|"one gate per operation"| C["Circuit"]
+    M -->|"check every row"| T
+```
+
+**How to read this diagram.** The arrow back to the table is part of the method. With n inputs there are 2ⁿ rows, and checking all of them is a proof.
+
+---
+
 ## Closing the Loop
 
 You started this course with propositional logic in Chapter 01: propositions that are TRUE or FALSE, connected by ∧ (AND), ∨ (OR), ¬ (NOT), → (implies), ↔ (biconditional).
@@ -11,10 +40,10 @@ You started this course with propositional logic in Chapter 01: propositions tha
 Boolean algebra is the same system — but studied from the hardware side. When an engineer designs a CPU, they're building physical mechanisms (transistors → logic gates → circuits) that implement Boolean operations. The mathematics of propositional logic IS the mathematics of digital hardware.
 
 By the end of this chapter, you'll see:
-- Why De Morgan's laws matter for circuit optimization.
+- How De Morgan's laws turn one circuit into another.
 - How a truth table becomes a circuit.
-- Why SAT (Boolean satisfiability) is the canonical NP-complete problem.
-- How bitwise operations in your code are literally Boolean algebra at the instruction level.
+- What the SAT problem (Boolean satisfiability) asks, and why it is hard.
+- How bitwise operations in your code are Boolean algebra, applied to 32 or 64 bits at once.
 
 ---
 
@@ -34,7 +63,7 @@ The three fundamental operations:
 
 **XOR (exclusive OR):** A ⊕ B = (A ∨ B) ∧ ¬(A ∧ B) = "exactly one of A, B is true."
 
-XOR is the cornerstone of error detection, encryption (one-time pad), and parity bits.
+XOR undoes itself: (A ⊕ B) ⊕ B = A. Parity bits and the one-time pad both use this.
 
 ---
 
@@ -55,7 +84,9 @@ These are the same identities from Chapter 05 (sets) and Chapter 01 (logic) — 
 | De Morgan | ¬(A·B) = Ā + B̄ | ¬(A+B) = Ā · B̄ |
 | Absorption | A·(A+B) = A | A+(A·B) = A |
 
-**The law of duality:** Any Boolean identity remains valid if you swap AND↔OR and 0↔1 throughout. This is why AND/OR laws always come in pairs.
+**The law of duality:** Any Boolean identity remains valid if you swap AND↔OR and 0↔1 throughout. This is why AND/OR laws always come in pairs. *Why it works:* negate every variable and both sides of the identity, and push the negations inwards with De Morgan. Every AND becomes an OR, every 0 a 1, and the negations at the variables cancel.
+
+**Prove one law from others:** A + Ā·B = (A + Ā)·(A + B) [distributivity] = 1·(A + B) [complement] = A + B [identity]. We use this below.
 
 ---
 
@@ -82,7 +113,7 @@ XOR gate:     A ──┐
               B ──┤=1── A⊕B
 ```
 
-**NAND and NOR are functionally complete:** any Boolean function can be implemented using only NAND gates (or only NOR gates). This matters in chip manufacturing — using fewer gate types reduces production complexity.
+**NAND and NOR are functionally complete:** any Boolean function can be implemented using only NAND gates (or only NOR gates). One type of building block is enough.
 
 **Proof that NAND is functionally complete:**
 ```
@@ -90,6 +121,10 @@ NOT A     = NAND(A, A)
 A AND B   = NAND(NAND(A,B), NAND(A,B))  = NOT(NAND(A,B))
 A OR B    = NAND(NAND(A,A), NAND(B,B))  = NAND(NOT A, NOT B) = ¬(Ā·B̄) = A+B (De Morgan) ✓
 ```
+
+This shows that NAND can imitate NOT, AND and OR. Why is that enough? Because the next section builds **every** truth table from NOT, AND and OR. Both parts together are the proof. (The constants come too: 1 = NAND(A, NAND(A, A)), and 0 is its negation.)
+
+**AND and OR alone are not complete,** not even if you may also use the constants 0 and 1. Change one input from 0 to 1. The output of an AND or OR gate can then stay the same or go up, but never go down. The next gate gets inputs that stayed or went up, so the same holds for its output, and so on through the whole circuit. But NOT A goes *down*, from 1 to 0, when A goes up. So no such circuit computes NOT A. ∎
 
 ---
 
@@ -104,18 +139,20 @@ Take all rows where the output is 1. For each such row, write the minterm. OR al
 
 **Example: XOR from truth table**
 
-| A | B | A⊕B |
-|---|---|-----|
-| 0 | 0 | 0   |
-| 0 | 1 | 1   | ← minterm: Ā·B
-| 1 | 0 | 1   | ← minterm: A·B̄
-| 1 | 1 | 0   |
+| A | B | A⊕B | minterm |
+|---|---|-----|---|
+| 0 | 0 | 0   | |
+| 0 | 1 | 1   | Ā·B |
+| 1 | 0 | 1   | A·B̄ |
+| 1 | 1 | 0   | |
 
 **SOP form:** A⊕B = (Ā·B) + (A·B̄)
 
 Circuit: two AND gates + one OR gate (plus NOT gates for Ā and B̄). Correct.
 
-This procedure ALWAYS works: any truth table → SOP form → circuit. It's the mechanical translation from specification (truth table) to implementation (circuit).
+This procedure ALWAYS works: any truth table → SOP form → circuit.
+
+**Why it is correct.** Each minterm is 1 in its own row and 0 in all others. So in a row where the output should be 1, its own minterm makes the OR 1. In a row where the output should be 0, no minterm in the sum belongs to this row, so all are 0 and the OR is 0. ∎ One special case: if the output is 0 in every row, there is no minterm to write. Use A·Ā.
 
 ---
 
@@ -132,7 +169,7 @@ F(A, B, C) = A·B·C + A·B·C̄
            = A·B             [identity]
 ```
 
-Two 3-input AND gates + one OR gate → simplified to one 2-input AND gate. One gate eliminated.
+Before: two 3-input AND gates, one OR gate and an inverter for C. After: one 2-input AND gate.
 
 ### Karnaugh Maps (K-Maps)
 
@@ -156,15 +193,17 @@ A=0  │   0   │   1   │   1   │   0   │
 A=1  │   0   │   1   │   1   │   0   │
 ```
 
-The 4 middle cells (BC=01, BC=11 in both A=0 and A=1 rows) group to: B (A and C cancel out).
+The 4 middle cells (BC=01, BC=11 in both A=0 and A=1 rows) group to **C**. Read it off the labels: in BC=01 and BC=11 the value of C is 1 both times, B is once 0 and once 1, and A is once 0 and once 1. What stays the same remains; what changes drops out.
+
+*Check with one cell:* A=0, B=0, C=1 holds a 1. The answer "C" gives 1 there. The tempting answer "B" gives 0.
 
 **K-map grouping rules:**
 - Groups must be rectangles of size 1, 2, 4, 8, ... (powers of 2).
 - Groups may wrap around edges (the map is toroidal).
 - Larger groups → fewer literals in the resulting term → simpler circuit.
-- Choose fewest, largest non-overlapping groups that cover all 1-cells.
+- Cover all 1-cells with as few groups as possible, each as large as possible. **Groups may overlap:** covering a 1 twice is harmless, because X + X = X.
 
-**K-maps are only practical up to 4-5 variables.** Beyond that, computer-aided design (CAD) tools use the Quine-McCluskey algorithm or modern SAT-based methods.
+**K-maps are only practical up to 4-5 variables.** Beyond that, computer-aided design (CAD) tools use algorithms. Quine–McCluskey finds a minimal two-level form; for large circuits tools use heuristics.
 
 ---
 
@@ -185,13 +224,16 @@ Yes — the formula is satisfiable. ✓
 
 **Why SAT matters:**
 - SAT was the FIRST problem proven NP-complete (Cook–Levin theorem, 1971).
-- NP-complete means: every NP problem can be reduced to SAT in polynomial time.
-- No polynomial-time algorithm for SAT is known. If you found one, you'd solve P vs NP.
+- NP-complete means two things. SAT is in NP: if somebody gives you an assignment, you can check it in polynomial time. And every problem in NP can be reduced to SAT in polynomial time.
+- No polynomial-time algorithm for SAT is known. If you found one, you would have proved P = NP. If you proved that none exists, you would have proved P ≠ NP.
 
 **But SAT solvers work in practice:**
-- Modern SAT solvers (MiniSAT, Z3, CaDiCaL) can solve instances with millions of variables in seconds.
-- They use heuristics, unit propagation, CDCL (Conflict-Driven Clause Learning).
-- Applications: hardware verification (prove a CPU design has no bugs), software model checking, AI planning, cryptographic attack tools.
+- Solvers such as MiniSat and CaDiCaL handle many industrial formulas with a very large number of variables. Other formulas with only a few hundred variables defeat them. NP-complete is a statement about the worst case.
+- They do not try all 2ⁿ assignments. *Unit propagation*: if a clause has one literal left, that literal must be true. *Clause learning* (CDCL): after a conflict, remember its reason as a new clause.
+- Z3 is an *SMT* solver: a SAT solver combined with knowledge about numbers, arrays and so on.
+- Applications: checking that two circuits compute the same function, software verification, planning, solving version constraints.
+
+**How to ask a solver for a proof.** "Are F and G equivalent?" is the question "is F ⊕ G unsatisfiable?". If the solver finds an assignment, it is a counterexample. If there is none, F and G are equal for all inputs. Over finitely many Boolean variables a complete search *is* a proof.
 
 ---
 
@@ -205,8 +247,8 @@ Every programming language exposes Boolean algebra directly through bitwise oper
 | A OR B | `a \| b` | Integers |
 | A XOR B | `a ^ b` | Integers |
 | NOT A | `~a` | Integer (bitwise complement) |
-| Left shift | `a << n` | Multiply by 2ⁿ |
-| Right shift | `a >> n` | Divide by 2ⁿ |
+| Left shift | `a << n` | Multiplies by 2ⁿ, if the result fits (otherwise the top bits are lost) |
+| Right shift | `a >> n` | Divides by 2ⁿ and rounds down: `-5 >> 1` is -3, while `-5 / 2` is -2 in Java |
 
 **Power-of-2 check using Boolean algebra:**
 
@@ -225,6 +267,8 @@ boolean isPowerOf2(int n) {
 }
 ```
 
+**Why it works for every n > 0.** Write n in binary as (some bits) 1 0…0, where the shown 1 is the lowest 1-bit. Subtracting 1 turns this 1 into 0 and the zeros behind it into ones, and leaves the bits in front alone. So n & (n−1) is n without its lowest 1-bit. The result is 0 exactly when that was the only one. ∎ (Two examples, as in the comments, would not prove it.)
+
 **Extracting bits (bitmask patterns):**
 
 ```java
@@ -234,24 +278,27 @@ boolean isPowerOf2(int n) {
 // Check if bit k is set: (n >> k) & 1
 ```
 
-**Permission systems using bitmasks (real production code pattern):**
+**Permission systems using bitmasks:**
 
 ```typescript
-const READ    = 0b001;  // 1
+const READ    = 0b100;  // 4
 const WRITE   = 0b010;  // 2
-const EXECUTE = 0b100;  // 4
+const EXECUTE = 0b001;  // 1
 
-let perms = READ | WRITE;   // 0b011 = 3
+const perms = READ | WRITE;   // 0b110 = 6
 
-function can(perms: number, action: number): boolean {
-    return (perms & action) !== 0;   // Boolean AND: is the bit set?
+function can(perms: number, needed: number): boolean {
+    return (perms & needed) === needed;   // are ALL needed bits set?
 }
 
 can(perms, READ);    // true
 can(perms, EXECUTE); // false
+can(perms, READ | EXECUTE); // false: one of the two is missing
 ```
 
-This is UNIX file permissions (`rwx` = 7 = 111₂), Java's `AccessController`, and every bitmask flag system in existence. They are all Boolean algebra.
+**The trap:** `(perms & needed) !== 0` asks "is *any* needed bit set?". For one bit it is the same question. For `READ | EXECUTE` it says yes although EXECUTE is missing. This is "∃ instead of ∀" from Chapter 02, written in bits.
+
+The numbers are those of UNIX file permissions: r = 4, w = 2, x = 1, so `rwx` = 7 = 111₂ and `rw-` = 6.
 
 ---
 
@@ -262,16 +309,16 @@ Looking back at CSE101:
 | Chapter | Concept | Boolean connection |
 |---------|---------|-------------------|
 | 01 | Propositional logic | Boolean algebra IS propositional logic |
-| 02 | Quantifiers | ∀ = infinite AND, ∃ = infinite OR |
+| 02 | Quantifiers | Over a finite domain ∀ is a long AND and ∃ a long OR |
 | 03 | Proofs | Proof by contradiction = show ¬P → F (Boolean 0) |
 | 04 | Induction | Loop invariant = a Boolean property preserved by each step |
 | 05 | Sets | Set operations ARE Boolean algebra on membership predicates |
 | 06 | Relations | Relation membership is a Boolean predicate on pairs |
 | 07 | Functions | Injectivity/surjectivity are Boolean properties of relations |
 | 08-09 | Counting | Counting subsets = enumerating Boolean vectors |
-| 10 | Recurrences | Memoization avoids recomputing Boolean subproblems |
+| 10 | Recurrences | The number of truth table rows: R(n) = 2·R(n−1), R(0) = 1, so 2ⁿ |
 | 11 | Graphs | Connectivity = reachability, a Boolean property |
-| 12 | Boolean algebra | The unified algebraic system underlying all of it |
+| 12 | Boolean algebra | The laws themselves |
 
 ---
 
@@ -330,51 +377,36 @@ Y₀ = C̄·B̄·A + C·B̄·Ā + C·B̄·A + C·B·Ā + C·B·A
 
 QUESTION 2: Simplification
 
-SIMPLIFY Y₁:
+SIMPLIFY Y₁ (take the products in pairs that differ in A only):
 
-Group 1: C̄·B·Ā + C̄·B·A = C̄·B·(Ā+A) = C̄·B·1 = C̄·B
-Group 2: C·B̄·Ā + C·B̄·A = C·B̄·(Ā+A) = C·B̄
-Group 3: C·B·Ā + C·B·A  = C·B·(Ā+A)  = C·B
+  C̄·B·Ā + C̄·B·A = C̄·B·(Ā+A) = C̄·B
+  C·B̄·Ā + C·B̄·A = C·B̄
+  C·B·Ā + C·B·A  = C·B
 
-Y₁ = C̄·B + C·B̄ + C·B
-   = C̄·B + C·(B̄+B)
-   = C̄·B + C·1
-   = C̄·B + C
+  Y₁ = C̄·B + C·B̄ + C·B
+     = C̄·B + C·(B̄+B)      [distributivity]
+     = C̄·B + C             [complement, identity]
+     = C + B                [C + C̄·X = C + X, proved above]
 
-Now apply absorption: C̄·B + C
-  Can this simplify further? C̄·B + C = B·C̄ + C
-  Use: X + X̄·Y = X + Y (absorption variant: C + C̄·B = C + B)
-  
-  Y₁ = B + C
-
-VERIFY Y₁ = B + C:
-  B=0, C=0 → 0 ✓ (rows 0: Y₁=0, row 1: Y₁=0)
-  B=1, C=0 → 1 ✓ (rows 2, 3: Y₁=1)
-  B=0, C=1 → 1 ✓ (rows 4, 5: Y₁=1)
-  B=1, C=1 → 1 ✓ (rows 6, 7: Y₁=1) ✓
-
-──────────────────────────────────────────────────────────
+  In words: "B or C was pressed."
 
 SIMPLIFY Y₀:
 
-Y₀ = C̄·B̄·A + C·B̄·Ā + C·B̄·A + C·B·Ā + C·B·A
+  Y₀ = C̄·B̄·A + C·B̄ + C·B     [the same pairs as before]
+     = C̄·B̄·A + C
+     = C + B̄·A              [C + C̄·X = C + X, with X = B̄·A]
 
-Group: C·B̄·Ā + C·B̄·A = C·B̄·(Ā+A) = C·B̄
-Group: C·B·Ā + C·B·A  = C·B·(Ā+A)  = C·B
+  In words: "C was pressed, or A without B."
 
-Y₀ = C̄·B̄·A + C·B̄ + C·B
-   = C̄·B̄·A + C·(B̄+B)
-   = C̄·B̄·A + C·1
-   = C̄·B̄·A + C
+──────────────────────────────────────────────────────────
 
-Apply absorption variant: C + C̄·B̄·A = C + B̄·A (since C + C̄·X = C + X)
+QUESTION 3: Verification, all 8 rows
 
-Y₀ = C + B̄·A = C + Ā̄·B  (Ā̄ = A, so Y₀ = C + A·B̄)
-
-Wait, let me redo: C̄·B̄·A — here C̄ means NOT C, B̄ means NOT B.
-  C + C̄·(B̄·A) = C + B̄·A (absorption: X + X̄·Z = X + Z where Z = B̄·A)
-
-Y₀ = C + A·B̄
+VERIFY Y₁ = B + C:
+  B=0, C=0 → 0 ✓ (rows 0, 1)
+  B=1, C=0 → 1 ✓ (rows 2, 3)
+  B=0, C=1 → 1 ✓ (rows 4, 5)
+  B=1, C=1 → 1 ✓ (rows 6, 7)
 
 VERIFY Y₀ = C + A·B̄:
   C=0, B=0, A=0: 0 + 0·1 = 0 ✓ (row 0: Y₀=0)
@@ -388,7 +420,7 @@ VERIFY Y₀ = C + A·B̄:
 
 ──────────────────────────────────────────────────────────
 
-QUESTION 3: Verified above (all 8 rows checked for both outputs). ✓
+All 8 rows are all possible inputs, so this is a proof, not a sample.
 
 ──────────────────────────────────────────────────────────
 
@@ -403,34 +435,31 @@ Y₀ = C + A·B̄
   1 OR gate (for C + A·B̄)
   Gate count: 3.
 
-TOTAL: 4 gates (1 OR + 1 NOT + 1 AND + 1 OR)
+TOTAL: 4 gates (2 OR, 1 NOT, 1 AND).
 
-If B̄ is already available (e.g., as a complement output from a flip-flop):
-TOTAL: 3 gates.
+IS 4 THE MINIMUM? Showing a circuit with 4 gates proves "at most 4". For "at
+least 4" somebody must rule out every circuit with 3 gates. With the inputs A, B, C
+and gates NOT, 2-input AND, 2-input OR there are finitely many circuits with 3
+gates. `labs/audit/check_claims.py` builds all of them, and none gives both
+outputs. So 4 is the minimum for these gate types. With other gates the number
+may change.
 
-COMPARE TO CANONICAL SOP:
-  Y₁ canonical: 6 AND gates + 1 OR-of-6 gate = 7 gates (approx)
-  Y₀ canonical: 5 AND gates + 1 OR-of-5 gate = 6 gates (approx)
-  Total canonical: ~13 gates
-
-  Simplified: 4 gates
-  Reduction: ~9 gates saved for a 3-input 2-output circuit.
-
-At VLSI scale (millions of gates), algebraic minimization is a critical cost factor.
-This is exactly what hardware synthesis tools (Synopsys Design Compiler, Cadence Genus)
-do automatically: minimize gate count while preserving logical equivalence.
+COMPARE WITH THE CANONICAL FORM (gates with as many inputs as needed):
+  Y₁: 6 ANDs + 1 OR.  Y₀: 5 ANDs + 1 OR.  Shared inverters: 3.
+  Four of the minterms appear in both outputs and can be shared:
+  6 + 5 - 4 = 7 different ANDs, 2 ORs, 3 inverters: 12 gates.
 ```
 
 </details>
 
 ---
 
-## Common Mistakes
+## Common mistakes and misconceptions
 
 **Mistake 1: Confusing bit operations with logical operations in code**
 - `&` (bitwise AND) vs `&&` (logical AND) in Java/C++. 
 - `&&` short-circuits (stops if first operand is false). `&` evaluates both and operates on all bits.
-- `if (x != null && x.isEmpty())` is correct. `if (x != null & x.isEmpty())` can NullPointerException.
+- `if (x != null && x.isEmpty())` is correct. `if (x != null & x.isEmpty())` throws a NullPointerException when x is null.
 
 **Mistake 2: K-map grouping errors**
 - Groups MUST be rectangles with sizes that are powers of 2: 1, 2, 4, 8.
@@ -439,7 +468,7 @@ do automatically: minimize gate count while preserving logical equivalence.
 
 **Mistake 3: Thinking De Morgan's law reverses precedence**
 - ¬(A+B) = Ā·B̄ — correct. The ¬ distributes, AND and OR SWAP.
-- ¬(A+B)·C ≠ (Ā·B̄)·C̄ — De Morgan applies to (A+B) only, not the ·C part.
+- ¬(A+B)·C = (Ā·B̄)·C, not (Ā·B̄)·C̄ — the ¬ stands in front of (A+B) only.
 
 **Mistake 4: Assuming SOP is always the minimum implementation**
 - SOP (sum of products) gives a 2-level circuit (AND-OR) which is fast, but not always minimum.
@@ -448,21 +477,117 @@ do automatically: minimize gate count while preserving logical equivalence.
 
 ---
 
+## Practice problems
+
+Try each one before you open the answer. Each answer names the step that earns the credit.
+
+**Problem 12.1** M(A, B, C) is 1 if at least two inputs are 1. Write the sum of products, then simplify with a Karnaugh map.
+
+<details>
+<summary>Worked answer</summary>
+
+Sum of products: Ā·B·C + A·B̄·C + A·B·C̄ + A·B·C. In the map there are three groups of two cells, and all of them use the cell A·B·C: M = A·B + A·C + B·C. *Credit:* letting the groups overlap. Without overlap you would get A·B + A·B̄·C + Ā·B·C, which is correct and longer.
+
+</details>
+
+**Problem 12.2** Prove the absorption law A + A·B = A from the other laws.
+
+<details>
+<summary>Worked answer</summary>
+
+A + A·B = A·1 + A·B [identity] = A·(1 + B) [distributivity] = A·1 [annihilation] = A [identity]. ∎ *Credit:* one law per step, named.
+
+</details>
+
+**Problem 12.3** **Predict first:** what does `n & -n` give for n = 12? Why?
+
+<details>
+<summary>Worked answer</summary>
+
+4. In two's complement −n = ~n + 1. 12 = 1100₂. ~12 ends in …0011, plus 1 gives …0100. The AND keeps only the bit that both have: 0100₂ = 4, the lowest 1-bit of n. *Credit:* following the carry: it runs through the trailing ones of ~n and stops at the place of the lowest 1 of n.
+
+</details>
+
+**Problem 12.4** Show that XOR, AND and the constant 1 together are functionally complete. **Then take the constant 1 away.**
+
+<details>
+<summary>Worked answer</summary>
+
+NOT A = A ⊕ 1. With NOT and AND, De Morgan gives OR: A + B = ¬(Ā·B̄). And NOT, AND, OR build every table. ∎ *Without 1:* if all inputs are 0, XOR gives 0 and AND gives 0, so every circuit gives 0. NOT A must give 1 for A = 0. Impossible. ∎ *Credit:* an invariant ("all zeros in, zero out") that holds for every circuit, not only for the ones you tried.
+
+</details>
+
+---
+
+## More common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| Karnaugh groups must not overlap. | They may. X + X = X, so covering a 1 twice does no harm. |
+| The constant letter in a group is the one that changes. | The one that stays the same remains in the product. The others drop out. |
+| `(p & mask) != 0` checks that all bits are set. | It checks that at least one is. For all: `(p & mask) == mask`. |
+| NP-complete means unsolvable. | It means: no polynomial algorithm is known for all inputs. Many single inputs are easy. |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Minterm** | a product with every variable once; 1 in exactly one row |
+| **Sum of products** | OR of the minterms of all rows with output 1 |
+| **Functionally complete** | every truth table can be built from these gates |
+| **Karnaugh map** | a table in which neighbours differ in one variable |
+| **Duality** | swap AND with OR and 0 with 1: an identity stays true |
+| **SAT** | is there an assignment that makes the formula true? |
+
+## Self-test
+
+Answer first, then open the answers.
+
+1. Simplify A·B + A·B̄.
+2. Write the sum of products for a function that is 1 only at A=1, B=0, C=1.
+3. Build NOT A with one NAND gate.
+4. What is the dual of A·(A + B) = A?
+5. perms = 0b101, needed = 0b110. What do the two checks say?
+6. How can a SAT solver show that two circuits are equal for every input?
+
+<details>
+<summary>Answers with reasons</summary>
+
+1. A·(B + B̄) = A·1 = A.
+2. A·B̄·C: one minterm.
+3. NAND(A, A) = ¬(A·A) = Ā.
+4. A + A·B = A: the other absorption law.
+5. perms & needed = 0b100. "!= 0" says yes, "== needed" says no. Bit 1 is missing.
+6. Ask for an input with F ⊕ G = 1. If none exists, they are equal.
+
+</details>
+
+**The chapter on one page.**
+
+- Table → sum of products → simplify → check all rows.
+- Grouped cells: keep what is constant.
+- All bits: `(p & m) == m`. Any bit: `(p & m) != 0`.
+- Finite and complete = proof.
+
+---
+
 ## Course Capstone: What You Now Can Do
 
-You started Chapter 01 not knowing what a formal proof was. By Chapter 12, you have:
+After Chapter 12 you should be able to do this. If one line feels shaky, go back to that chapter before the exam:
 
 - **Logic (Ch01-02):** translate any English claim into formal logic, evaluate its truth, negate it precisely.
 - **Proofs (Ch03-04):** prove or disprove claims using direct proof, contradiction, contrapositive, induction.
 - **Sets (Ch05):** model collections, operations, and power sets; apply inclusion-exclusion.
 - **Relations (Ch06):** classify relations by their properties; identify equivalence relations and partial orders.
-- **Functions (Ch07):** distinguish injective/surjective/bijective; compose and invert; connect to injectability and counting.
+- **Functions (Ch07):** distinguish injective/surjective/bijective; compose and invert; connect them to counting.
 - **Counting (Ch08-09):** count permutations and combinations; apply pigeonhole for guaranteed collisions and impossibility proofs.
 - **Recurrences (Ch10):** write and solve recurrences; apply Master Theorem; connect to DP.
 - **Graphs (Ch11):** model relationships as graphs; reason about connectivity, cycles, and DAG ordering.
 - **Boolean Algebra (Ch12):** translate between truth tables, algebraic expressions, and circuits; simplify using laws and K-maps.
 
-**The proof portfolio (course capstone):** Write 10 proofs, at least 3 from CS applications. This is not busywork — it's the forcing function that reveals whether you've internalized the material or just followed along. Every CS graduate who can prove things on demand has an advantage that never expires.
+**What comes next:** the [proof portfolio](portfolio/README.md), ten proofs of your own with a rubric, and the [final exam](exam/final_exam.md). Following a proof and writing one are different skills. The portfolio trains the second.
+
+**Next:** [the proof portfolio](portfolio/README.md) and [the final exam](exam/final_exam.md)
 
 ---
 
@@ -470,4 +595,4 @@ You started Chapter 01 not knowing what a formal proof was. By Chapter 12, you h
 
 ---
 
-*CSE101 Discrete Mathematics — Course Complete. Continue to CSE102 Programming Fundamentals →*
+*Continue with [CSE102 Programming Fundamentals](../CSE102_Programming_Fundamentals/README.md).*

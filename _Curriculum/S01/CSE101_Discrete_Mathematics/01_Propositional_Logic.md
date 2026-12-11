@@ -6,6 +6,35 @@
 
 ---
 
+| | |
+| --- | --- |
+| **Why this matters** | A condition in code, a filter in a query and an access rule in a document all say something that is true or false. If you misread "if", you draw a conclusion the rule never promised. |
+| **What you can do afterwards** | (1) translate English sentences into formulas and back; (2) fill in a truth table; (3) prove two formulas equivalent by a table or by laws; (4) tell converse, inverse and contrapositive apart and say which one a rule guarantees; (5) refute a claimed equivalence with one row |
+| **You need** | High-school algebra. No earlier chapter. |
+| **Time and route** | About 3 hours reading, 3 hours practice. Core: sections 1–4, 6 and 7. Section 5 and the long derivation in section 6 can wait for a second reading. |
+| **Verified on** | Truth tables recomputed with Python 3.13 ([`check_claims.py`](labs/audit/check_claims.py)). Graded practice: [Lab 1](labs/LAB1_Truth_Tables_And_Quantifiers.md). |
+
+## Before you start
+
+- **True and false.** We only talk about sentences that are one or the other. "Close the door" is neither.
+- **A counterexample.** One case in which a claim fails is enough to refute it.
+
+## The big picture
+
+A sentence becomes a formula. The formula has a truth table: its value in every possible situation. Two formulas mean the same exactly when their tables are equal. The laws of logic are shortcuts, so that you do not have to write the table each time.
+
+```mermaid
+flowchart LR
+    E["English sentence"] -->|"translate"| F["Formula with P, Q, R"]
+    F -->|"try every row"| T["Truth table"]
+    T -->|"same column?"| Q["Equivalent or not"]
+    F -->|"apply laws"| Q
+```
+
+**How to read this diagram.** Follow the upper path first: it always works and takes 2ⁿ rows for n letters. The lower path is shorter, but every step needs a law that was itself proved by a table. Both must give the same answer.
+
+---
+
 ## Why You're Here
 
 Every conditional in code, every database `WHERE` clause, every digital circuit, every legal contract, every security policy — these are all propositional logic at work. When you write `if (user.isAuthenticated && hasPermission)`, you're writing a propositional formula. When you debug "this condition should be true but isn't firing," you're working logic backwards. When you simplify a tangled conditional, you're applying logical equivalences.
@@ -133,18 +162,15 @@ The implication is FALSE only in row 2 — the only scenario where the promise w
 
 **The vacuous truth principle:**
 
-If P is false, then `P → Q` is automatically true, no matter what Q is. This feels strange ("if pigs fly, then 2+2=5" — TRUE?) but it's logically necessary. When the premise never holds, the promise was never tested, so it can't be "broken."
+If P is false, then `P → Q` is automatically true, no matter what Q is. This feels strange ("if pigs fly, then 2+2=5" is TRUE?). It is a choice in the definition, and the useful one: "every admin has 2FA" should not become false because there are no admins yet. When the premise does not hold, the promise was never tested, so it was not broken.
 
-In code:
+In code you meet it as an empty list:
 
 ```javascript
-function isAdmin(user) {
-  if (!user) return false;       // P is "user exists"; if P is false, irrelevant
-  return user.role === 'admin';  // tested only when user exists
-}
+[].every(user => user.has2FA)   // true: no user breaks the promise
 ```
 
-The promise "if a user is logged in, they have a role" is vacuously true for users who don't exist.
+The result says nothing about 2FA. It says that nobody was found without it. If "there must be at least one user" matters to you, check that separately.
 
 ### 2.5 Biconditional: ↔ (IF AND ONLY IF)
 
@@ -157,9 +183,9 @@ The promise "if a user is logged in, they have a role" is vacuously true for use
 | F | T |   F   |
 | F | F |   T   |
 
-**Real-world analogy: A two-way mirror with a switch.**
+**Real-world analogy: the light in a fridge.**
 
-"The mirror is reflective ↔ the lights are off" — when one is true, the other is. When one is false, the other is. Perfect lockstep.
+"The light is on ↔ the door is open." If one is true, so is the other; if one is false, so is the other. A fridge whose light stays on with the door closed breaks the biconditional, although it keeps the one-way promise "door open → light on".
 
 In code: `isAuthenticated === hasValidToken` — they must match exactly.
 
@@ -226,7 +252,7 @@ A **contingency** is sometimes true, sometimes false depending on inputs. Most f
 
 **Why tautologies matter:**
 
-If you can prove a formula is a tautology, you've established a mathematical truth that holds in ALL possible worlds — not just our universe, but any universe. That's the foundation of logical reasoning.
+A tautology is true because of its form alone, whatever its letters stand for. That is why a tautology can be used as a step in any proof, on any subject.
 
 If a formula is a contradiction, it can be used in proofs by contradiction (Chapter 03).
 
@@ -236,7 +262,7 @@ If a formula is a contradiction, it can be used in proofs by contradiction (Chap
 
 Two formulas are **logically equivalent** (written `≡`) if they have identical truth tables. Equivalences are the rewriting rules of logic, like algebraic identities for numbers.
 
-### 6.1 The Big Ten Equivalences
+### 6.1 The core equivalences
 
 These are worth memorizing. They're used constantly in simplification.
 
@@ -358,7 +384,16 @@ Step 5: Apply identity law.
 ≡ Q
 ```
 
-So `(P → Q) ∧ (¬P → Q) ≡ Q`. The original formula, regardless of P, just says "Q is true." A 7-symbol formula reduces to a 1-symbol fact.
+So `(P → Q) ∧ (¬P → Q) ≡ Q`. Check it independently with the complete truth table, because a slip in the algebra would go unnoticed:
+
+| P | Q | P → Q | ¬P → Q | both | Q |
+|---|---|---|---|---|---|
+| T | T | T | T | **T** | **T** |
+| T | F | F | T | **F** | **F** |
+| F | T | T | T | **T** | **T** |
+| F | F | T | F | **F** | **F** |
+
+The last two columns agree in all four rows, and four rows are all there are. So here the table *is* a proof. In words: Q follows if P is true, Q follows if P is false, and P is one of the two. This is the logic behind proof by cases (Chapter 03).
 
 **Why this matters:** In code, you might find:
 
@@ -369,7 +404,7 @@ if (
 ) { showData(); }
 ```
 
-The whole tangle equals `hasReadAccess`. Five conditions collapse to one.
+The whole tangle equals `hasReadAccess`: whoever the user is, read access is what counts. (This uses that `isAdmin` gives the same value both times it is read. If reading it has a side effect, the two versions are different programs.)
 
 ---
 
@@ -427,9 +462,17 @@ if (user.isAdmin || user.hasOverride) {
 }
 ```
 
-Now the access log shows `grantAccess` calls for non-admins too. Junior debugger expects "if grantAccess was called, user is admin" — they're applying the converse. The CONTRAPOSITIVE holds: "if access was DENIED, the user was not admin AND had no override."
+Now `grantAccess` is also called for people who are not admins. Let A = "the user is an admin" and G = "access was granted". Keep three statements apart:
 
-Senior debuggers reason via contrapositive automatically.
+| Statement | Form | What has to be true so that you may use it |
+|---|---|---|
+| the rule | A → G | every admin who asks is let in |
+| its contrapositive | ¬G → ¬A | **the rule, and nothing more** (the two are equivalent) |
+| its converse | G → A | there is **no other way** to get access |
+
+Many people attach the wrong condition. "This `if` is the only path to `grantAccess`" is what you need for the *converse*. It does not give you the contrapositive. Suppose the `if` is the only path, but an admin's request is stopped earlier, for example by a rate limiter. Then access was denied and the user *is* an admin, so "denied, therefore not an admin" is false. What broke is the rule A → G itself.
+
+So before you read a log line "access denied" as "not an admin", check that the rule really holds for this request: the code reached the `if`, it ran to the end, and nothing afterwards took the access away. If the code is `if (isAdmin || hasOverride)`, the rule is (A ∨ O) → G, and denial tells you ¬A ∧ ¬O.
 
 ---
 
@@ -477,7 +520,7 @@ The "unless" trap catches students. "I'll go to the park unless it rains" means 
 
 ## Section Challenge
 
-> A house alarm has the rule: "The siren sounds if the alarm is armed AND (a door is open OR a window is broken) AND it has been more than 30 seconds since the last 'disarm' code was entered."
+> A house alarm has the rule: "The siren sounds **exactly when** the alarm is armed AND (a door is open OR a window is broken) AND it has been more than 30 seconds since the last 'disarm' code was entered."
 >
 > 1. Define propositions for each atomic condition and write the formula for "siren sounds."
 > 2. The homeowner reports a false alarm: the siren went off but no door was open and no window was broken. What's the LOGICAL conclusion about the system's state?
@@ -514,6 +557,11 @@ From the formula, since S = T:
 
 CONTRADICTION! T = F is impossible.
 
+WHERE THE ↔ WAS NEEDED:
+  The rule says "exactly when". With only "if", the rule would be
+  A ∧ (D ∨ W) ∧ R → S. Then S = T with D = W = F breaks nothing:
+  the siren may have another cause. No contradiction, no conclusion.
+
 WHAT THIS MEANS LOGICALLY:
   Our formula CANNOT explain the observed siren. The system's behavior
   doesn't match its stated rules. Possibilities:
@@ -546,7 +594,7 @@ REPHRASING:
   The siren stays QUIET when:
   - the alarm is NOT armed, OR
   - (no door is open AND no window is broken), OR
-  - it has been LESS than 30 seconds since the last disarm code
+  - at most 30 seconds have passed since the last disarm code
 
 PRACTICAL VALUE:
   The original positive formulation tells you when the siren SHOULD fire.
@@ -560,7 +608,8 @@ PRACTICAL VALUE:
 
   - Burglar (hypothetical): "How do I keep the siren quiet?"
     The negative form gives them the menu: disarm the alarm, or break in
-    silently AND within 30 seconds of someone's disarm code.
+    without opening a door or breaking a window, or act within 30 seconds of a disarm code
+    (each of the three is enough on its own, because they are joined by OR).
 
   Real security systems use this analysis to find ATTACK SURFACES —
   every disjunct in the silent-condition formula is a way to circumvent
@@ -576,9 +625,99 @@ PRACTICAL VALUE:
 
 1. Build the truth table for `(P → Q) → P`. Is it a tautology? Contradiction? Contingency?
 2. Show that `P → Q ≡ ¬Q → ¬P` using a truth table.
-3. Translate to logic: "I'll buy a new phone if and only if my current one breaks or a new model is announced AND my contract is up."
+3. The sentence "I'll buy a new phone if and only if my current one breaks or a new model is announced and my contract is up" can be read in two ways. Write both formulas, and give a situation in which they differ.
 4. Simplify `(P ∧ Q) ∨ (P ∧ ¬Q)` using equivalences.
 5. Use De Morgan to refactor: `¬((rainy ∨ snowy) ∧ ¬have_umbrella)`.
+
+<details>
+<summary>Worked answers</summary>
+
+**1.** For (P, Q) = TT, TF, FT, FF the value of P → Q is T, F, T, T, so (P → Q) → P is T, T, F, F. It is a contingency. The column equals the column of P, so (P → Q) → P ≡ P.
+
+**2.** See the table in section 7.2: both columns read T, F, T, T.
+
+**3.** Let B = buy, K = the current phone breaks, M = a new model is announced, C = the contract is up. Reading 1: B ↔ ((K ∨ M) ∧ C). Reading 2: B ↔ (K ∨ (M ∧ C)). They differ when the phone breaks and the contract is still running (K = T, C = F): reading 1 says no new phone, reading 2 says buy one. The precedence rules of section 3 pick reading 2 for the *formula* K ∨ M ∧ C, but English has no such rule, so ask.
+
+**4.** (P ∧ Q) ∨ (P ∧ ¬Q) ≡ P ∧ (Q ∨ ¬Q) [distributive, backwards] ≡ P ∧ T [excluded middle] ≡ P [identity].
+
+**5.** ¬((r ∨ s) ∧ ¬u) ≡ ¬(r ∨ s) ∨ u ≡ (¬r ∧ ¬s) ∨ u: "it is dry, or I have an umbrella". As an implication: (r ∨ s) → u.
+
+</details>
+
+---
+
+## Practice: change one assumption
+
+Try each one before you open the answer. Each answer names the step that earns the credit.
+
+**Problem 1.1** **Predict first, then change one word.** The rule is: "If the alarm is armed and a door or window is open, the siren sounds." The siren sounds. What do you know? Now the rule becomes: "The siren sounds **if and only if** the alarm is armed and a door or window is open." What do you know now?
+
+<details>
+<summary>Worked answer</summary>
+
+*First rule:* nothing about doors, windows or the alarm. The siren may have other reasons. *Second rule:* the alarm is armed, and a door or a window is open (or both). *The step that earns the credit:* naming the direction you use. From "siren" you go against the arrow of the first rule, and only the second rule has an arrow that way.
+
+</details>
+
+**Problem 1.2** Show that P → (Q → R) and (P ∧ Q) → R are equivalent. **Then move the brackets:** is (P → Q) → R also equivalent to them?
+
+<details>
+<summary>Worked answer</summary>
+
+*Equivalent:* P → (Q → R) ≡ ¬P ∨ (¬Q ∨ R) ≡ (¬P ∨ ¬Q) ∨ R ≡ ¬(P ∧ Q) ∨ R ≡ (P ∧ Q) → R. *Not equivalent:* take P, Q, R all false. P → (Q → R) is true, because P is false. (P → Q) → R is true → false, so false. *Credit:* one concrete row with both values written out.
+
+</details>
+
+---
+
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "If P then Q" also says "if Q then P". | That is the converse, a different claim. Admins have access; paid users may have it too. |
+| "If P then Q" is false when P is false. | It is true. The rule promised something only for the case P. An unused promise is not broken. |
+| "P or Q" means exactly one of them. | In logic ∨ allows both. "Exactly one" is XOR. |
+| "Only admins get in" means "admins get in". | It means "got in ⇒ admin". An admin may still be refused. |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Proposition** | a statement that is true or false |
+| **Implication P → Q** | false only when P is true and Q is false |
+| **Contrapositive** | ¬Q → ¬P, equivalent to P → Q |
+| **Converse** | Q → P, not equivalent to P → Q |
+| **Tautology** | true in every row |
+| **Logical equivalence ≡** | same value in every row |
+
+## Self-test
+
+Answer first, then open the answers.
+
+1. P is false and Q is false. What is P → Q?
+2. Negate "the cache is warm and the query is fast" in plain words.
+3. Rule: "if a build fails, a mail is sent." No mail was sent. What follows?
+4. Same rule. A mail was sent. What follows?
+5. How many rows does a table with 5 letters have, and why?
+6. Someone says P → Q and ¬P → ¬Q are equivalent. Refute it with one row.
+
+<details>
+<summary>Answers with reasons</summary>
+
+1. True. The only row that breaks P → Q is P true, Q false.
+2. "The cache is not warm, or the query is not fast." De Morgan turns "and" into "or". Saying "neither … nor" would claim too much.
+3. If the rule was followed, the build did not fail (contrapositive).
+4. Nothing about the build. Mails may be sent for other reasons (that would be the converse).
+5. 2⁵ = 32: two choices for each letter.
+6. P false, Q true: P → Q is true, ¬P → ¬Q is true → false, so false.
+
+</details>
+
+**The chapter on one page.**
+
+- To **prove** an equivalence: all rows, or a chain of laws.
+- To **refute** it: one row.
+- A rule P → Q gives you Q from P, and ¬P from ¬Q. Nothing else.
 
 ---
 
@@ -587,9 +726,11 @@ PRACTICAL VALUE:
 - **Chapter 02 — Predicate Logic:** introduces ∀ (for all) and ∃ (exists), which extend propositional logic to statements about collections.
 - **Chapter 03 — Proof Techniques:** uses propositional logic to formalize what makes an argument valid.
 - **Chapter 04 — Induction:** builds on `P → Q` reasoning to prove infinite chains of facts.
-- `06_OOP_Design/01_OOPS_Principles.md` — every `if/else` in code is propositional logic; understanding equivalences makes refactoring conditions trivial.
+- `06_OOP_Design/01_OOPS_Principles.md` — every `if/else` in code is propositional logic; equivalences tell you which refactorings keep the meaning.
 - `08_SQL/05_Queries_SELECT_WHERE.md` — `WHERE` clauses are propositional formulas with NULL adding three-valued logic.
 - `03_Algorithms/A1_Correctness_Proofs.md` — loop invariants are propositional statements about program state.
+
+**Next:** [Chapter 02 Predicate Logic & Quantifiers](02_Predicate_Logic_Quantifiers.md)
 
 ---
 

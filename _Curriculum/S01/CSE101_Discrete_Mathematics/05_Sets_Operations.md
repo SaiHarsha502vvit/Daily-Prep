@@ -4,6 +4,34 @@
 
 ---
 
+| | |
+| --- | --- |
+| **Why this matters** | Search filters, permissions and query results are all collections that you unite, intersect and subtract. The laws of sets tell you which rewrites keep the result the same. |
+| **What you can do afterwards** | (1) tell ∈ from ⊆; (2) prove A = B by two inclusions; (3) prove \|P(A)\| = 2ⁿ by induction; (4) use and prove inclusion–exclusion for two and three sets; (5) refute a false set law with small sets; (6) say where SQL tables differ from sets |
+| **You need** | [Chapter 01](01_Propositional_Logic.md): ∧, ∨, ¬. [Chapter 02](02_Predicate_Logic_Quantifiers.md): ∀. [Chapter 04](04_Induction_Variants.md): induction (for the power set). |
+| **Time and route** | About 3 hours reading, 3 hours practice. Core: everything up to the algebra of sets, and the proof template near the end. |
+| **Verified on** | Laws checked on all subsets of small universes with Python 3.13; the proofs are in the text. Graded practice: [Lab 3](labs/LAB3_Relations_And_Functions.md). |
+
+## Before you start
+
+- **"Arbitrary x".** A statement about sets is a statement about every element ([Chapter 02](02_Predicate_Logic_Quantifiers.md)).
+- **De Morgan.** ¬(P ∧ Q) ≡ ¬P ∨ ¬Q. It returns here with ∩ and ∪.
+
+## The big picture
+
+A set is fixed by one question: is x in it, yes or no? Every operation on sets is a logical operation on these answers. So every law of sets is a law of logic about "x ∈ A" and "x ∈ B".
+
+```mermaid
+flowchart LR
+    S["Set operation"] -->|"ask: is x in it?"| L["Logic about x in A, x in B"]
+    L -->|"truth table or laws"| E["Same answer for every x"]
+    E -->|"two inclusions"| Q["The sets are equal"]
+```
+
+**How to read this diagram.** Use this path whenever a set equation looks doubtful. Take an arbitrary x, translate, use Chapter 01, translate back.
+
+---
+
 ## The Problem Sets Solve
 
 Suppose you're writing a permissions system. A user has roles: `{admin, editor}`. Another user has roles: `{editor, viewer}`.
@@ -22,7 +50,7 @@ You're already thinking in sets. You just don't have the notation to make these 
 
 A **set** is an unordered collection of distinct objects. Two things:
 1. **Unordered** — `{1, 2, 3}` and `{3, 1, 2}` are the same set.
-2. **Distinct** — `{1, 1, 2}` is not a valid set; it collapses to `{1, 2}`.
+2. **Distinct** — an element is in the set or not; there is no "twice". If you write `{1, 1, 2}`, you have written the set `{1, 2}` in a clumsy way.
 
 (When you need order: use a sequence/list. When you need duplicates: use a multiset/bag. Sets are the sharp-edged version — none of that.)
 
@@ -175,6 +203,8 @@ Without specifying U, the complement is undefined. "Everything that isn't a dog"
 
 **Why 2ⁿ?** For each element, you make a binary choice: include it or exclude it. n elements = n binary choices = 2ⁿ possible combinations. This is the same reason a bit string of length n encodes 2ⁿ values.
 
+**The proof by induction on n.** *Base* n = 0: the only subset of ∅ is ∅ itself, and 2⁰ = 1. ✓ *Step:* let A have n + 1 elements and pick one of them, x. Sort the subsets of A into two heaps: those without x and those with x. The heap without x holds exactly the subsets of A \ {x}, and there are 2ⁿ of them by the hypothesis. Adding x turns each of them into a different subset with x, and every subset with x arises this way. So the second heap has 2ⁿ members too, and together 2ⁿ + 2ⁿ = 2ⁿ⁺¹. ✓ ∎
+
 ```
 A = {1, 2, 3}
 
@@ -218,7 +248,7 @@ A × B = {
 
 **Key property:** Order matters in pairs. (red, S) ≠ (S, red). This is why it's called an **ordered** pair.
 
-**Extension to n-tuples:** A × B × C = triples (a, b, c). A database table with 3 typed columns is a subset of (ColumnType1) × (ColumnType2) × (ColumnType3). Each row is one n-tuple.
+**Extension to n-tuples:** A × B × C = triples (a, b, c). A database table with 3 typed columns and a key is a subset of (ColumnType1) × (ColumnType2) × (ColumnType3). Each row is one n-tuple. (Without a key, SQL allows the same row twice. Then it is not a set but a multiset.)
 
 **|A × B|** = |A| × |B|. (Multiplication rule — same one from combinatorics Chapter 08.)
 
@@ -235,18 +265,29 @@ You saw De Morgan's laws for logic in Chapter 01. Sets have the exact same laws:
 
 This is not coincidence. Sets ARE logic: membership in a set is a predicate (x ∈ A is either true or false), and set operations ARE logical connectives applied to those predicates.
 
-**Visual check for (A ∩ B)ᶜ = Aᶜ ∪ Bᶜ:**
+**Proof of (A ∩ B)ᶜ = Aᶜ ∪ Bᶜ.** Take an arbitrary x in the universe U and follow it, one step per line:
 
-```
-Draw a Venn diagram with two overlapping circles A and B, universe U.
+| step | why |
+|---|---|
+| x ∈ (A ∩ B)ᶜ | start |
+| ⇔ ¬(x ∈ A ∩ B) | definition of complement |
+| ⇔ ¬(x ∈ A ∧ x ∈ B) | definition of ∩ |
+| ⇔ x ∉ A ∨ x ∉ B | De Morgan for logic (Chapter 01) |
+| ⇔ x ∈ Aᶜ ∨ x ∈ Bᶜ | definition of complement |
+| ⇔ x ∈ Aᶜ ∪ Bᶜ | definition of ∪ |
 
-(A ∩ B)ᶜ = everything EXCEPT the intersection = the outside + the A-only region + the B-only region.
+Every line is an "if and only if", so both sets contain the same x. ∎
 
-Aᶜ ∪ Bᶜ = (outside + B-only + outside) ∪ (outside + A-only + outside)
-         = outside + A-only + B-only
+**A picture of the same thing with four people.** U = {Ana, Ben, Cem, Dia}, A = {Ana, Ben}, B = {Ben, Cem}.
 
-Same region. ✓
-```
+| person | in A? | in B? | in A ∩ B? | in (A ∩ B)ᶜ? | in Aᶜ ∪ Bᶜ? |
+|---|---|---|---|---|---|
+| Ana | yes | no | no | **yes** | **yes** |
+| Ben | yes | yes | yes | **no** | **no** |
+| Cem | no | yes | no | **yes** | **yes** |
+| Dia | no | no | no | **yes** | **yes** |
+
+Each person stands for one of the four possible combinations of "in A" and "in B". There is no fifth combination. That is why a table over the four *combinations* proves the law for all sets, while a table of one example normally proves nothing.
 
 ---
 
@@ -267,7 +308,7 @@ These are provable from definitions, but useful to know cold:
 | A ∪ (B ∩ C) = (A ∪ B) ∩ (A ∪ C) | Distributivity |
 | (Aᶜ)ᶜ = A | Double complement |
 | A ∪ Aᶜ = U | Complement law |
-| A ∩ Aᶜ = ∅ | Contradiction law |
+| A ∩ Aᶜ = ∅ | Complement law |
 
 **How to prove any identity:** Either use element-chasing (pick x, show it's in the left iff it's in the right) or convert to logical form (replace ∈ with predicates, ∪ with ∨, ∩ with ∧, complement with ¬) and apply propositional logic equivalences.
 
@@ -315,7 +356,7 @@ INTERSECT                     -- A ∩ B
 SELECT role FROM user_b;
 
 SELECT role FROM user_a
-EXCEPT                        -- A \ B
+EXCEPT                        -- A \ B (called MINUS in older Oracle versions)
 SELECT role FROM user_b;
 ```
 
@@ -331,6 +372,8 @@ For **finite** sets A and B:
 
 This is the **Inclusion-Exclusion Principle** for two sets. Subtract the intersection because it gets counted twice.
 
+**Proof.** Split A ∪ B into three parts that do not overlap: A \ B, A ∩ B and B \ A. For disjoint parts sizes add up, so |A ∪ B| = |A \ B| + |A ∩ B| + |B \ A|. In the same way |A| = |A \ B| + |A ∩ B| and |B| = |B \ A| + |A ∩ B|. Adding the last two gives |A| + |B| = |A ∪ B| + |A ∩ B|. Move |A ∩ B| to the other side. ∎
+
 ```
 |{1,2,3}| + |{3,4,5}| - |{3}| = 3 + 3 - 1 = 5
 {1,2,3} ∪ {3,4,5} = {1,2,3,4,5} → size 5 ✓
@@ -342,7 +385,7 @@ This is the **Inclusion-Exclusion Principle** for two sets. Subtract the interse
 
 |A ∪ B ∪ C| = |A| + |B| + |C| − |A ∩ B| − |A ∩ C| − |B ∩ C| + |A ∩ B ∩ C|
 
-Add individuals, subtract pairwise overlaps (overcorrected), add back triple overlap.
+Add individuals, subtract pairwise overlaps (overcorrected), add back triple overlap. To convince yourself, take one element that lies in exactly k of the three sets and count how often the right side counts it. k = 1: 1. k = 2: 2 − 1 = 1. k = 3: 3 − 3 + 1 = 1. Every element of the union is counted exactly once, so the right side is its size. ∎
 
 ---
 
@@ -385,8 +428,9 @@ Apply inclusion-exclusion:
 
 VERIFICATION INTUITION:
   If there were no overlaps: 120+80+35 = 235 (too many — people counted multiple times)
-  Subtract pairwise overlaps: −50−25−20 = −95 (overcorrect — triple-overlap removed 3 times)
-  Add back triple: +15 (correction — was removed once too many)
+  Subtract pairwise overlaps: −50−25−20 = −95. Somebody with all three
+  permissions was counted 3 times and is now removed 3 times: counted 0 times.
+  Add back triple: +15, so these people are counted once, like everybody else.
   = 155 ✓
 
 ─────────────────────────────────────────────────────────
@@ -452,7 +496,7 @@ TAKEAWAY:
 
 ---
 
-## Common Mistakes
+## Common mistakes and misconceptions
 
 **Mistake 1: Confusing ∈ and ⊆**
 - `{1} ∈ {{1}, {2}}` — {1} is an *element* of that set ✓
@@ -490,18 +534,122 @@ Let x ∈ A ∩ Bᶜ. Then x ∈ A and x ∈ Bᶜ, so x ∈ A and x ∉ B → x 
 
 Therefore A \ B = A ∩ Bᶜ. ∎
 
-This tells you: **set difference is intersection with the complement**. That's not a definition — it's a provable equivalence, and it's how databases translate `EXCEPT` to its execution plan.
+This tells you: **set difference is intersection with the complement**.
+
+**A second example: prove A ∩ (B ∪ C) = (A ∩ B) ∪ (A ∩ C).**
+
+*⊆:* Let x ∈ A ∩ (B ∪ C). Then x ∈ A, and x ∈ B or x ∈ C. *Case x ∈ B:* then x ∈ A ∩ B. *Case x ∈ C:* then x ∈ A ∩ C. In both cases x ∈ (A ∩ B) ∪ (A ∩ C). ✓
+
+*⊇:* Let x ∈ (A ∩ B) ∪ (A ∩ C). *Case x ∈ A ∩ B:* then x ∈ A and x ∈ B, so x ∈ B ∪ C. *Case x ∈ A ∩ C:* then x ∈ A and x ∈ C, so x ∈ B ∪ C. In both cases x ∈ A ∩ (B ∪ C). ✓ ∎
+
+**What people mix up.** Showing only one direction proves ⊆, not =. And an equation that holds for one choice of A, B, C is an example, not a proof. The claim "A \ (B \ C) = (A \ B) \ C" holds for many small examples and is false: take A = C = {1} and B = ∅. Then the left side is {1} and the right side is ∅.
+
+---
+
+## Practice problems
+
+Try each one before you open the answer. Each answer names the step that earns the credit.
+
+**Problem 5.1** Prove A \ (B ∪ C) = (A \ B) ∩ (A \ C).
+
+<details>
+<summary>Worked answer</summary>
+
+x ∈ A \ (B ∪ C) ⇔ x ∈ A and not (x ∈ B or x ∈ C) ⇔ x ∈ A and x ∉ B and x ∉ C [De Morgan] ⇔ (x ∈ A and x ∉ B) and (x ∈ A and x ∉ C) [x ∈ A written twice] ⇔ x ∈ (A \ B) ∩ (A \ C). ∎ *Credit:* the De Morgan step, where "or" becomes "and".
+
+</details>
+
+**Problem 5.2** **Predict first:** is P(A) ∪ P(B) = P(A ∪ B)? **Then replace ∪ by ∩ everywhere.**
+
+<details>
+<summary>Worked answer</summary>
+
+*With ∪: no.* A = {1}, B = {2}: the set {1, 2} is in P(A ∪ B), but it is a subset of neither A nor B. *With ∩: yes.* X ∈ P(A) ∩ P(B) ⇔ X ⊆ A and X ⊆ B ⇔ every element of X is in A and in B ⇔ X ⊆ A ∩ B ⇔ X ∈ P(A ∩ B). ∎ *Credit:* noticing that the elements of a power set are sets, and naming them X.
+
+</details>
+
+**Problem 5.3** How many of the numbers 1 to 1,000 are divisible by none of 2, 3, 5?
+
+<details>
+<summary>Worked answer</summary>
+
+Divisible by 2: 500, by 3: 333, by 5: 200. By 6: 166, by 10: 100, by 15: 66. By 30: 33. At least one: 1033 − 332 + 33 = 734. None: 1000 − 734 = **266**. *Credit:* "divisible by 2 and by 3" is "divisible by 6", and rounding down everywhere.
+
+</details>
+
+**Problem 5.4** |A × B| = |B × A| always holds. When is A × B = B × A?
+
+<details>
+<summary>Worked answer</summary>
+
+If A = B, or if one of them is empty (then both products are ∅). No other case: let both be non-empty and A × B = B × A. Take a ∈ A and some b ∈ B. Then (a, b) ∈ A × B = B × A, so a ∈ B. So A ⊆ B, and by symmetry B ⊆ A. ∎ *Credit:* the empty case, and using that an element b exists.
+
+</details>
+
+---
+
+## More common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| {1} ∈ {1, 2}. | 1 ∈ {1, 2} and {1} ⊆ {1, 2}. The set {1} is not one of the two elements. |
+| ∅ is an element of every set. | ∅ is a *subset* of every set. It is an element only where somebody put it. |
+| A \ B = B \ A. | A = {1, 2}, B = {2, 3}: the results are {1} and {3}. |
+| A SQL result is a set. | It may contain the same row several times. `UNION` removes duplicates, `UNION ALL` does not. |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **x ∈ A** | x is an element of A |
+| **A ⊆ B** | every element of A is in B |
+| **Power set P(A)** | the set of all subsets of A; 2ⁿ members for \|A\| = n |
+| **A × B** | all pairs (a, b) with a ∈ A and b ∈ B |
+| **Complement Aᶜ** | everything in the agreed universe U that is not in A |
+| **Double inclusion** | the proof of A = B by A ⊆ B and B ⊆ A |
+
+## Self-test
+
+Answer first, then open the answers.
+
+1. List P({a, b}).
+2. |A| = 20, |B| = 15, |A ∪ B| = 28. How large is A ∩ B?
+3. Is A ∪ (B ∩ C) = (A ∪ B) ∩ C?
+4. You want to show X ⊆ Y. What is the first line?
+5. How many elements has {1, 2} × ∅?
+6. Is {∅} empty?
+
+<details>
+<summary>Answers with reasons</summary>
+
+1. ∅, {a}, {b}, {a, b}: 2² = 4 sets.
+2. 20 + 15 − 28 = 7.
+3. No. A = {1}, B = C = ∅: left {1}, right ∅.
+4. "Let x ∈ X." The last line is "so x ∈ Y".
+5. None. There is no second component to choose: 2 · 0 = 0.
+6. No, it has one element, the empty set. An empty box in a box: the outer box is not empty.
+
+</details>
+
+**The chapter on one page.**
+
+- ∈ asks about one object, ⊆ about all elements.
+- Equality: two inclusions.
+- Refute a law with sets of size 0, 1 or 2.
+- |A ∪ B| = |A| + |B| − |A ∩ B|.
 
 ---
 
 ## Connections
 
 - **Chapter 06 — Relations:** A binary relation on A is a *subset of A × A*. Everything about relations is built on Cartesian products.
-- **Chapter 07 — Functions:** A function f : A → B is a special subset of A × B (a relation with no two pairs sharing the same left element). Functions are sets.
+- **Chapter 07 — Functions:** A function f : A → B is a special subset of A × B (a relation in which every element of A is the left element of exactly one pair). Functions are sets.
 - **Chapter 08 — Counting:** Inclusion-exclusion generalizes to n sets. Power set size (2ⁿ) is the first exponential you'll prove by induction.
 - **Chapter 09 — Pigeonhole:** Pigeonhole is about mapping a set of n+1 items into n "boxes" (another set). Sets and cardinality make the statement precise.
-- `02_Data_Structures/` — Every data structure is a set with structure added. A BST is a set of keys with an ordering and shape constraint. A hash set is a set with O(1) membership test.
-- `08_SQL/` — SQL is set algebra. SELECT is projection (picking columns), WHERE is filtering (subsetting), JOIN is Cartesian product then filter.
+- `02_Data_Structures/` — Every data structure is a set with structure added. A BST is a set of keys with an ordering and shape constraint. A hash set is a set with a membership test that takes O(1) time on average.
+- `08_SQL/` — SQL's meaning is built from these operations: WHERE keeps a subset of the rows, SELECT picks columns, and an inner JOIN means "Cartesian product, then filter" (the database computes it in cheaper ways). One difference to remember: a SQL table or result may contain the same row twice, so it is a *multiset*. `UNION`, `INTERSECT` and `EXCEPT` remove duplicates; a plain SELECT does not.
+
+**Next:** [Chapter 06 Relations & Properties](06_Relations_Properties.md)
 
 ---
 
