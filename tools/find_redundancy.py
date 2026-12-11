@@ -8,6 +8,11 @@
   3. SAME TOPIC, different homes: files in different folders whose names share the same topic tokens (e.g. "Docker",
      "Kafka", "Git"), listed for a human to decide which one is canonical.
 
+Before writing about a topic, look for what the repo already has:
+
+  4. TOPIC: python tools/find_redundancy.py --topic hash table   lists the files whose name or headings use those words,
+     the best first, with their size and the matching headings. Read them, then extend or link, instead of writing again.
+
 Usage:  python tools/find_redundancy.py [folder ...]          (default: whole repo)
         python tools/find_redundancy.py --md out.md           (also write a Markdown report)
 It is a FINDER: it reports where to look. Deciding the canonical home and replacing the copy with a link is a human step.
@@ -72,8 +77,31 @@ def parse(path):
     return text, paras, codes
 
 
+def find_topic(words):
+    """Files whose name or headings contain the words: the ones that use them as a phrase first, then by heading hits."""
+    words = [w.lower() for w in words]
+    found = []
+    for f in files([ROOT]):
+        text = open(f, encoding="utf-8", errors="ignore").read()
+        name = os.path.basename(f).lower().replace("_", " ")
+        heads = [h.strip() for h in re.findall(r"^#{1,4} (.+)$", text, re.M)]
+        hits = [h for h in heads if any(w in h.lower() for w in words)]
+        used = {w for w in words if w in name or any(w in h.lower() for h in heads)}
+        if len(used) == len(words) and (hits or all(w in name for w in words)):
+            phrase = " ".join(words)
+            together = sum(phrase in h.lower() for h in heads) + 3 * (phrase in name)
+            found.append((-len(used), -together, -(len(hits) + 3 * sum(w in name for w in words)), f, len(text.split()), hits))
+    for *_, f, size, hits in sorted(found)[:30]:
+        print("%6d words  %s" % (size, os.path.relpath(f, ROOT).replace("\\", "/")))
+        for h in hits[:3]:
+            print("               # " + h[:90])
+    print("%d file(s) use all of: %s" % (len(found), " ".join(words)))
+
+
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--topic"]:
+        return find_topic(args[1:])
     md_out = None
     if "--md" in args:
         k = args.index("--md"); md_out = args[k + 1]; del args[k:k + 2]
