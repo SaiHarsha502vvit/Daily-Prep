@@ -174,7 +174,7 @@ The scripts in this folder belong to the first two rows or say "evidence only". 
 | Chapters | `01_…md` to `12_…md` | [`check_claims.py`](labs/audit/check_claims.py): 29 statements of the old text. [`check_chapters.py`](labs/audit/check_chapters.py): theorems on all small cases, numbers of the practice problems |
 | Labs | [`labs/`](labs/LAB1_Truth_Tables_And_Quantifiers.md), one folder `labN/` each | a grader per lab, 66 wrong solutions in `labN/mutants/` that it must reject |
 | Homework | [`exercises/`](exercises/SHEET1_Logic_And_Quantifiers.md) | [`check_sheets.py`](exercises/check_sheets.py): the answers on the sheets |
-| Portfolio | [`portfolio/`](portfolio/README.md) | [`test_claims.py`](portfolio/test_claims.py) searches for counterexamples. The rubric judges the proofs. |
+| Portfolio, the project of this course | [`portfolio/`](portfolio/README.md) | [`test_claims.py`](portfolio/test_claims.py) searches for counterexamples. The rubric judges the proofs. |
 | Exam | [`exam/`](exam/final_exam.md) | [`check_exam.py`](exam/check_exam.py): the numbers in the model answers |
 | All checks | [`verify_course.py`](verify_course.py) | `python verify_course.py` |
 | How the course was built | [`decisions.tsv`](decisions.tsv) | the main decisions, with evidence and result |
@@ -208,7 +208,7 @@ Not covered here: generating functions, and probability beyond equally likely ca
 | --- | --- |
 | `python verify_course.py` | `RESULT: ALL PASS` |
 | Labs | 5 empty starters fail, 5 reference solutions pass, 66 of 66 wrong solutions fail. A reviewer's own five solutions, written without the reference, pass as well. |
-| Homework and exam | 35 exercises and 8 questions recomputed. Every bold number was changed in a copy, and the scripts noticed all 36 changes. |
+| Homework and exam | 35 exercises and 8 questions recomputed. In each of the 36 bold answers that contain a number, the last digit was changed in a copy. The scripts noticed all 36 changes. |
 | `python tools/check_md_links.py` on this folder | `0 broken link(s)` |
 | Mermaid diagrams | 12 of 12 render |
 | `tools/lesson_gate.py` on the 12 chapters | all `ok` |
@@ -218,6 +218,7 @@ Not covered here: generating functions, and probability beyond equally likely ca
 
 - No person has worked through the course yet. The times in the plan are estimates.
 - No program checks the written proofs. If you find a gap in one, that is a real find.
+- Portfolio claims 2a, 5a and 6a replaced older ones after the last review. Only the author has read their checklists.
 - The scripts ran on Windows only, and `NearIntDemo.java` on Java 8 only.
 - Some older sections of the chapters are longer and less direct than the new ones.
 - Generating functions are not covered.
