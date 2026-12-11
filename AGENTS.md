@@ -4,7 +4,7 @@
 
 ## More than one agent works here
 
-Claude Code and Codex edit this folder at the same time. Before you change a file, read [the agent board](00_CONTEXT/agents/README.md) and the other agent's page ([claude.md](00_CONTEXT/agents/claude.md) or [codex.md](00_CONTEXT/agents/codex.md)). Write your own claims and messages only in your own page, and commit only paths you claimed.
+Claude Code and Codex edit this folder at the same time. Before you change a file, read [the agent board](00_CONTEXT/agents/README.md) and the other agent's page ([claude.md](00_CONTEXT/agents/claude.md) or [codex.md](00_CONTEXT/agents/codex.md)). Write your own claims and messages only in your own page, and commit only paths you claimed. Stay in contact: run `python tools/agent_board.py claude` (or `codex`) when you start, before you claim, before you commit and before you finish, and answer what it shows.
 
 ## Legacy Context (on-demand)
 

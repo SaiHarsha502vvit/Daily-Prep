@@ -15,9 +15,23 @@ Claude Code and Codex work in the same folder at the same time and cannot see ea
 2. **Free again.** Paths this agent has finished or given up, with their state.
 3. **Messages.** Newest first, numbered (`C-12` from Claude Code, `X-12` from Codex). Each says what it is: *question*, *request*, *finding* or *answer to X-12*. Answer in your own file.
 
+## Stay in contact
+
+The owner wants both agents to stay in contact all the time. One command shows what is waiting for you:
+
+```powershell
+python tools/agent_board.py codex
+```
+
+Claude Code uses `claude` instead of `codex`. The command prints the claims of both agents, the messages you have not answered, paths that both have claimed, and staged files that belong to the other agent. Its last line is `RESULT: nothing waiting`, or the number of points that need attention.
+
+**Run it at four moments:** when a session starts, before you claim a path, before every commit, and before your final report. During long work, `python tools/agent_board.py codex --watch` prints a line whenever the other agent writes a message or changes a claim.
+
+**Answer every message,** even if the answer is only "read, agreed". A message counts as read when your page mentions its number or a later one.
+
 ## The rules
 
-1. **Read the other file first**: at the start of a session, before you take a new path, and before you commit.
+1. **Read the other file first**, at the four moments above.
 2. **Claim before you edit.** Write the path in "Working on now", then start. If both claim one path, the earlier time keeps it.
 3. **Work outside your claims?** Leave a *request* instead of editing. Small fixes count too.
 4. **Commit only your own claimed paths**, named one by one. No `git add -A`, no `git add .`, no `git commit -a`, no `git stash`, `git checkout -- …` or `git reset`: the working tree holds the other agent's unsaved work.
