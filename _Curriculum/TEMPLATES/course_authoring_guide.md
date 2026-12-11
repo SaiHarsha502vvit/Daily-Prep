@@ -47,6 +47,29 @@ How to write a course artifact (lecture, lab, exercise sheet, project, exam) so 
    **Never pack several new ideas into one paragraph.** If a paragraph introduces more than one term in bold, split it. Raw program output is evidence, not explanation: turn it into a table the reader can read, and keep the command so that it can be repeated.
 8. **Save early.** Save the file as soon as its outline exists and re-save after every section; usage limits stop agents mid-task and only saved work survives.
 
+## The lesson standard
+
+Every lesson must also meet [LEARNING_DOC_STANDARD.md](LEARNING_DOC_STANDARD.md), the standard the owner of this repository set on 2026-12-11. Rule 7 says how one section is written; the standard says what the whole page must contain. Where the two overlap, the stricter one counts. In this repository its parts have fixed names, so that a reader finds them on every page:
+
+| Part of the page | Name to use | What goes in |
+| --- | --- | --- |
+| Header table | **Why this matters** | one or two sentences with the real problem |
+| Header table | **What you can do afterwards** | abilities somebody could watch (explain, trace, calculate, predict, diagnose) |
+| Header table | **Time and route** | core path, deep dives and practice, each with minutes, naming the sections |
+| Header table | **Verified on** | versions, and which examples were run |
+| Before section 1 | `## Before you start` | the two to five earlier ideas this page really uses, each with a one-line reminder and a link |
+| Before section 1 | `## The big picture` | five to eight plain sentences, one map (Mermaid, with labelled arrows and "How to read this diagram"), where this fits, and the questions the page answers |
+| Where it applies | `Deep dive` in the heading | proofs, edge cases and history that a first reader may skip; the core path must make sense without them |
+| After the lesson | `## Common misconceptions` | the tempting wrong idea, and what is true |
+| After the lesson | `## Key terms` | one line each, with the section that teaches it |
+| After the lesson | `## Self-test` | six to eight questions from recall to transfer, at least one aimed at a misconception, answers with reasons in one `<details>` block |
+
+Further points that are easy to forget: say what a teaching model leaves out (for example "counts page reads, ignores the processor and the cache"); put the assumption beside the formula; introduce the symbols in a small table when there are more than three; recompute worked numbers by hand, because program output does not prove an explanation; label output that was not run as *illustrative*.
+
+**Do not fill in a form.** A part that teaches nothing on this page (a history section, a decision table, a deep dive) is left out. The recap must not repeat the lesson. A page that fails a critical check is marked **Draft / Needs review**, never finished.
+
+`python tools/lesson_gate.py PAGE.md` finds parts that are missing. It cannot tell whether an explanation is good or true; that is the job of the second reader.
+
 ## Lecture
 
 - Header table: learning outcomes (observable verbs: derive, compute, prove, choose, explain why), prerequisites (programme IDs or lecture numbers), reading, time, verified-on.
@@ -79,6 +102,7 @@ How to write a course artifact (lecture, lab, exercise sheet, project, exam) so 
 ```bash
 cd tools/mermaid-check && node check.mjs ../../<course folder>     # 0 failed, 0 without an explanation
 python tools/check_md_links.py <course folder>                       # relative links and #anchors resolve
+python tools/lesson_gate.py <lecture page>                           # every part of the lesson standard is there
 python3 labs/labN/check_labN.py labs/labN/labN_student.py            # the starter must FAIL
 ```
 

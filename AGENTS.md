@@ -2,6 +2,10 @@
 
 **Start here:** [\_Curriculum/00_AGENT_START.md](_Curriculum/00_AGENT_START.md) — lean start sequence with semester map, folder roles, editing rules, and context update commands.
 
+## More than one agent works here
+
+Claude Code and Codex edit this folder at the same time. Before you change a file, read [the agent board](00_CONTEXT/agents/README.md) and the other agent's page ([claude.md](00_CONTEXT/agents/claude.md) or [codex.md](00_CONTEXT/agents/codex.md)). Write your own claims and messages only in your own page, and commit only paths you claimed.
+
 ## Legacy Context (on-demand)
 
 The full agent context lives in `00_CONTEXT/`. Read these only when needed:
