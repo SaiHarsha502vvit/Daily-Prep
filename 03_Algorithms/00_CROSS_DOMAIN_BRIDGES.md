@@ -90,13 +90,13 @@ EXPLAIN SELECT * FROM orders o JOIN customers c ON o.customer_id = c.id;
 
 **Algorithm**: Standard hashing maps key → bucket via `hash(key) % n`. Consistent hashing maps both keys and servers to a ring of positions; each key is owned by the nearest server clockwise.
 
-**Production system**: Memcached, Redis Cluster, Amazon DynamoDB, Cassandra.
+**Production system**: many Memcached client libraries, Amazon's Dynamo, Cassandra. Redis Cluster solves the same problem in another way: it has a fixed number of 16,384 slots, `slot = CRC16(key) mod 16384`, and moves whole slots between servers ([specification](https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/)).
 
-**Exact mechanism**: With n servers, adding one server in consistent hashing reassigns only ~1/n fraction of keys. With standard modulo hashing, adding one server reassigns ~(n-1)/n of all keys → cache stampede → all traffic hits the database simultaneously.
+**Exact mechanism**: When a cluster grows from n to n + 1 servers, consistent hashing moves only about 1/(n + 1) of the keys, the share of the new server. With modulo hashing about n/(n + 1) of all keys get another server → cache stampede → all traffic hits the database simultaneously.
 
-**Failure if broken**: standard modulo hashing used for cache sharding → any server add/remove invalidates ~83% of cache keys (for n=6) → simultaneous miss storm → database overload → cascading failure. This is the "cache avalanche" production pattern.
+**Failure if broken**: standard modulo hashing used for cache sharding → going from 5 to 6 servers, or back, moves 83% of the cache keys → simultaneous miss storm → database overload → cascading failure. This is the "cache avalanche" production pattern.
 
-**What to remember**: hash table = O(1) lookup; consistent hash = O(1) lookup + O(1/n) resharding cost. The birthday paradox (~√n keys needed for first collision in n-bucket table) is the mathematical reason load factor > 0.75 degrades to O(n).
+**What to remember**: modulo hashing moves almost everything when the number of servers changes; consistent hashing moves only one server's share. The price is the lookup: finding the owner on a ring with P points is a binary search, O(log P).
 
 ---
 

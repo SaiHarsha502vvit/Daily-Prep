@@ -190,7 +190,7 @@ tree.subMap("apple","cherry"); // {apple=1, banana=2} (exclusive end)
 // ❌ Not thread-safe — concurrent updates can corrupt HashMap
 Map<String, Integer> sharedMap = new HashMap<>();
 
-// ✅ Thread-safe — concurrent segment locking, reads without locking
+// ✅ Thread-safe — a writer locks one bucket, reads take no lock
 Map<String, Integer> safe = new ConcurrentHashMap<>();
 safe.put("key", 1);
 safe.computeIfAbsent("key2", k -> expensiveCompute(k)); // atomic
@@ -207,7 +207,7 @@ java.util.Map (interface)
 │   └── LinkedHashMap         ← insertion-ordered or access-ordered
 ├── TreeMap                   ← sorted by key, O(log n), R-B tree
 └── concurrent
-    └── ConcurrentHashMap     ← thread-safe, segment locking
+    └── ConcurrentHashMap     ← thread-safe, locks one bucket
 ```
 
 ---

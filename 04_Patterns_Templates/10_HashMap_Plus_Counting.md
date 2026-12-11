@@ -109,7 +109,7 @@ So subarrays that start at index 0 are counted (their earlier prefix is the empt
 
 - **Default initial capacity 16 with high load factor 0.75 causes resize storms** — If you pre-insert millions of entries without specifying initial capacity, HashMap resizes multiple times (each resize is O(n)). Detection: profile memory allocations; frequent resize shows as GC pressure.
 
-- **Hash collision DoS attack (use SHA-256 keyed hash, not String.hashCode)** — String.hashCode() in Java is deterministic and vulnerable to algorithmic complexity attacks. An attacker can craft inputs that all hash to the same bucket, degrading O(1) to O(n). Detection: use `HashMap` with randomized hash seed (Java 7u7+) or use `ConcurrentHashMap`.
+- **Keys chosen by an attacker (hash flooding)** — `String.hashCode()` is fixed and public, so an attacker can send many strings with the same hash code. Java's `HashMap` has no random seed; it turns crowded buckets into trees, which keeps lookups at O(log n) for `Comparable` keys such as `String`. Also limit how many keys one request may send. More: [what breaks a hash table](../02_Data_Structures/01e_HashTable/03_university_level_addendum_hash_tables_as.md#6-what-breaks-a-hash-table).
 
 **Production Selection Heuristic:** Use HashMap for single-threaded lookup problems; use ConcurrentHashMap for any concurrent access; specify initial capacity for large datasets to avoid resize storms.
 

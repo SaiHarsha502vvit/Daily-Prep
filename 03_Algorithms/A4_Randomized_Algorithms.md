@@ -437,9 +437,9 @@ More precisely: the expected time of the best randomized algorithm (against the 
 
 ### HashDoS — A Real-World Attack
 
-In 2011, researchers demonstrated that PHP, Python, Ruby, Java (before 7u6), and ASP.NET all used non-randomized hash functions. An attacker could craft HTTP POST parameters with keys that all hash to the same bucket in the server's hash map. Parsing 100,000 such keys took minutes instead of milliseconds — effectively a single-request DoS attack.
+In December 2011 researchers showed that PHP, Python, Ruby, Java and others hashed strings with a function that everybody knows ([oCERT-2011-003](https://ocert.org/advisories/ocert-2011-003.html)). An attacker could send one HTTP request with many parameter names that all fall into the same bucket. Inserting n such keys costs about n²/2 comparisons: 5 billion for 100,000 keys, instead of about 100,000.
 
-Fix: **Randomize the hash seed per process startup.** Python 3.3+, Java 7u6+, Ruby 1.9+ all use random hash seeds by default. This is universal hashing in practice — the adversary can't know the seed, so they can't target specific buckets.
+Fix: **Draw a random hash seed when the process starts.** CPython does this for strings. It is the idea of universal hashing: an attacker who does not know the seed cannot choose the bucket. **Java decided differently:** `String.hashCode()` is fixed, and `HashMap` has no seed (checked in the source of JDK 8 and 21). It turns crowded buckets into trees, which limits a lookup to O(log n) if the keys are `Comparable`.
 
 ---
 
@@ -636,9 +636,9 @@ where H_n is the n-th harmonic number ≈ ln n. **QED.**
 
 ## When It Breaks — Randomized Algorithms
 
-**1. PRNG seed attacks (HashDoS)** — Java's `HashMap` (pre-JDK 8) used `hashCode()` without randomization. Adversaries could craft inputs where all keys hash to the same bucket: O(n^2) lookup per query. Fix: JDK 8+ uses hash-seed randomization and treeifies long chains (to O(log n) per bucket). Lesson: randomness must be secret from the adversary.
+**1. An attacker who can predict the choices** — a hash table with a known, fixed hash function has inputs that put all keys in one bucket: O(n) per lookup and O(n²) for n insertions. A secret random seed removes these inputs. Java's `HashMap` has no seed and limits the damage with trees instead (see HashDoS above). Lesson: randomness helps against an attacker only if it stays secret.
 
-**2. Birthday paradox undersizing** — choosing a Bloom filter with m bits without accounting for the birthday threshold. For n elements and k hash functions, the expected number of collisions starts growing rapidly once n/m > 1/(k ln 2). Rule: m ≥ 10n for k=7 gives ~1% FP rate; halving m quadruples the FP rate.
+**2. A Bloom filter that is too small** — the false-positive rate depends on the bits per element, m/n. With 10 bits per element and k = 7 hash functions it is about 0.8%. With half the memory, 5 bits per element, it is 9.2% at best (k = 3), and 13.8% if you keep k = 7. Halving the memory makes the rate 11 to 17 times worse here, so calculate m before you build the filter.
 
 **3. Bad random number generator** — `Math.random()` (backed by `Random`) is a linear congruential generator: period 2^48, not cryptographically secure, predictable from 2 outputs. Never use it for security tokens, shuffles that must be unpredictable, or randomized algorithms where the adversary controls input. Use `SecureRandom` for security; `ThreadLocalRandom` for throughput.
 

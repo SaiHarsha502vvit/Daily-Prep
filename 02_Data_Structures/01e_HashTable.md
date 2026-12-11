@@ -98,9 +98,9 @@ This chapter is split into focused pages so each topic can be read on its own. R
 
 | # | Page | What is inside | Lines |
 | --- | --- | --- | --- |
-| 1 | [COMPLETE UNDERSTANDING — The WHY Before the WHAT](01e_HashTable/01_complete_understanding_the_why_before_the.md) | COMPLETE UNDERSTANDING — The WHY Before the… · University Proof Corner · Nature & Behavior | 292 |
-| 2 | [Implementation WITHOUT Collections](01e_HashTable/02_implementation_without_collections.md) | Implementation WITHOUT Collections · LeetCode → Real-World Connection · Interview Patterns — The 5 HashMap Techniques… · Quick Problem Walkthrough: Subarray Sum… · Full Problem Set — HashMap / HashTable · … | 488 |
-| 3 | [University-Level Addendum — Hash Tables as Formal Theory](01e_HashTable/03_university_level_addendum_hash_tables_as.md) | University-Level Addendum — Hash Tables as… | 432 |
+| 1 | [COMPLETE UNDERSTANDING — The WHY Before the WHAT](01e_HashTable/01_complete_understanding_the_why_before_the.md) | COMPLETE UNDERSTANDING — The WHY Before the… · University Proof Corner · Nature & Behavior | 287 |
+| 2 | [Implementation WITHOUT Collections](01e_HashTable/02_implementation_without_collections.md) | Implementation WITHOUT Collections · LeetCode → Real-World Connection · Interview Patterns — The 5 HashMap Techniques… · Quick Problem Walkthrough: Subarray Sum… · Full Problem Set — HashMap / HashTable · … | 480 |
+| 3 | [University-Level Addendum — Hash Tables as Formal Theory](01e_HashTable/03_university_level_addendum_hash_tables_as.md) | The first collision · what the load factor does · the cost of growing · what Java really does · what breaks a table · exam problems | 389 |
 
 ## Reality Check
 

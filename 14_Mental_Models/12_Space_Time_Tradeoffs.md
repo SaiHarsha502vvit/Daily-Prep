@@ -271,17 +271,11 @@ If follow-up asks for O(1) space:
 3. Implement a warm-up script: before taking production traffic, send representative traffic for 5-10 minutes to trigger JIT compilation of all hot paths.
 4. Use `-XX:+TieredCompilation` (default in Java 8+) and monitor `CompilationStatistics` — if a method exceeds the `遲` compile threshold before it's compiled, increase the threshold for that specific method.
 
-### Failure Mode 3: Hash Collision DOS — Known String Flooding
+### Failure Mode 3: The Hash Table's Speed Was Bought With an Assumption
 
-**What goes wrong**: An attacker sends requests with keys crafted to collide in the same HashMap bucket (e.g., all keys hash to index 0). The HashMap degrades from O(1) to O(n) per lookup. At 50,000 QPS, a single HashMap lookup taking O(n) (n=1000 entries) = 1000 operations × 50,000 QPS = 50 million CPU cycles/sec. CPU saturates, all requests back up, service is unavailable.
+**What goes wrong**: A hash table spends memory to get O(1) lookups, but only for keys that spread over the buckets. If an attacker chooses the keys, all of them can fall into one bucket. The memory is spent, and the lookups are O(n) again.
 
-**Cost**: Service unavailability for all users. Used in CVE-2011-4858 (Apache Tomcat hash collision DOS), CVE-2012-2739, and multiple Node.js incidents.
-
-**Debug workflow**:
-1. Use `MapMaker` with `STRONG` hashing disabled and `String` hash seeds derived from `SecureRandom`, or use `ConcurrentHashMap` with `MURMUR3` hash (Java 8+).
-2. Enable rate limiting per client IP and per API key — block clients sending many requests with colliding key patterns.
-3. Monitor HashMap bucket chain lengths in telemetry: if p99 bucket size exceeds threshold, switch to a tree-based fallback (`java.util.HashMap` switches to red-black tree at >8 entries in a bucket since Java 8).
-4. Use `java.security.SecureRandom` to seed per-process hash randomization: prevents pre-computation of colliding keys by attackers.
+**What to do**: limit the number of keys per request. Java's `HashMap` and `ConcurrentHashMap` limit the damage with trees for `Comparable` keys; they have no hash seed. How the attack works and what else helps: [what breaks a hash table](../02_Data_Structures/01e_HashTable/03_university_level_addendum_hash_tables_as.md#6-what-breaks-a-hash-table).
 
 ### Failure Mode 4: Bloom Filter False Positive — Edge Case Data Leaked to Wrong Users
 
@@ -293,15 +287,15 @@ If follow-up asks for O(1) space:
 1. Never use Bloom filter for authorization checks where false positives cause security violations. Use Bloom filter only for non-security decisions (e.g., "should I check the DB cache?").
 2. Bound false positive rate precisely: use `m = -n * ln(p) / (ln(2)^2)` where `p` = desired false positive rate. For n=1M users and p=0.01, m ≈ 9.6M bits = 1.2 MB. Verify this formula in code comments.
 3. Monitor false positive rate in production telemetry: if observed false positive rate exceeds designed rate (e.g., due to hash function degradation), alert and increase filter size.
-4. For security-sensitive use cases, use a counting Bloom filter with delete capability, or replace with a deterministic Cuckoo filter which has guaranteed false-positive bounds.
+4. For security-sensitive use cases, use an exact structure, for example a hash set or the database. Counting Bloom filters and cuckoo filters add deletion, but they still give false positives.
 
 ### Modern Production Tools
 
 - **Intel VTune Profiler**: Identify false sharing and cache-line contention at the CPU level. Shows `Memory Bound` metric and `Cache Hits` breakdown per thread.
 - **JDK Mission Control (JMC) + Flight Recorder**: Record JVM compilation and warm-up events. Identify which methods are compiled late and contribute to cold-start latency.
 - **`@Contended` annotation (Java 8+)**: Prevents false sharing for annotated fields by padding to cache line boundaries. Use for all hot counter fields in concurrent data structures.
-- **SipHash**: Cryptographically secure hash function that prevents hash collision DOS attacks. Python dict uses it; for Java, wrap HashMap with `Collections.synchronizedMap` using SipHash seed.
-- **Cuckoo Filter / XOR Filter**: Deterministic alternatives to Bloom filter with guaranteed false-positive bounds — use for high-security membership checks where Bloom filter false positives are unacceptable.
+- **SipHash**: A fast hash function with a secret key. CPython uses a function of this family for strings. Java's `HashMap` does not use it; you would need your own key class or a library.
+- **Cuckoo Filter / XOR Filter**: Alternatives to the Bloom filter. They also give false positives, with a rate that you choose, so they are no replacement for an exact check.
 
 ## Conceptual Depth & Topical Breadth
 

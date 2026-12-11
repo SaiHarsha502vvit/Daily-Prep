@@ -296,7 +296,7 @@ The `mid = (lo + hi) / 2` integer overflow bug was reported by **Joshua Bloch (G
 
 ### 2011 — HashDoS Attack
 
-Researchers demonstrated that non-randomized hash seeds in Python, Java, PHP, Ruby allowed adversarial string inputs to degrade HashMap from O(1) to O(n) — causing denial-of-service. Major runtimes responded with randomised hashing or other mitigations (for example, Java 8 added tree bins, which bound the damage to O(log n) per bucket).
+Researchers demonstrated that hash functions without a secret seed in Python, Java, PHP and Ruby allowed adversarial strings to slow a lookup from O(1) to O(n) — causing denial-of-service. Major runtimes responded with randomised hashing or other mitigations (for example, Java 8 added tree bins, which bound a lookup to O(log n) for `Comparable` keys).
 - **See**: [A4 — Randomized Algorithms](A4_Randomized_Algorithms.md), [01e — Hash Tables](../02_Data_Structures/01e_HashTable.md)
 
 ### 2014 — Java 8: HashMap Treeification

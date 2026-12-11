@@ -30,7 +30,7 @@ public class MyHashMap {
 
     // HASH FUNCTION
     private int hash(int key) {
-        return Math.abs(key) % capacity;
+        return Math.floorMod(key, capacity);  // never negative. Math.abs(Integer.MIN_VALUE) is negative!
     }
 
     // PUT - O(1) average
@@ -172,9 +172,9 @@ for (Map.Entry<Integer, String> e : map.entrySet()) {
 ```
 
 > [!TIP]
-> **Fix:** Use the iterator's own `remove()`: `Iterator<Map.Entry<Integer, String>> it = map.entrySet().iterator(); while (it.hasNext()) { it.remove(); }`. Or use `ConcurrentHashMap` which supports safe concurrent iteration.
+> **Fix:** Use the iterator's own `remove()`: `while (it.hasNext()) { if (isOld(it.next())) it.remove(); }`, or shorter `map.entrySet().removeIf(e -> isOld(e))`. `ConcurrentHashMap` allows changes during the loop.
 
-**Debugging:** `jstack <pid>` will show the `ConcurrentModificationException` stack trace pointing to the failing loop.
+**Debugging:** the stack trace of the exception names the line of the loop. Often no second thread is involved.
 
 ---
 
@@ -281,6 +281,12 @@ for (int i = 0; i < nums.length; i++) {
 }
 ```
 
+| Approach | Time | Extra space | Remark |
+| --- | --- | --- | --- |
+| Compare every pair | O(n²) | O(1) | Simple, good for small arrays |
+| Sort, then two pointers | O(n log n) | O(n) for value and index pairs | Sorting alone loses the original positions |
+| Hash table | O(n) on average | O(n) | One question "have I seen X?" per element |
+
 ### Pattern 3: Grouping/Bucketing
 
 **Use for:** "Group anagrams", "Group by category", "Bucket sort"
@@ -295,6 +301,8 @@ for (String word : words) {
 }
 // "eat", "tea", "ate" → all have key "aet" → grouped together
 ```
+
+**Cost** for n words with at most L letters: O(n · L log L), because every word is sorted once. Comparing every pair of words instead needs about n²/2 comparisons.
 
 ### Pattern 4: Prefix Sum + HashMap
 
@@ -366,8 +374,6 @@ Map stores element → last seen index (or frequency in window). When window is 
 
 ---
 
----
-
 🔬 **Section Challenge — ⚡ Quick Problem Walkthrough: Subarray Sum Equals K**
 
 **Challenge 1 (Reasoning):** In the prefix sum approach, you initialize the map with `prefixCount.put(0, 1)`. Why is this necessary? What case does it handle that would be missed otherwise?
@@ -433,8 +439,6 @@ It handles subarrays that start at index 0. When `prefix[j] - K = 0`, it means t
 
 ---
 
----
-
 ## ✅ You Know Hash Tables — Now Practice! (JIT Study Path)
 
 **Step 1 — Basic Problems (Warm Up):**
@@ -469,7 +473,7 @@ It handles subarrays that start at index 0. When `prefix[j] - K = 0`, it means t
 - **Git object store** = HashMap of SHA hash → file content (content-addressable storage)
 - **Database indexes** = Hash index for exact lookups (B-Tree for range queries)
 - **Java's HashMap** uses chaining (since Java 8 a long bin becomes a tree); `IdentityHashMap` uses linear probing
-- **Redis** is essentially a distributed HashMap — all its data structures are hash-based
+- **Redis** finds its keys with a hash table. The values can have other structures, for example lists and sorted sets
 
 ---
 

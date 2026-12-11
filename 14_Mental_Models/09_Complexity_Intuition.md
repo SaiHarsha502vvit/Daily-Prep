@@ -553,17 +553,18 @@ For SPACE complexity:
 2. Benchmark the actual constant: measure lookup time for your specific data size (n=100, n=1000, n=10000) in your production environment, not synthetic test.
 3. Use `perf` to count cache misses (`perf stat -e cache-misses,cache-references`): high cache miss rate on a HashMap reveals that the constant "O(1)" is actually expensive.
 
-### Failure Mode 2: Hash Collision DOS — Birthday Attack on Hash Maps
+### Failure Mode 2: "O(1) on average" With Keys Chosen by an Attacker
 
-**What goes wrong**: An attacker sends requests with crafted keys designed to collide in the same hash bucket (e.g., all keys with the same hash value). The server's HashMap degrades from O(1) to O(n) per lookup because every lookup must traverse the collision chain. At high QPS, this causes CPU saturation and service unavailability.
+**What goes wrong**: The average holds for keys that spread over the buckets. An attacker sends keys that all fall into one bucket, and each lookup has to walk through them: O(n) instead of O(1), and O(n²) for n insertions. This is called hash flooding or HashDoS ([oCERT-2011-003](https://ocert.org/advisories/ocert-2011-003.html), December 2011).
 
-**Cost**: Service degradation or unavailability for all users when a single malicious request pattern saturates CPU. High-profile attacks exploited this in Node.js `hashmap` libraries (2011) and Java `HashMap` (CVE-2011-4858).
+**Cost**: One request with many crafted parameter names can keep a CPU core busy.
 
-**Debug workflow**:
-1. Use SipHash or a cryptographically secure hash function for HashMap keys from untrusted input (Enable `java.security SecureRandom` for hash seed, or use `MapMaker` with `concurrencyLevel`).
-2. Add rate limiting on requests with similar key patterns — detect and block clients sending keys that share hash values.
-3. Monitor HashMap bucket chain lengths in production telemetry: if p99 bucket depth exceeds a threshold (e.g., >10 entries), alert and switch to a tree-based fallback.
-4. Use `java.util.Collections.synchronizedMap` or `ConcurrentHashMap` with the `MURMUR3` hash seeds that change per JVM restart to prevent precomputation.
+**What to do**:
+1. Limit the number of keys (parameters, headers, JSON fields) in one request.
+2. Know what your language does. CPython uses a random hash seed. Java has no seed; its `HashMap` turns crowded buckets into trees, so lookups stay O(log n) if the keys are `Comparable`.
+3. In your own hash table, draw the hash function at random when the program starts.
+
+Details: [what breaks a hash table](../02_Data_Structures/01e_HashTable/03_university_level_addendum_hash_tables_as.md#6-what-breaks-a-hash-table).
 
 ### Failure Mode 3: Amortized O(1) Means Worst-Case O(n) Surprise
 

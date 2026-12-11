@@ -110,17 +110,17 @@ for (Map.Entry<Integer, Integer> entry : map.entrySet()) {
 map.forEach((key, value) -> System.out.println(key + " -> " + value));
 ```
 
-**Challenge 1 (Design):** `ConcurrentHashMap` uses lock striping on 16 segments (JDK 7) instead of a single global lock. What's the performance trade-off vs `Hashtable` and vs JDK 8's CAS-based approach?
+**Challenge 1 (Design):** How does `ConcurrentHashMap` let several threads write at the same time? Compare one lock for the whole map (`Hashtable`), 16 locked segments (JDK 7), and the design since JDK 8.
 
 <details><summary>Answer</summary>
 
 **Single lock (Hashtable)**: One `synchronized` block guards all buckets. Throughput = 1 thread at a time. Simple but bottlenecks under concurrency.
 
-**Lock striping (JDK 7 CHM, 16 segments)**: Each segment locks independently. Up to 16 threads operate in parallel if they touch different segments. `size()` and `clear()` must lock ALL segments → O(16) = O(1) but with high contention cost.
+**Lock striping (JDK 7, 16 segments by default)**: the map is split into segments, each with its own lock. Up to 16 threads can write at the same time if they touch different segments.
 
-**CAS-based (JDK 8+)**: Fine-grained per-bucket locking replaced by `Unsafe.compareAndSwap`. No lock for read-heavy operations. For write-heavy: still uses synchronized on individual buckets when CAS fails (high contention → fallback). `size()` is estimated, not precise, avoiding full-lock scans.
+**One bucket at a time (since JDK 8)**: a writer puts the first entry of an *empty* bucket in place with compare-and-set (CAS), without a lock. If the bucket already has entries, it locks the first entry of this bucket with `synchronized`. Reads take no lock. `mappingCount()` and `size()` add up counters, so while other threads write, the result is only an estimate.
 
-Trade-off summary: Lock striping → more parallelism, less contention. CAS → lowest overhead for low-contention writes, but complex retry logic. Always benchmark with realistic concurrency levels before choosing.
+**Trade-off:** more and smaller locks mean that writers wait less often, but operations on the whole map become harder. That is why the size is only an estimate.
 
 </details>
 
@@ -643,18 +643,17 @@ Therefore: get/put/remove = O(log n) guaranteed
 
 **Why O(log N) guaranteed**: Unlike a plain BST which can degrade to O(N) with sorted input, the RB-tree re-balances on every insertion/deletion, keeping height proportional to log₂(N). This is why `TreeMap.ceilingKey()` and range queries (`subMap`) are always O(log N).
 
-### ConcurrentHashMap Invariant (JDK 7 / lock-striped design)
+### ConcurrentHashMap Invariant (JDK 8 and later)
 
 ```
-16 segments by default (concurrencyLevel = 16)
-Each segment behaves like a mini HashMap with its own lock
-Segment[i] owns bucket range: i to i+capacity-1 (mod 16)
-Operations targeting different segments: no contention — parallel
-Operations targeting same segment: serialized by segment lock
-Resize per-segment: independent of other segments
+put(key, value) when the bucket is empty:   CAS the new node into the array, no lock
+put(key, value) when the bucket has nodes:  synchronized (first node of the bucket)
+get(key):                                   no lock, volatile reads
+two writers in different buckets:           neither waits for the other
+two writers in the same bucket:             one after the other
 ```
 
-**Why lock striping beats one lock**: Full synchronization (Hashtable) makes all operations sequential → 1 thread at a time. Lock striping allows up to 16 concurrent operations on different segments. Trade-off: operations spanning multiple segments (e.g., `size()`) require acquiring all segment locks (expensive). JDK 8 replaced this with CAS-based approach for finer granularity.
+**Why this beats one lock**: with one lock (`Hashtable`), only one thread at a time can use the map. Here two writers normally wait for each other only if they need the same bucket. While the table grows, a writer may have to wait or help with the move. JDK 7 stood in between, with 16 locked segments by default. You will still meet that design, called lock striping, in books and interviews.
 
 ---
 

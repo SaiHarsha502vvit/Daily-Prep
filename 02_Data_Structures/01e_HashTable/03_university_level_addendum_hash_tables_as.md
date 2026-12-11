@@ -3,438 +3,386 @@
 > **Navigation**: [← Implementation WITHOUT Collections](02_implementation_without_collections.md) | [Chapter overview](../01e_HashTable.md)
 > Page 3 of 3 in **Hash Tables**
 
+| | |
+| --- | --- |
+| **Why this matters** | "A hash table is O(1)" is true only under conditions. When a service gets slow or an entry disappears, you have to know which condition was broken. |
+| **What you can do afterwards** | (1) compute when the first collision comes, and say why that has nothing to do with the number 0.75; (2) say what the load factor limits and what it does not limit; (3) count what growing a table costs; (4) name the rules that a key must obey, and predict what happens when one is broken; (5) choose a map and justify the choice |
+| **You need** | [Page 1](01_complete_understanding_the_why_before_the.md) (buckets, chains, `hashCode`) and [page 2](02_implementation_without_collections.md) (the code of a small table) |
+| **Time and route** | About 2.5 hours. Core path: sections 1, 2, 4 and 5. Deep dives: sections 3 and 8. Practice: the predictions on the way, section 9 and the self-test. The proofs are in the course lectures [L04](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L04_Hashing_Chaining_And_Universal_Hashing.md) and [L05](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L05_Open_Addressing_Probing_And_Deletion.md). |
+| **Verified on** | JDK 1.8.0_211, 17 and 21 on Windows 11. [`HashFacts.java`](HashFacts.java) prints the tables of sections 1, 2, 3, 5 and 8. All three JDKs print the same. In the folder of this page: `mkdir out`, then `javac -encoding UTF-8 -d out HashFacts.java`, then for example `java -cp out HashFacts first`. You can delete `out` afterwards. |
 
-> **Purpose:** This addendum elevates the chapter to MIT/KTH/ETH rigor. The body already has a strong invariants section; this addendum formalizes the constraint-first decision framework, derives the O(1) average-case complexity rigorously, and enumerates collision-driven failure modes with their root causes.
+## Before you start
 
-## Hash Table Invariants — Full Formal Statement
+- **Bucket, chain, collision.** The hash function sends each key to one of m buckets. Keys in the same bucket form a chain. Two different keys in one bucket are a collision.
+- **Load factor.** α = n/m, the number of keys divided by the number of buckets. 12 keys in 16 buckets give α = 0.75.
+- **Probability of "and".** If the second key misses the first with chance 7/8, and the third then misses both with chance 6/8, all three are apart with chance 7/8 · 6/8.
 
-The body of this chapter lists 4 invariants. The complete formal statement, with violations and consequences:
+## The big picture
 
-| Invariant | Statement | Violation Consequence | Common Cause |
-|---|---|---|---|
-| **H1 — Load factor threshold** | `size / capacity ≤ DEFAULT_LOAD_FACTOR` (Java: 0.75) | O(n) lookup instead of O(1); resize storm | Forgetting to size initial capacity |
-| **H2 — Hash uniformity** | For uniform hashing, P(hash(k) = i) = 1/capacity for all buckets i | O(n) lookup in worst case | Pathological keys (e.g., strings with same hash prefix) |
-| **H3 — Rehashing trigger** | When size > capacity × load_factor, grow by 2× and rehash | Inconsistent state; lost entries | Custom implementation missing the trigger |
-| **H4 — Hash code contract** | `equals(k1, k2) ⟹ hashCode(k1) == hashCode(k2)` | Equal keys lookup wrong bucket; lost entries | Forgetting to override `hashCode` when overriding `equals` |
-| **H5 — Key immutability** | A key's `hashCode` must not change while in the map | Lookup returns wrong bucket after mutation | Mutable keys (e.g., `StringBuilder`, custom POJOs) |
-| **H6 — Bucket head integrity** | First node in bucket is reachable from bucket array | Lost entries; NPE on lookup | Direct mutation of internal arrays (impossible in Java but possible in C++) |
-| **H7 — Tree threshold (Java 8+)** | When bucket length ≥ 8, convert to red-black tree | O(n) bucket traversal instead of O(log n) | Using pre-Java-8 design |
+People ask three different questions about collisions and often mix up the answers.
 
-The `HashMap` class in Java enforces H1, H3, H7 automatically. H4 and H5 are programmer responsibility — the compiler does not check them.
-
-### Formal Proof Sketch — H2 (Uniform Hashing ⟹ O(1) Average Lookup)
-
-```
-Theorem: Under uniform hashing, the expected number of probes for a successful lookup is O(1 + α) where α = load factor.
-
-Proof:
-  Let X = number of probes to find a key k.
-  For each existing key k' ≠ k, P(k' hashes to same bucket as k) = 1/capacity.
-  By linearity of expectation, E[X] = 1 + (size - 1) / capacity
-                                          ≈ 1 + α for α ≪ capacity
-
-For α = 0.75 (Java default), E[X] ≈ 1.75 — about 2 probes per successful lookup.
-For α approaching 1 (degenerate), E[X] approaches 2.
-For α → ∞ without resize, E[X] = O(α) = O(n).
+```mermaid
+flowchart LR
+    T["n keys in m buckets"] --> A["Will any two keys collide?"]
+    T --> B["How long is a chain on average?"]
+    T --> C["How long can the longest chain be?"]
+    A --> A1["More likely than not from about 1.18·√m keys"]
+    B --> B1["n/m, the load factor. Growing the table keeps it small"]
+    C --> C1["Up to n, if the hash function is bad or an attacker knows it"]
 ```
 
-This is why the load factor threshold (H1) is critical: keep α ≤ 0.75 and lookup is effectively O(1). Let α grow and lookup degrades to O(n).
-
-## 🔄 Brute Force → Optimal: Hash Table Motivation
-
-> **The university way**: before presenting a data structure, show why naive solutions fail. The hash table earns its existence by solving a real problem that O(n²) cannot.
-
-### Problem: Two Sum (the canonical hash-table problem)
-
-**Given**: array `nums` of n integers and a target value. Find two indices i, j such that `nums[i] + nums[j] == target`.
-
-**Brute force — O(n²)**:
-```java
-// For every pair (i, j), check if they sum to target
-for (int i = 0; i < n; i++)
-    for (int j = i+1; j < n; j++)
-        if (nums[i] + nums[j] == target) return new int[]{i, j};
-```
-- Time: O(n²) — checking every pair.
-- Space: O(1) — no extra storage.
-- **Failure at scale**: n = 10⁶ elements → 5×10¹¹ iterations → infeasible.
-
-**The insight**: For each element x, we don't need to scan all other elements for `target - x`. We just need to know if `target - x` EXISTS. Existence queries → hash table.
-
-**Optimal — O(n)**:
-```java
-Map<Integer, Integer> seen = new HashMap<>();
-for (int i = 0; i < n; i++) {
-    int complement = target - nums[i];
-    if (seen.containsKey(complement)) return new int[]{seen.get(complement), i};
-    seen.put(nums[i], i);
-}
-```
-- Time: O(n) — one pass, O(1) lookup per element.
-- Space: O(n) — at most n entries in the map.
-
-**The O(n²) → O(n) journey**:
-
-| Approach | Time | Space | Bottleneck removed |
-|----------|------|-------|--------------------|
-| Brute force (nested loop) | O(n²) | O(1) | None — checks all pairs |
-| Sort + two-pointer | O(n log n) | O(1) | Comparisons, but no index preservation |
-| **Hash table** | **O(n)** | O(n) | Existential lookup: O(n) → O(1) |
-
-**Rule**: use a hash table when you're doing repeated "does X exist?" or "how many times have I seen X?" queries that would otherwise require scanning.
+**How to read this diagram.** Each row is one question with its answer. The load factor appears only in the middle row. It cannot prevent collisions (top row), and it gives no guarantee for the longest chain (bottom row).
 
 ---
 
-### Problem: Frequency Count / Group Anagrams
+## 1. When does the first collision come?
 
-**Brute force — O(n² × L)** (L = string length):
-```java
-// For each string, compare with every other string to find anagram groups
-for (int i = 0; i < n; i++)
-    for (int j = i+1; j < n; j++)
-        if (isAnagram(strs[i], strs[j])) // ... group them
-```
+**The situation.** A table has 1,024 buckets and a good hash function: every bucket is equally likely for every key. You insert one key after another.
 
-**Optimal — O(n × L log L)**:
-```java
-Map<String, List<String>> map = new HashMap<>();
-for (String s : strs) {
-    char[] chars = s.toCharArray(); Arrays.sort(chars);
-    String key = new String(chars);       // sorted chars = canonical key
-    map.computeIfAbsent(key, k -> new ArrayList<>()).add(s);
-}
-```
-**Insight**: Two strings are anagrams iff their sorted character arrays are identical. Sort each string → use it as a hash key → O(1) grouping per string.
+**Predict:** after how many keys is a collision more likely than not? After 512, when the table is half full?
+
+**First by hand, with 8 buckets.** A new key avoids a collision if it lands in a bucket that is still free.
+
+| key | free buckets | chance to hit a free one | chance that all keys so far are apart |
+| --- | --- | --- | --- |
+| 1st | 8 of 8 | 8/8 | 1 |
+| 2nd | 7 of 8 | 7/8 | 0.875 |
+| 3rd | 6 of 8 | 6/8 | 0.875 · 0.75 = 0.656 |
+| 4th | 5 of 8 | 5/8 | 0.656 · 0.625 = 0.410 |
+
+With four keys the chance of a collision is already 1 − 0.410 = 59%, although half of the buckets are empty.
+
+**The rule.** For n keys in m buckets: P(no collision) = (m/m) · ((m−1)/m) · … · ((m−n+1)/m).
+
+**Now 1,024 buckets.** `java -cp out HashFacts first`:
+
+| keys n | load factor n/1024 | chance of at least one collision | the same, 200,000 trials | average number of colliding pairs |
+| --- | --- | --- | --- | --- |
+| 8 | 0.008 | 2.70% | 2.66% | 0.03 |
+| 16 | 0.016 | 11.11% | 10.96% | 0.12 |
+| 32 | 0.031 | 38.70% | 38.74% | 0.48 |
+| 37 | 0.036 | 48.22% | 48.37% | 0.65 |
+| 38 | 0.037 | 50.10% | 50.22% | 0.69 |
+| 46 | 0.045 | 64.16% | 64.27% | 1.01 |
+| 64 | 0.063 | 86.61% | 86.65% | 1.97 |
+| 128 | 0.125 | 99.97% | 99.97% | 7.94 |
+
+**What happened?** 38 keys are enough. At that moment the load factor is 0.037, so more than 96% of the buckets are empty. The last column explains it: 38 keys form 38 · 37/2 = 703 *pairs*, and every pair is a chance to collide. This is the **birthday paradox**: 23 people share a birthday with probability 50.7%, although there are 365 days.
+
+**Four numbers that get mixed up** (m = 1,024):
+
+| number of keys | what it means |
+| --- | --- |
+| √m = 32 | a rule of thumb for the size. The chance is only 38.7% |
+| about 1.18·√m, so 38 | the chance reaches 50% |
+| about √(πm/2) + 0.67, so 40.8 | the first collision comes with this key *on average* |
+| about √(2m), so 45 to 46 | the average number of colliding pairs, n(n − 1)/(2m), reaches 1 |
+
+**In short:** collisions are normal, and they start long before the table is full. A table for changing keys needs a rule for two keys that want the same bucket: a chain, or another slot.
 
 ---
 
-## Constraint-First Decision Framework — Hash Table vs Alternatives
+## 2. What the load factor does, and what it does not do
 
-### Decision Tree
+**The situation.** If collisions start at load 0.037, why does Java wait until 0.75 before it makes the table larger?
+
+**Because one collision is cheap.** A chain of two keys costs one more comparison. What you must prevent is *long* chains, and their average length is exactly n/m.
+
+**Predict:** a table has load factor 0.75. How many of its buckets are empty: 25%, or more?
+
+`java -cp out HashFacts chains` puts random strings into 1,048,576 buckets, with the bucket rule of Java's `HashMap`:
+
+| load factor | empty buckets | length 1 | length 2 | length 3 | length 4 or more | longest chain | comparisons, stored key | comparisons, absent key |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 0.5 | 60.6% | 30.3% | 7.6% | 1.3% | 0.2% | 7 | 1.25 | 0.50 |
+| 0.75 | 47.2% | 35.4% | 13.3% | 3.3% | 0.7% | 7 | 1.37 | 0.75 |
+| 2.0 | 13.6% | 27.0% | 27.1% | 18.0% | 14.3% | 13 | 2.00 | 2.00 |
+| 8.0 | 0.0% | 0.3% | 1.1% | 2.9% | 95.7% | 26 | 5.00 | 8.00 |
+
+**What do you see?**
+
+- At load 0.75 almost **half** of the buckets are empty, not a quarter. The keys do not spread themselves evenly; some buckets get two or three.
+- Searching for an absent key costs α comparisons, because you walk one average chain. Finding a stored key costs about 1 + α/2: the key itself, plus half of the others in its chain ([L04, section 6](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L04_Hashing_Chaining_And_Universal_Hashing.md#6-why-1--α2-the-expected-cost-and-a-measurement) proves both).
+- At load 8 the table still works. It is slower, 5 comparisons for a stored key, and not broken.
+- The cost grows with α and not with n. If the table grows with the keys, α stays below a fixed limit and the average cost stays constant. That is the whole meaning of "O(1) on average".
+
+**What the load factor does not do.** It says nothing about the *longest* chain. Put the eight keys 0, 16, 32, …, 112 into a new `HashMap<Integer, …>`. The table has 16 buckets, so the load is only 0.5, and all eight keys are in **one** bucket, because their last four bits are equal. A small α helps only if the hash function spreads your keys.
+
+**Why 0.75?** It is a compromise between memory and comparisons, not a border where something breaks. The comment in the source of `HashMap` calls it "a good tradeoff between time and space costs". At 0.5 you save 0.12 comparisons per stored key and need half as many buckets again; at 2.0 you save buckets and pay 0.63 comparisons more.
+
+---
+
+## 3. What growing costs
+
+**The situation.** When `size` passes capacity · 0.75, `HashMap` allocates a table twice as large and moves every entry. One `put` then costs n moves. Is that still "O(1)"?
+
+**Count it.** Start with the default 16 buckets and insert n entries. `java -cp out HashFacts grow`:
+
+| entries | doublings | final capacity | entries moved in all doublings | moved per entry |
+| --- | --- | --- | --- | --- |
+| 13 | 1 | 32 | 13 | 1.00 |
+| 100 | 4 | 256 | 184 | 1.84 |
+| 1,000 | 7 | 2,048 | 1,531 | 1.53 |
+| 1,000,000 | 17 | 2,097,152 | 1,572,869 | 1.57 |
+
+**What happened?** The doublings move 13, 25, 49, 97, … entries. Each number is about twice the one before it, so all of them together are only about twice the last one. However large n becomes, a `put` pays for about two moves at most. This is the **amortised** cost, and it is O(1). All n inserts together cost O(n), not O(n log n). (L04 counts one move less per doubling, because its model grows *before* it stores the new entry.) [L04, section 14](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L04_Hashing_Chaining_And_Universal_Hashing.md#14-doubling-or-adding-counting-the-moves) compares doubling with growing by a fixed amount, which is quadratic.
+
+**What "amortised" does not promise.** One unlucky `put` still moves everything. In a program that must answer within a fixed time, that single slow call can matter.
+
+**Avoid the doublings if you know n.** `new HashMap<>(n)` is often not enough. It rounds n up to a power of two, and only 75% of that may be filled: for n = 1,000,000 the table gets 1,048,576 buckets and still doubles once. Use one of these:
+
+```java
+Map<String, Integer> a = new HashMap<>((int) (n / 0.75) + 1);   // every Java version
+Map<String, Integer> b = HashMap.newHashMap(n);                 // works on JDK 21; JDK 17 does not have it
+```
+
+**Memory.** An entry is an object with a header, the stored hash and three references: 32 bytes on a 64-bit JVM with the usual compressed references. The table adds 4 bytes per bucket. After a table has doubled, that gives between 37 and 43 bytes per entry, and measuring the heap gave 36 to 44. The key and value objects come on top.
+
+---
+
+## 4. The rules that must hold
+
+| Rule | Who keeps it | What happens if it is broken |
+| --- | --- | --- |
+| **H1. The load stays bounded:** after every `put`, size ≤ capacity · 0.75 | `HashMap` | Average chains grow with n, and lookups get slower and slower |
+| **H2. The hash spreads the keys:** your keys should not share buckets more often than random ones | You, with `hashCode` | Long chains at a small load factor (section 2) |
+| **H3. After growing, every entry is placed again** with the new capacity | `HashMap`, or you in your own table | Entries sit in buckets where nobody looks |
+| **H4. Equal keys have equal hash codes:** `a.equals(b)` implies `a.hashCode() == b.hashCode()` | You | `get` looks in another bucket and returns `null` |
+| **H5. A key does not change while it is in the map** | You | The entry is still there, but no lookup finds it (section 6) |
+| **H6. Every entry can be reached from its bucket** | `HashMap`, or you in your own table | Lost entries after a wrong `remove` or a wrong pointer |
+
+H4 does not work in the other direction. Different keys may have equal hash codes: `"Aa".hashCode()` and `"BB".hashCode()` are both 2112. That is a collision and not an error.
+
+The compiler checks none of these rules. H2, H4 and H5 are your job.
+
+---
+
+## 5. What Java really does
+
+Many pages on the internet, and earlier versions of this one, describe things that Java does not do. This is what the installed JDKs show.
+
+| Question | Answer | How it was checked |
+| --- | --- | --- |
+| Is `String.hashCode()` random? | **No.** It is the same in every run and every version, because its formula is part of the documentation | `java -cp out HashFacts keys` prints 2112 for `"Aa"` and for `"BB"` on JDK 8, 17 and 21 |
+| Does `HashMap` mix in a secret seed? | **No.** It only computes `h ^ (h >>> 16)` | Source of JDK 8 |
+| What protects it from long chains? | A bucket that would hold more than 8 entries becomes a red-black tree, if the table has at least 64 buckets. A smaller table doubles instead | [L04, section 15](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L04_Hashing_Chaining_And_Universal_Hashing.md#15-case-study-javas-hashmap-on-jdk-8), insert by insert |
+| Does the tree always give O(log n)? | Nearly. The tree is ordered by hash code first, so keys with *different* hash codes are found quickly. Only keys with one and the *same* hash code need a second order: they must be `Comparable`, as `String` is. If they are not, the search may have to visit the whole tree | 4,096 keys in one bucket, not `Comparable`: 1 call of `equals` per lookup with different hash codes, 2,049 with equal ones (JDK 8). See also L04, section 15 |
+| How often does a tree appear by accident? | Almost never. With a good hash function, a bucket gets 9 or more keys about once in 290 million buckets at load 0.5, and about once in 9.5 million at load 0.75 | Poisson formula; the source comment of `HashMap` prints such a table for load 0.5 |
+| Does `ConcurrentHashMap` use 16 lock segments? | **Not since JDK 8.** A writer locks only the first entry of the one bucket that it changes, and readers do not lock | `synchronized (f)` in the source of JDK 8, which calls the old `Segment` class unused |
+
+**Other languages decide differently.** CPython mixes a random seed into string hashes, so `hash("Alice")` changes from run to run.
+
+---
+
+## 6. What breaks a hash table
+
+**One case step by step: a key that changes.** A list is used as a key, and then the list is modified.
+
+```java
+List<Integer> key = Arrays.asList(1, 2, 3);
+map.put(key, "value");      // stored with hash 30817
+key.set(0, 99);             // the same list is now [99, 2, 3], hash 124995
+```
+
+**Predict:** what do `map.get(Arrays.asList(99, 2, 3))` and `map.get(Arrays.asList(1, 2, 3))` return?
+
+<details><summary>Output of <code>java -cp out HashFacts keys</code>, with the reason</summary>
+
+Both return `null`, and the map still has size 1.
+
+- **[99, 2, 3]** has the hash 124995. The entry was stored under 30817, so the lookup does not find a matching hash.
+- **[1, 2, 3]** has the hash 30817 and finds the right entry. But then `equals` compares it with the key in the map, which is now [99, 2, 3]. They are not equal.
+
+The entry can be printed but not found. Only an iteration over the map reaches it.
+
+</details>
+
+**The common failures:**
+
+| What you see | Cause | Rule | What to do |
+| --- | --- | --- | --- |
+| `get` returns `null` for a key that you can see in the printed map | The key changed after `put`, or `equals` was written without `hashCode` | H5, H4 | Use immutable keys (`String`, `Integer`, records with immutable fields). Always write both methods together |
+| Slow lookups for some inputs only | Many keys in one bucket: a `hashCode` that returns a constant, or numbers that share their last bits | H2 | Use all fields of the key (`Objects.hash(...)`). Test: put many real keys into a table and count the chain lengths. With a good hash they look like the table in section 2 |
+| One request keeps a server busy for a long time | An attacker sends many keys with the same hash (**hash flooding**) | H2 | Limit the number of keys per request. Trees help for `String` keys. For your own table, draw the hash function at random ([L04, sections 7 to 12](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L04_Hashing_Chaining_And_Universal_Hashing.md#7-one-fixed-function-has-a-set-of-keys-that-all-collide)) |
+| A pause now and then while a big map is being filled | One `put` doubles the table and moves every entry | none | Create the map with the right capacity (section 3) |
+| `ConcurrentModificationException` in a loop | The loop adds or removes entries while it walks over the map. One thread is enough | none | `map.entrySet().removeIf(...)`, or the iterator's own `remove()` |
+| Lost entries or strange sizes with several threads | `HashMap` is not made for writing from several threads | none | `ConcurrentHashMap`. With `Collections.synchronizedMap` you must hold the map's lock yourself while you loop over it |
+| Out of memory with a load factor far below 0.75 | Many buckets for few entries | none | Keep 0.75 unless you have measured a reason |
+
+**Hash flooding is real.** In December 2011 the advisory [oCERT-2011-003](https://ocert.org/advisories/ocert-2011-003.html) listed PHP (CVE-2011-4885), Apache Tomcat (CVE-2011-4858), Ruby (CVE-2011-4815), the V8 JavaScript engine (CVE-2011-5037) and others. Anyone can make colliding strings for Java: `"AaAa"`, `"AaBB"`, `"BBAa"` and `"BBBB"` all have the same hash code.
+
+---
+
+## 7. Which map for which job?
 
 ```mermaid
 flowchart TD
-    Q0{"lookup by exact key equality?"}
-    Q1{"ordering of keys required (range queries, sorted iteration)?"}
-    Q2{"need worst-case O(1) lookup (not amortized)?"}
-    Q3{"memory budget tight (each entry ≤ 16 bytes overhead)?"}
-    Q4{"need thread-safe?"}
+    Q0{"Do you look up exact keys?"}
+    Q1{"Do you need the keys in sorted order, or ranges?"}
+    Q2{"Must even the slowest lookup be O(1)?"}
+    Q3{"Do several threads write?"}
+    Q4{"Are the keys primitive numbers, and memory is tight?"}
+    Q0 -- NO --> A1["Sorted array or tree: search by order"]
     Q0 -- YES --> Q1
-    Q0 -- NO --> A1["consider sorted array + binary search (O(log n))"]
-    Q1 -- YES --> A2["TreeMap (O(log n)) or sorted array (O(log n) lookup, O(1) range)"]
+    Q1 -- YES --> A2["TreeMap: O(log n), with subMap for ranges"]
     Q1 -- NO --> Q2
-    Q2 -- YES --> A3["perfect hash (if static keys) or cuckoo hash"]
-    Q2 -- NO --> A4["HashMap (amortized O(1))"]
-    Q3 -- YES --> A5["open-addressing hash (e.g., `IntIntOpenHashMap` in fastutil)"]
-    Q3 -- NO --> A6["chained HashMap (Java default)"]
-    Q4 -- YES --> A7["ConcurrentHashMap"]
-    Q4 -- NO --> A8["HashMap"]
-    A4 -. "then decide" .-> Q3
-    A6 -. "then decide" .-> Q4
+    Q2 -- YES --> A3["Perfect hashing for fixed keys, or cuckoo hashing"]
+    Q2 -- NO --> Q3
+    Q3 -- YES --> A7["ConcurrentHashMap"]
+    Q3 -- NO --> Q4
+    Q4 -- YES --> A5["Open addressing without objects, for example Int2IntOpenHashMap of the library fastutil"]
+    Q4 -- NO --> A6["HashMap"]
     classDef ask fill:#cfe8ff,stroke:#1565c0,color:#111
     classDef ans fill:#c8f7c5,stroke:#2e7d32,color:#111
     class Q0,Q1,Q2,Q3,Q4 ask
-    class A1,A2,A3,A4,A5,A6,A7,A8 ans
+    class A1,A2,A3,A5,A6,A7 ans
 ```
 
-**How to read this diagram.** Start at the first blue question and follow the YES / NO edges; the green boxes are the recommended choice.
+**How to read this diagram.** Start at the top and answer one blue question after the other. The first green box that you reach is the choice.
 
-### Decision Table
+| Job | Choice | Why |
+| --- | --- | --- |
+| Count, find duplicates, cache by key | `HashMap` | O(1) on average, and order is not needed |
+| Sorted iteration, "all keys between A and B" | `TreeMap` | O(log n) per operation, O(log n + k) for a range with k results |
+| Cache that forgets the oldest entry | `LinkedHashMap` in access order | A hash table plus a linked list for the order of use |
+| Keys are the constants of an enum | `EnumMap` | An array indexed by the constant, no hashing |
+| Several threads read and write | `ConcurrentHashMap` | One bucket is locked, not the map |
+| Keys spread over several servers | Consistent hashing ([page](../A4_Randomized_Data_Structures/07_consistent_hashing_distributed_hashing_without_r.md)) | Adding a server moves few keys |
 
-| Workload | Best Choice | Why |
-|---|---|---|
-| Caching, deduplication, count-by-key | HashMap | O(1) avg lookup; insert-order not needed |
-| Need sorted iteration, range queries | TreeMap | O(log n) ordered operations |
-| LRU cache | LinkedHashMap (access-order) | HashMap + doubly-LL for eviction order |
-| Multithreaded concurrent access | ConcurrentHashMap | Lock striping; safe publication |
-| Primitive int/int mapping | IntIntMap (Trove, fastutil) | Avoids boxing overhead (24 bytes → 12 bytes) |
-| Static immutable keys (e.g., enum) | EnumMap | O(1) array-backed, no hashing needed |
-| Massive cardinality (10⁹+ keys) | Consistent hash ring | Distributed; avoids full rehash on add |
+**Worked example.** You store users by signup date and ask for "everybody who signed up in the last 7 days".
 
-### Worked Example — Picking HashMap vs TreeMap
-
-**Problem:** Maintain a sorted view of users by signup date; support "users who signed up in the last 7 days" queries.
-
-- **Constraint:** Range query (last 7 days = subMap fromDate to toDate).
-- **HashMap:** Supports exact lookup (`get(userId)`) but not range query (would need to iterate all entries).
-- **TreeMap:** Supports `subMap(from, to)` in O(log n + k) where k is result size.
-- **Choice:** TreeMap. The range query makes the O(log n) cost worthwhile.
-
-**Common mistake:** Use HashMap + sort the entries every time you need a range. This is O(n log n) per query vs TreeMap's O(log n + k).
-
-## When HashMap Breaks — Collision-Driven Failure Modes
-
-### Break 1 — Pathological Key Distribution
-
-**Condition:** Many keys hash to the same bucket (e.g., custom `hashCode` returns constant, or strings all start with same prefix).
-
-> [!CAUTION]
-> **What breaks:** H2 violated → lookup degrades to O(n) per call. A 10⁶-element HashMap with one bucket becomes a linked list of 10⁶ nodes → each lookup is 10⁶ comparisons.
-
-> [!TIP]
-> **Defense:** Use a high-quality hash function (e.g., Java's `String.hashCode()` mixes characters; for custom classes, use `Objects.hash(...)` or `Hashing.murmur3_128()` from Guava). Override `hashCode` for every class used as a key.
-
-### Break 2 — Hash-DoS Attack
-
-**Condition:** An attacker submits keys crafted to collide with each other (e.g., PHP CVE-2011-3414).
-
-> [!CAUTION]
-> **What breaks:** H2 violated → lookup is O(n) per request. A 10⁴-byte request body can cause a 10⁶-bucket HashMap to degenerate to a single bucket → DOS.
-
-> [!TIP]
-> **Defense:** Use a hash function the attacker cannot predict (Java's `String.hashCode` is deterministic; an attacker can craft collisions). For untrusted keys, use a randomized hash (`-XX:+UnlockExperimentalVMOptions -XX:+UseSwitchHasing` in older JVMs; modern JVMs default to murmur3 since Java 7u72).
-
-### Break 3 — Resize Storm
-
-**Condition:** A HashMap is created with default capacity (16) and immediately filled with millions of entries. Each resize doubles capacity and rehashes all entries.
-
-> [!CAUTION]
-> **What breaks:** O(n) work per resize; multiple resizes during fill → O(n log n) total. For n = 10⁶, this is 20 resizes × 10⁶ entries × 2 (insert + rehash) = 40 × 10⁶ operations just for rehashing.
-
-**Invariant violated:** H3 (rehashing trigger). Multiple triggers fire in rapid succession.
-
-> [!TIP]
-> **Defense:** Pre-size the HashMap: `new HashMap<>(expectedSize / 0.75 + 1)` (Java's load-factor-correct sizing formula). For known sizes, this avoids all resizes.
-
-### Break 4 — Mutable Key Hash Code Change
-
-**Condition:** A key's `hashCode` changes while it is in the map (e.g., updating a field on a custom POJO used as a key).
-
-> [!CAUTION]
-> **What breaks:** H5 violated → lookup computes new hash, looks in new bucket, doesn't find the entry → returns null. The entry is still in the map (in the old bucket), unreachable from normal operations.
-
-> [!TIP]
-> **Defense:** Use immutable keys (Java records, Lombok `@Value`, or final fields). Never mutate an object while it is a key in a map.
-
-### Break 5 — Load Factor Misconfiguration
-
-**Condition:** Setting load factor too high (e.g., 1.0 or higher) to save memory.
-
-> [!CAUTION]
-> **What breaks:** H1 violated → lookup degrades from O(1) to O(n). The savings in memory are paid for in latency.
-
-> [!TIP]
-> **Defense:** Use the default 0.75 unless profiling shows memory is the bottleneck. If memory is critical, use a more compact data structure (e.g., `IntIntMap` from fastutil).
-
-### Break 6 — Treeify Threshold Exceeded Without Treeify
-
-**Condition:** A bucket grows beyond 8 entries (Java 8 threshold) but the implementation doesn't treeify.
-
-> [!CAUTION]
-> **What breaks:** O(n) lookup for the unlucky keys that hash to that bucket. Pre-Java-8 HashMaps suffered from this; modern Java 8+ auto-trees.
-
-> [!TIP]
-> **Defense:** Use Java 8+ HashMap. For custom implementations, treeify at bucket length 8 (or use cuckoo hashing from the start).
-
-### Break 7 — Null Key Handling
-
-**Condition:** `HashMap` allows one null key; `Hashtable` and `ConcurrentHashMap` do not. Code that worked with HashMap fails on `Hashtable.put(null, value)`.
-
-> [!CAUTION]
-> **What breaks:** NPE on `Hashtable.put`; `ConcurrentModificationException` on iteration if null key is removed during traversal.
-
-> [!TIP]
-> **Defense:** Don't use null as a key. Use `Optional` or a sentinel object.
-
-### Break 8 — Concurrent Modification (Non-Concurrent Map)
-
-**Condition:** One thread iterates a HashMap while another inserts or deletes.
-
-> [!CAUTION]
-> **What breaks:** `ConcurrentModificationException` is the friendly outcome. Without it (custom impl), iteration may see stale or duplicated entries.
-
-**Invariant violated:** Single-threaded mutation invariant. HashMap is not thread-safe.
-
-> [!TIP]
-> **Defense:** Use `ConcurrentHashMap` for concurrent access. Never wrap a HashMap with `Collections.synchronizedMap` and iterate without external synchronization.
-
-## Edge Cases — Always Check These
-
-| # | Edge Case | What Can Break |
-|---|---|---|
-| 1 | **Empty HashMap** (`size == 0`) | `get()` returns null; check for null vs missing key with `containsKey` |
-| 2 | **Single entry** | `get()` returns the value; iteration order not specified |
-| 3 | **All same key** | Re-insertion updates value; size stays at 1 |
-| 4 | **Null key** | HashMap allows; Hashtable throws NPE; ConcurrentHashMap throws NPE |
-| 5 | **Null value** | `containsKey` vs `get` semantics; can store `HashMap<K, NullObject>` instead |
-| 6 | **Capacity = 1** | All keys collide; lookup is O(n); useless |
-| 7 | **Power-of-two capacity** | Java enforces; `(n - 1) & hash` instead of `n % hash` for speed |
-| 8 | **Integer overflow on size** | At ~2³¹ entries, size overflows; use `Long` for size in custom impl |
-| 9 | **Iteration during resize** | ConcurrentModificationException; do not iterate while resizing |
-| 10 | **Hash collision in `hashCode`** | E.g., `"Aa".hashCode() == "BB".hashCode() == 2112`; not a bug but worth knowing |
-
-## Formal Complexity Proofs — Hash Table Operations
-
-### Average-Case Lookup (Successful)
-
-```
-T_lookup_avg = O(1 + α)
-            ≈ 1 + 0.75 = 1.75 probes for α = 0.75
-
-Proof:
-  Average chain length = α.
-  Average probes for successful lookup = 1 + α/2 (linear probing) or 1 + α (chaining).
-  For Java's HashMap with treeify at 8: O(1 + α/2) for α < 8, O(log α) for α ≥ 8.
-```
-
-### Worst-Case Lookup
-
-```
-T_lookup_worst = O(n)  (pathological key distribution)
-              = O(log n) (Java 8+ with treeify at bucket length 8)
-```
-
-The treeify is the key innovation: it caps the worst case at O(log n) regardless of hash distribution.
-
-### Resize Cost
-
-```
-T_resize(capacity → 2 × capacity) = O(capacity)
-  1. Allocate new array of size 2 × capacity
-  2. For each existing entry: rehash and place in new bucket
-  3. Total: O(capacity) operations
-
-For geometric growth (2×), amortized cost per insert = O(1):
-  Each entry is copied log₂(n) times.
-  Total copies over n inserts = n × log₂(n) / n = log₂(n).
-  Amortized per insert = log₂(n) / n → O(1).
-```
-
-### Memory Overhead
-
-```
-Memory per entry = 48 bytes (Java HashMap default)
-  - Key reference: 4 bytes (compressed oops)
-  - Value reference: 4 bytes
-  - Hash: 4 bytes (cached in Node)
-  - Next pointer: 4 bytes (or left/right/parent/red for tree nodes)
-  - Node object header: 16 bytes (mark word + class word)
-  - Bucket array overhead: amortized 16 bytes per entry at load 0.75
-
-For 10⁶ entries: 48 MB of overhead.
-For 10⁹ entries: 48 GB. Consider disk-backed or compressed alternatives.
-```
-
-### Hash Code Distribution Quality
-
-A good hash function maps N keys to N/capacity buckets with each bucket containing ≈ α keys. Statistical tests:
-
-- **Chi-squared test:** bucket sizes should follow Poisson with mean α
-- **Avalanche criterion:** flipping one bit of the key flips each output bit with probability ≈ 0.5
-- **Collision rate:** expected = α for uniform hash; measured should be within ±10%
-
-Java's `String.hashCode()` and `Integer.hashCode()` pass these tests. Custom hash functions should be tested with `HashMap` containing 10⁶+ keys and verifying bucket size distribution.
-
-## Cross-References
-
-- **`01a_Memory_Foundations.md`** — cache behavior of hash table buckets; pointer-chasing on collisions.
-- **`01b_Arrays.md`** — bucket array is an array of linked lists (or trees); array invariants apply.
-- **`01c_LinkedList.md`** — pre-Java-8 bucket chains are linked lists; LinkedHashMap uses doubly-LL for order.
-- **`01g_DS_Internals.md`** — full implementation: `hash()` spread function, treeify threshold = 8 (Poisson-derived), untreeify at 6.
-- **`02_PROBLEM_SETS.md`** — exam-style two-sum problem; LRU cache design (HashMap + LinkedHashMap).
-- **`A1_DS_Correctness_Invariants.md`** — formal proofs of H1-H7 invariants.
-- **`A4_Randomized_Data_Structures.md`** — randomized hash families, cuckoo hashing, bloom filters (probabilistic membership).
+- With a `HashMap` you find one exact date quickly, but for a range you must look at *all* entries.
+- With a `TreeMap`, `subMap(from, to)` walks to the first date in O(log n) and then visits only the k results.
+- **Choice:** `TreeMap`. Sorting the `HashMap` again for every question would cost O(n log n) each time.
 
 ---
 
-## 💥 When Hash Table Breaks
+## 8. Edge cases
 
-> These failure modes have caused production outages. Each one maps to a specific invariant violation.
+`java -cp out HashFacts keys` tries a `null` key and a `null` value on five maps:
 
-### 1. Load Factor > 0.75 → O(n) Degradation
+| map | null key | null value |
+| --- | --- | --- |
+| HashMap | accepted | accepted |
+| LinkedHashMap | accepted | accepted |
+| TreeMap | NullPointerException | accepted |
+| Hashtable | NullPointerException | NullPointerException |
+| ConcurrentHashMap | NullPointerException | NullPointerException |
 
-- **What breaks**: A `HashMap` with too many entries and too small a table. Chains grow long, destroying O(1) lookup.
-- **Trigger**: Java's default `HashMap` rehashes at 75% capacity. If you pre-fill a map with `new HashMap<>(16)` but insert 13+ entries, a rehash is triggered. More critically: if you initialise with the right final size but forget the load factor, you still trigger rehash.
-- **Fix**: Pre-size to the expected number of entries divided by load factor: `new HashMap<>((int)(expectedSize / 0.75) + 1)`.
-- **Diagnosis**: In production, monitor `bucket.size()` via reflection or JMX; a bucket with 8+ entries treeifies (Java 8+), which is a signal the table is too small.
+(A `TreeMap` with your own comparator, for example `Comparator.nullsFirst(...)`, accepts a `null` key.)
 
-### 2. Birthday Attack → Expected First Collision at √m Insertions
-
-**What breaks**: A hash table with m buckets expects the first collision after approximately √(2m) insertions (birthday paradox). For m = 1024 buckets, first collision is expected after ~45 insertions — not 1024.
-**Implication**: Load factor 0.75 is not "75% empty" — at 75% capacity collisions are already common. The expected chain length at LF = 0.75 is 0.75 (one comparison per lookup on average), which is acceptable. At LF = 2.0, expected chain length is 2.0 — significantly slower.
-
-### 3. HashDoS — Non-Randomized Seeds → Adversarial O(n) Chains
-
-- **What breaks**: If the hash function has a fixed seed (no per-process randomization), an attacker can craft O(n) input strings that all hash to the same bucket.
-- **Historical incident**: In 2011, researchers showed that PHP, Python, Java, Ruby, and most web frameworks were vulnerable — a POST request with ~65,000 crafted form parameters could consume 100% CPU for 100+ seconds.
-- **Fix**: Java 5+ randomizes `String.hashCode()` at the JVM level per process. Verify with `System.identityHashCode()` behaviour. For custom key types, use `Objects.hash()` or derive from `HashCode.fromString()` in Guava.
-
-- 📎 **Reference Anchor**: [OpenJDK HashMap.hash()](https://github.com/openjdk/jdk/blob/master/src/java.base/share/classes/java/util/HashMap.java#L336)
-- **Invariant learned**: Java's `HashMap.hash()` applies a secondary "spread" step: `(h = key.hashCode()) ^ (h >>> 16)` — XORs high bits into low bits to reduce collisions in small tables. Without this, power-of-2 table sizes cluster all keys with the same low bits.
-- **Constraint warning**: This spread is only applied in `HashMap`. If you implement your own table using `hashCode()` directly, you miss this correction.
-
-### 4. Mutating a Key After Insertion → Key Becomes Unretrievable
-
-**What breaks**: Using a mutable object as a `HashMap` key, then modifying the object.
-```java
-List<Integer> key = Arrays.asList(1, 2, 3);
-map.put(key, "value");
-key.set(0, 99);  // mutates the key
-map.get(Arrays.asList(99, 2, 3));  // returns null — hash changed
-map.get(Arrays.asList(1, 2, 3));   // also null — key is at wrong bucket
-```
-**The invariant violated**: `HashMap` stores the key's hash at insertion time. When the key's `hashCode()` changes, the key is at the wrong bucket — unreachable via `get()` and not found by `containsKey()`.
-**Fix**: Only use immutable objects as keys (Strings, Integer, Long, record types, or custom immutable classes).
-
-### 5. `ConcurrentModificationException` on Structural Modification During Iteration
-
-- **What breaks**: Adding or removing entries while iterating with a `for-each` or `Iterator`.
-- **Root cause**: `HashMap` maintains a `modCount` field incremented on every structural change. The iterator stores `expectedModCount`; if they differ at `next()`, it throws `CME`.
-- **Fix**: Collect keys to remove in a `Set<K> toRemove`, then call `map.keySet().removeAll(toRemove)` after the loop. Or use `entrySet().removeIf(...)` in Java 8+.
+| Case | What to know |
+| --- | --- |
+| `get` returns `null` | The key is absent, *or* its value is `null`. `containsKey` tells you which |
+| The same key is put twice | The value is replaced, and `size` does not change |
+| Capacity 1 | `new HashMap<>(1)` grows to 2, 4 and 8 while you insert, so it repairs itself |
+| Capacity is always a power of two | The bucket is `hash & (capacity − 1)`, which keeps only the last bits. This is why equal last bits collide (section 2) |
+| Order of iteration | Not specified. It can change when the table grows |
+| More than 2³¹ − 1 entries | `size()` is an `int` and returns at most 2,147,483,647 |
 
 ---
 
-## 📝 Exam-Style Problems (MIT 6.006 / KTH DD1352 style)
+## 9. Exam-style problems
 
----
+**Problem 1 (analysis, 8 min).** A table with chaining has m buckets and n keys. Every bucket is equally likely for every key, independently. New keys are added at the end of a chain. Derive the expected number of comparisons for finding a stored key that is chosen at random.
 
-**Problem 1 (Analysis — 8 min)**: A hash table uses chaining with m buckets and stores n keys. The load factor is α = n/m. Assume simple uniform hashing. Derive the expected time for a successful `get()`.
+<details><summary>Model answer</summary>
 
-<details><summary>Model Answer</summary>
+Suppose the key was inserted as number i. Before it, i − 1 keys were inserted, and each of them is in the same bucket with probability 1/m. So on average (i − 1)/m keys stand in front of it, plus one comparison for the key itself.
 
-**Claim**: Expected time for successful search = Θ(1 + α).
+The chosen key is equally likely to be any of the n keys: 1 + (1/n) · Σ (i − 1)/m for i = 1, …, n. The sum 0 + 1 + … + (n − 1) is n(n − 1)/2, which gives
 
-**Proof**:
-- Consider searching for key k. k was the i-th key inserted (i uniform in 1..n).
-- At the time k was inserted, i-1 keys were already present in table.
-- Expected chain length at k's bucket when k was inserted = (i-1)/m.
-- We search by probing the chain; we find k after examining the elements inserted before k that hash to the same bucket.
-- Expected cost = 1 + Σᵢ₌₁ⁿ (1/n) × (i-1)/m = 1 + (1/mn) × n(n-1)/2 = 1 + (n-1)/(2m) = Θ(1 + α). ✓
+**1 + (n − 1)/(2m) = 1 + α/2 − α/(2n).**
+
+For α = 0.75 and large n that is 1.375, and the table in section 2 shows 1.37. *Credit:* the sum over i. "The average chain has α keys, so it costs 1 + α" is the usual mistake: you stop when you find the key, on average after half of the others.
+
+</details>
+
+**Problem 2 (design, 10 min).** Design a cache for c entries with `get` and `put` in O(1) on average. When it is full, it forgets the entry that was not used for the longest time.
+
+<details><summary>Model answer</summary>
+
+Use a hash map from key to list node, and a doubly linked list in order of use, newest first.
+
+- `get(k)`: find the node in the map, move it to the front, return its value.
+- `put(k, v)`: if the key exists, change the value and move the node to the front. Otherwise add a node at the front and an entry in the map. If there are now more than c entries, remove the last node *and* its entry in the map.
+
+**Invariant:** the map and the list contain the same keys, and the list is in order of use. *Credit:* the list must be doubly linked, because you have to unlink a node from the middle in O(1). In Java, `new LinkedHashMap<>(c, 0.75f, true)` with `removeEldestEntry` does the same.
+
+</details>
+
+**Problem 3 (proof, 6 min).** In open addressing all keys are in the array itself. Suppose every probe hits an occupied slot with probability α < 1, independently of the others. Show that finding a free slot takes 1/(1 − α) probes on average.
+
+<details><summary>Model answer</summary>
+
+At least k + 1 probes are needed exactly if the first k probes all hit occupied slots, which has probability αᵏ. The expected number of probes is the sum of these probabilities: 1 + α + α² + … = **1/(1 − α)**.
+
+For α = 0.5, 0.9 and 0.99 that is 2, 10 and 100. *Credit:* say that independence is a model. Linear probing builds clusters and needs more probes ([L05, sections 5 and 6](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L05_Open_Addressing_Probing_And_Deletion.md#6-how-many-probes-theory-and-measurement)). Compare this with chaining: here α close to 1 is a disaster, there it is harmless.
 
 </details>
 
 ---
 
-**Problem 2 (Design — 10 min)**: Design an O(1) average time LRU Cache supporting `get(key)` and `put(key, value)` for capacity c.
+## Common misconceptions
 
-<details><summary>Model Answer</summary>
+| Tempting idea | What is true |
+| --- | --- |
+| "Above load 0.75 the table becomes O(n)." | Nothing breaks at 0.75. At load 2 a stored key costs 2 comparisons. It becomes O(n) if the table *never* grows |
+| "Collisions start when the table is nearly full." | With 1,024 buckets, 38 keys are enough for an even chance |
+| "The birthday paradox is the reason for the load factor." | The birthday paradox is about the *first* collision. The load factor is about the *average chain* |
+| "A low load factor protects me from long chains." | Not if the keys share a bucket. Eight keys in 16 buckets can all be in one |
+| "Java randomises its string hashes." | It does not. CPython does |
+| "`Integer.hashCode()` spreads numbers well." | It returns the number itself, so 0, 16, 32, … all land in bucket 0 of a new table with 16 buckets |
+| "Inserting n keys costs O(n log n), because there are log n doublings." | The doublings grow in size. Their sum is about 2n |
 
-**Structure**: `HashMap<K, Node>` + doubly-linked list ordered by recency. Head = most recent, tail = least recent.
+## Key terms
 
-- `get(k)`: HashMap lookup O(1); if found, move node to head O(1) via pointer update; return value.
-- `put(k, v)`: If k exists, update value and move to head. If new: create node at head, put in HashMap. If `size > c`: remove tail node and delete from HashMap.
+| Term | Meaning |
+| --- | --- |
+| **Load factor α** | keys divided by buckets; the average chain length |
+| **Birthday paradox** | a collision is likely after about √m keys, because pairs count and not keys |
+| **Amortised cost** | the total cost of many operations, divided by their number |
+| **Rehashing** | placing every entry again after the table has grown |
+| **Tree bin** | a bucket that Java has turned into a red-black tree |
+| **Hash flooding** | an attack with many keys that share one bucket |
+| **Open addressing** | all entries stand in the array; a collision continues the search at another slot |
 
-**Invariant**: Every key in the HashMap has a corresponding node in the linked list; the list order reflects recency; the HashMap enables O(1) node access for move-to-head.
+## The page on one page
 
-Java shortcut: `new LinkedHashMap<>(c, 0.75f, true)` with `removeEldestEntry` override gives the same semantics using standard library.
+- **First collision:** P(no collision) = (m/m)((m−1)/m)…((m−n+1)/m). An even chance comes at about 1.18·√m keys.
+- **Average cost:** α comparisons for an absent key, about 1 + α/2 for a stored one. Growing the table keeps α small.
+- **No guarantee for the longest chain:** that depends on the hash function and on who chooses the keys.
+- **Growing** by doubling costs about two moves per entry in total, but a single `put` can be slow.
+- **Your duties:** equal keys need equal hash codes, the hash should spread your keys, and keys must not change.
+- **Java** has no hash seed. It turns crowded buckets into trees. Many keys with the same hash code are still slow if they cannot be ordered.
+
+## Self-test
+
+Close the page, answer, then open the answers.
+
+1. A table has 16 buckets. How likely is a collision among the first three keys?
+2. A friend says: "My table has load factor 0.5, so no chain is longer than 1." Give a counterexample and the correct statement.
+3. A `HashMap` starts with 16 buckets. Which `put` makes it grow for the first time, and which for the second time?
+4. You override `equals` in a class `Point` and forget `hashCode`. What can happen with `map.put(new Point(1, 2), "A")` and `map.get(new Point(1, 2))`?
+5. An attacker sends many keys with the same hash code. Why does a tree in the bucket help if the keys are `String`s, but perhaps not if they are objects of your own class?
+
+<details><summary>Answers with reasons</summary>
+
+1. 1 − (16/16)(15/16)(14/16) = 1 − 0.820 = 18%.
+2. The keys 0, 16, …, 112 in 16 buckets: load 0.5, one chain of length 8. Correct: the *average* chain length is 0.5.
+3. The 13th, because 12 = 16 · 0.75 entries are allowed. Then the table has 32 buckets and allows 24, so the 25th.
+4. The two objects are equal, but they inherit different hash codes from `Object` (almost always). `get` then finds nothing and returns `null`.
+5. The hash codes are equal, so they give no direction. `String` is `Comparable`: the search compares the strings and goes left or right at every node. A class without an order gives the tree nothing more to compare, and the search may have to visit every node.
 
 </details>
 
----
+## Where this connects
 
-**Problem 3 (Proof — 6 min)**: Prove that a hash table with open addressing at load factor α < 1 finds an empty slot in at most 1/(1-α) expected probes.
+- [Course lecture L04](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L04_Hashing_Chaining_And_Universal_Hashing.md): proofs, universal hashing, the JDK case study. [Lecture L05](../../_Curriculum/S02/CSE201_Data_Structures/lectures/L05_Open_Addressing_Probing_And_Deletion.md): open addressing and cuckoo hashing. [Lab 2](../../_Curriculum/S02/CSE201_Data_Structures/labs/LAB2_Hash_Tables.md) lets you measure chaining and build a map with open addressing.
+- [Counting in B1-DISC](../../_Curriculum/S01/CSE101_Discrete_Mathematics/README.md): where the birthday formula comes from.
+- [Linked lists](../01c_LinkedList.md): a chain is one. [Randomised structures](../A4_Randomized_Data_Structures.md): Bloom filters and consistent hashing. [Internals](../01g_DS_Internals.md): more of the JDK's code.
 
-<details><summary>Model Answer</summary>
-
-**Model**: Each probe hits an occupied slot with probability α (fraction of occupied slots). Treat the probes as independent uniform draws (the standard model; an idealisation that double hashing matches closely and linear probing does not).
-
-**Geometric distribution**: The expected number of probes to find an empty slot = geometric random variable with success probability (1-α).
-
-**Derivation**: E[probes] = Σₖ₌₁^∞ k × α^(k-1) × (1-α) = 1/(1-α). ✓
-
-**Implication**: At α = 0.5, expected probes = 2. At α = 0.9, expected probes = 10. At α = 0.99, expected probes = 100. This is why keeping LF < 0.75 matters enormously.
-
-</details>
+**Next:** [Trees and heaps](../01f_Trees_Heaps.md), for the questions that need order.
 
 ---
 

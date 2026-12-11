@@ -278,7 +278,7 @@ flowchart TD
     Q0 -- NO --> A1["List (ArrayList default, LinkedList if frequent insert/delete at known positions)"]
     Q1 -- YES --> Q2
     Q1 -- NO --> A2["HashMap (or ConcurrentHashMap for thread-safety)"]
-    Q2 -- YES --> A3["ConcurrentHashMap (lock striping) or ConcurrentSkipListMap (sorted + concurrent)"]
+    Q2 -- YES --> A3["ConcurrentHashMap (locks one bucket) or ConcurrentSkipListMap (sorted + concurrent)"]
     Q2 -- NO --> Q3
     Q3 -- YES --> A4["IntIntMap (fastutil/Trove) — saves 24 bytes per entry vs Integer boxing"]
     Q3 -- NO --> A5["HashMap&lt;Integer, V&gt;"]
@@ -305,7 +305,7 @@ flowchart TD
 |---|---|---|
 | Default key-value map | HashMap | O(1) avg; memory-efficient |
 | Sorted iteration | TreeMap (Red-Black) | O(log n) ops + sorted |
-| Concurrent map | ConcurrentHashMap | Lock striping; safe publication |
+| Concurrent map | ConcurrentHashMap | Locks one bucket, not the map; safe publication |
 | Sorted + concurrent | ConcurrentSkipListMap | Lock-free skip list |
 | LRU cache | LinkedHashMap (access-order) | O(1) get + O(1) eviction |
 | Primitive int key | IntIntMap (fastutil) | No boxing; 24 bytes/entry saved |

@@ -123,23 +123,23 @@ Not all hash maps are created equal. Different implementations make different tr
 
 | Variant                  | Structure                       | Key Equality                 | Thread-Safety               | Memory Overhead           | Lookup Complexity              | Use Case                                  |
 | ------------------------ | ------------------------------- | ---------------------------- | --------------------------- | ------------------------- | ------------------------------ | ----------------------------------------- |
-| **HashMap** (Java)       | Array + linked list / red-black tree | `equals()`              | None                        | ~40% empty (0.75 LF)      | O(1) avg / O(log n) worst      | General-purpose lookups                   |
+| **HashMap** (Java)       | Array + linked list / red-black tree | `equals()`              | None                        | 47% or more empty buckets | O(1) avg / O(log n) worst for `Comparable` keys, else O(n) | General-purpose lookups                   |
 | **LinkedHashMap**        | HashMap + Doubly DLL            | `equals()`                   | None                        | +2 pointers per entry     | O(1) avg                       | LRU cache, insertion-order iteration      |
-| **TreeMap**              | Red-Black Tree                  | `compareTo()` / `Comparator` | None                        | O(log n) per node         | O(log n)                       | Sorted keys, range queries                |
+| **TreeMap**              | Red-Black Tree                  | `compareTo()` / `Comparator` | None                        | 5 references + colour per entry | O(log n)                 | Sorted keys, range queries                |
 | **Hashtable** (legacy)   | Array + linked list             | `equals()`                   | Synchronized (full lock)    | High (full sync)          | O(1) avg                       | Legacy code compatibility                 |
-| **ConcurrentHashMap**    | Segment array + CAS             | `equals()`                   | Lock striping (16 segments) | Moderate                  | O(1) avg (read), O(n/16) worst | High-concurrency production use           |
+| **ConcurrentHashMap**    | Array + linked list / red-black tree | `equals()`              | Writers lock one bucket; readers do not lock | Moderate | O(1) avg / O(log n) worst for `Comparable` keys | High-concurrency production use           |
 | **WeakHashMap**          | HashMap with `WeakReference<K>` | `equals()`                   | None                        | Low                       | O(1) avg                       | Cache entries that don't prevent GC       |
-| **IdentityHashMap**      | Open-addressing array           | `==` (reference equality)    | None                        | Minimal                   | O(1) avg                       | Security managers, system-level interning |
+| **IdentityHashMap**      | Open-addressing array           | `==` (reference equality)    | None                        | Minimal                   | O(1) avg                       | Tracking objects by identity, for example while copying an object graph |
 | **EnumMap**              | Dense `Object[]` array          | Ordinal index                | None                        | Very low (no hash)        | O(1) constant                  | Enum-keyed maps (most efficient possible) |
-| **ImmutableMap** (Guava) | Hash array (copied on write)    | `equals()`                   | Immutable by design         | Moderate (copy on write)  | O(1) avg                       | Config objects, DTOs, defensive copying   |
-| **Caffeine**             | W-TinyLFU + LIRS + LRU          | `equals()`                   | Optional (async)            | Tunable (weigher, expiry) | O(1) amortized                 | High-performance in-memory cache          |
+| **ImmutableMap** (Guava) | Hash array, built once          | `equals()`                   | Immutable by design         | Moderate                  | O(1) avg                       | Config objects, constants                 |
+| **Caffeine**             | Concurrent hash table with the W-TinyLFU eviction policy | `equals()` | Yes         | Tunable (size, weight, expiry) | O(1) avg                  | High-performance in-memory cache          |
 
 > **Trade-off Discussion:** Choosing a hash map variant means choosing which axis to optimize:
 >
 > - **Memory vs. Speed:** Open-addressing (IdentityHashMap) uses less memory than chaining but degrades faster under high load. EnumMap has the lowest memory footprint of all — no hash computation needed, just ordinal indexing.
-> - **Thread-Safety vs. Performance:** `Hashtable` synchronizes every operation with a full lock — safe but slow under contention. `ConcurrentHashMap` uses lock striping (16 segments in JDK 8) so concurrent reads are lock-free and only writes that touch the same segment block each other. For single-threaded code, plain `HashMap` is always faster.
+> - **Thread-Safety vs. Performance:** `Hashtable` synchronizes every operation with a full lock — safe but slow under contention. `ConcurrentHashMap` (since JDK 8) puts the first entry of an empty bucket in place with one atomic step (compare-and-set), and otherwise locks only that bucket. Reads take no lock. Two writers normally wait for each other only if they need the same bucket; while the table grows, a writer may have to wait or help with the move. For single-threaded code, use plain `HashMap`.
 > - **Sorted vs. Unsorted:** `TreeMap` maintains keys in sorted order (O(log n) for all operations) at the cost of a more complex structure. Use `TreeMap` only when you need `subMap()`, `firstKey()`, or range queries. Never use it for simple lookups.
-> - **Weak References vs. Strong:** `WeakHashMap` allows the GC to collect entries when the only remaining reference to the key is from within the map itself. This is ideal for canonicalization caches or memoization where you don't want long-lived map entries to prevent GC of the underlying objects. But beware: storing a strong reference to the key from the value (e.g., `map.put(key, new StrongRefToKey(key))`) resurrects the key and defeats the weak semantics entirely.
+> - **Weak References vs. Strong:** `WeakHashMap` allows the GC to collect entries when the only remaining reference to the key is from within the map itself. This is ideal for canonicalization caches or memoization where you don't want long-lived map entries to prevent GC of the underlying objects. But beware: storing a strong reference to the key from the value (e.g., `map.put(key, new StrongRefToKey(key))`) keeps the key reachable, so the entry is never removed.
 
 ---
 
@@ -154,11 +154,11 @@ Not all hash maps are created equal. Different implementations make different tr
 - **Load Factor** = How full the drawers are → Too full (>75%) → Time to get a bigger cabinet (resize/rehash)
 - **Rehashing** = Moving all cards to a bigger cabinet → Drawer numbers change → Must recompute every card's position → Expensive O(n) but rare (amortized O(1) per insert)
 
-🎲 **Birthday Paradox — Why Collisions Are Inevitable:**
-In a room of 23 people, the probability that TWO share a birthday is already 50%. HashMap collision logic is identical — with even a good hash function, collisions start happening long before the table is full. This is why you NEED a load factor threshold and chaining: not because your hash function is bad, but because mathematics guarantees collisions sooner than you'd think.
+🎲 **Birthday paradox: why collisions come early.**
+In a room of 23 people, two share a birthday with probability 50.7%, although there are 365 days. A hash table behaves the same way: with 1,024 buckets and a good hash function, 38 keys are enough for an even chance of a collision. So every hash table needs a way to keep two keys in one bucket, for example a chain. It is *not* the reason for the load factor: at 38 keys the load factor is only 0.037.
 
-**Why 0.75 specifically?**
-It's a carefully researched balance between space efficiency and lookup performance. Below 0.5: too much empty space (memory wasted). Above 0.9: collision chains grow, O(1) degrades toward O(n). At 0.75: average chain length ≈ 1-2 entries (Poisson distribution with λ=0.75 → P(chain≥8) < 0.00006%). This is also why Java uses 8 as the treeification threshold — at load factor 0.75, having ≥8 items in ONE bucket has probability < 1 in a million under random hashing.
+**Why 0.75?**
+The load factor controls the *average* chain length, and 0.75 is a compromise between memory and speed. Nothing breaks at that border. At 0.75 a successful lookup compares about 1.4 keys, at 2.0 it compares 2. The cost becomes O(n) only if the table never grows. [Page 3](03_university_level_addendum_hash_tables_as.md#1-when-does-the-first-collision-come) measures all of this.
 
 ---
 
@@ -167,13 +167,13 @@ It's a carefully researched balance between space efficiency and lookup performa
 Understanding invariants clarifies WHY hash tables work and WHY they break.
 
 > **Invariant 1 — HashMap Load Factor:**
-> `loadFactor = size / capacity` must stay ≤ `DEFAULT_LOAD_FACTOR (0.75)`. A resize is triggered when `(size + 1) > threshold` (where `threshold = capacity × loadFactor`). This guarantees average chain length stays O(1).
+> `loadFactor = size / capacity` must stay ≤ `DEFAULT_LOAD_FACTOR (0.75)`. A resize is triggered when `(size + 1) > threshold` (where `threshold = capacity × loadFactor`). This keeps the *average* chain length at 0.75 or less. It does not limit the longest chain.
 
 > **Invariant 2 — Hash Table Collision Bound:**
 > Under **uniform hashing** (all keys equally likely across all bucket indices), the expected chain length is O(1). Pathological inputs that all hash to the same bucket break this invariant — chains grow to O(n), degrading all operations.
 
 > **Invariant 3 — Java String hashCode Determinism:**
-> `s.hashCode()` is deterministic: calling it twice on the same `String s` always returns the same int. This is guaranteed by the JLS. The same string always maps to the same bucket. This is why HashMap keys must produce consistent hash codes across all operations.
+> `s.hashCode()` is deterministic: calling it twice on the same `String s` always returns the same int. The documentation of `String` fixes the formula. The same string always maps to the same bucket. This is why HashMap keys must produce consistent hash codes across all operations.
 
 > **Invariant 4 — equals() / hashCode() Contract:**
 > If `a.equals(b)` is true, then `a.hashCode() == b.hashCode()` must be true. Violating this breaks HashMap's bucket-based lookup entirely — objects that are equal may land in different buckets, making `containsKey()` and `get()` unreliable.
@@ -186,23 +186,23 @@ Understanding invariants clarifies WHY hash tables work and WHY they break.
 
 ### Correctness: `get(k)` Returns the Right Value
 
-**Invariant**: After any sequence of `put(k, v)` and `remove(k)` operations, for every key `k'`, the chain at bucket `h(k')` contains exactly the live entries whose key equals `k'`.
+**Invariant**: After any sequence of `put(k, v)` and `remove(k)` operations, for every key `k'`: if `k'` is stored in the table, the chain at bucket `h(k')` holds exactly one entry with a key equal to `k'`, with the latest value. If `k'` is not stored, no chain holds such an entry.
 
 **Proof by induction on operation count**:
 
 - **Base case (empty table)**: All chains empty. Invariant holds vacuously. ✓
-- **Maintenance — `put(k, v)`**: Locate bucket `h(k)`. Walk the chain to find any existing entry with key `k`. If found, replace its value. If not, prepend a new entry `(k, v)`. Either way, the chain has exactly the live entries for `k` (plus any other keys that happen to hash to this bucket). ✓
-- **Maintenance — `remove(k)`**: Locate bucket `h(k)`. Walk chain; remove the entry with key `k`. The chain now has exactly the live entries (without `k`). ✓
+- **Maintenance — `put(k, v)`**: Locate bucket `h(k)`. Walk the chain to find any existing entry with key `k`. If found, replace its value. If not, prepend a new entry `(k, v)`. Either way, the chain holds exactly one entry for `k`, and the entries of all other keys are unchanged. ✓
+- **Maintenance — `remove(k)`**: Locate bucket `h(k)`. Walk chain; remove the entry with key `k`. There was only one, so no entry for `k` is left, and the other keys are unchanged. ✓
 - **Termination**: `get(k)` walks the chain at `h(k)` and returns the value of the entry with key `k`, or `null` if none. By the invariant, this is exactly the live value (or absent). ✓
 
 ### Why a Fixed Hash Function is Vulnerable
 
-For any fixed `h`, an adversary who knows `h` can construct `n` keys `k₁, ..., kₙ` that all hash to the same bucket. Then:
+Take any fixed `h` and a set of possible keys that is much larger than the table. Then some bucket receives very many of these keys, and an adversary who knows `h` can choose `n` of them, `k₁, ..., kₙ`. Then:
 
 - `put` of all n keys: O(n) per insert (chain traversal) → O(n²) total
 - `get` of any key: O(n) worst case
 
-This is the **HashDoS attack** — demonstrated in 2011 against PHP, Python, Ruby, Java, and ASP.NET. A single HTTP request with crafted keys consumed minutes of CPU.
+This is the **HashDoS attack** — published in December 2011 against PHP, Python, Ruby, Java and others ([oCERT-2011-003](https://ocert.org/advisories/ocert-2011-003.html)). One HTTP request with many crafted parameter names costs the server O(n²) comparisons.
 
 ### Why Universal Hashing Defeats the Adversary
 
@@ -211,9 +211,9 @@ This is the **HashDoS attack** — demonstrated in 2011 against PHP, Python, Rub
 **Standard construction**: `h_{a,b}(x) = ((a·x + b) mod p) mod m` for prime `p > |U|`, random `a ∈ {1, ..., p−1}`, random `b ∈ {0, ..., p−1}`.
 
 **Expected chain length**: For n keys and m ≥ n buckets:
-  E[chain at any bucket] = Σ_{y ≠ x} Pr[h(y) = h(x)] ≤ (n−1)/m ≤ 1
+  E[number of other keys in the bucket of x] = Σ_{y ≠ x} Pr[h(y) = h(x)] ≤ (n−1)/m ≤ 1
 
-So expected lookup = O(1) **regardless of input** — the adversary cannot construct a worst case because they cannot predict the random `a, b`.
+So expected lookup = O(1) **regardless of input** — as long as the keys are chosen before, or without knowing, the random `a, b`.
 
 **In practice**: CPython randomizes the string-hash seed per process (`hash('Alice')` differs from run to run; checked on 3.13), which is the same idea as drawing a random member of a hash family. Java's `String.hashCode()` is fixed by its specification, and the JDK 8 `HashMap` has no hash seed (checked in its source); it relies on tree bins to limit the damage instead.
 
@@ -271,30 +271,16 @@ Index 3: Alice
 Index 4: David (probed to next)
 ```
 
-### 🔴 Real-World Origin: Symbol Tables in Compilers (1953)
+### Where the idea comes from (1953)
 
-**Problem (IBM 701 Compiler):** Program has thousands of variable names. Need to look up variable type/value quickly. Linear search through all variables: **TOO SLOW**.
+In January 1953 Hans Peter Luhn described hashing with chaining in an internal IBM memorandum, and the assembler of the IBM 701 was an early program that used a hash table ([history](https://en.wikipedia.org/wiki/Hash_table#History)). An assembler must look up every name in a program: which address belongs to `TOTAL`?
 
-**Before Hash Tables:**
+| | Look up one name | Look up every name once, n names |
+| --- | --- | --- |
+| **Before:** search the list of names | up to n comparisons | about n²/2 |
+| **After:** compute a position from the name and look there | about 1 comparison | about n |
 
-```
-variables = [
-    {name: "x", type: "int"},
-    {name: "y", type: "float"},
-    ... 10,000 more ...
-]
-lookup("x") → search all 10,000 → O(n)
-```
-
-**Solution by H.P. Luhn (1953):** "What if we could _calculate_ the position directly?"
-
-```
-hash("x") = some_formula("x") → index 42
-variables[42] = {name: "x", type: "int"}
-lookup("x") → O(1)!
-```
-
-✅ **Impact:** Compilers became **100x faster**, databases became possible, every modern language has HashMap.
+With 1,000 names that is about 500,000 comparisons against about 1,400. Compilers, databases and the dictionaries of today's languages still use the same idea.
 
 ---
 

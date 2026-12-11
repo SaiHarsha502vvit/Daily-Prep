@@ -143,7 +143,7 @@ These are the invariants the JDK enforces via internal assertions (in debug buil
 | **LinkedList\<Integer\>** | ~40 bytes | Node header (16) + prev (4) + next (4) + value (4) + Integer object (12) |
 | **HashMap\<K, V\>** | ~48 bytes | Node header (16) + hash (4) + key ref (4) + value ref (4) + next (4) + bucket overhead amortized |
 | **TreeMap\<K, V\>** | ~56 bytes | Entry header (16) + key ref (4) + value ref (4) + left/right/parent (12) + color (4) + alignment |
-| **ConcurrentHashMap\<K, V\>** | ~64 bytes | Node or TreeBin + volatile fields + lock striping overhead |
+| **ConcurrentHashMap\<K, V\>** | ~64 bytes | Node or TreeBin with volatile fields; no separate lock objects |
 | **PriorityQueue\<Integer\>** | ~24 bytes (in array) | Object array overhead amortized; int (4) + padding |
 
 For 10⁶ entries:
@@ -250,7 +250,7 @@ flowchart TD
 |---|---|---|
 | In-memory map, default | HashMap | O(1) avg lookup |
 | Sorted map, in-memory | TreeMap (Red-Black) | O(log n) sorted |
-| Concurrent map | ConcurrentHashMap | Lock striping |
+| Concurrent map | ConcurrentHashMap | Locks one bucket, not the map |
 | Sorted + concurrent | ConcurrentSkipListMap | Lock-free skip list |
 | LRU cache | LinkedHashMap | Doubly-LL for eviction order |
 | Primitive int map | IntIntMap (fastutil) | No boxing (24 bytes/entry → 8) |
