@@ -130,7 +130,7 @@ flowchart TD
 
 **Read the columns:** multiply n by 10 each time and look at the total.
 
-- **+1, +16, +1024 (add a constant):** the total grows by about 100 for every tenfold increase of n, and the copies per append grow by 10. That is **quadratic** growth. Every constant rule loses eventually: +1024 looks excellent at n = 1,000 (4 copies, because one resize covers everything) and bad at n = 10⁶ (488 copies per append).
+- **+1, +16, +1024 (add a constant):** once n is well beyond the increment, the total grows by about 100 for every tenfold increase of n, and the copies per append grow by 10. That is **quadratic** growth. Every constant rule loses eventually: +1024 looks excellent at n = 1,000 (4 copies, because one resize covers everything) and bad at n = 10⁶ (488 copies per append).
 - **×1.5, ×2, ×4 (multiply by a factor):** the total grows by about 10 for a tenfold increase of n, and the copies per append stay between 0.3 and 3. That is **linear** growth: each append costs a constant number of copies *on average*.
 
 ## 5. Why a constant increment is quadratic
@@ -166,7 +166,7 @@ which is exactly the entry in the ×2 row. (The sum of a doubling series is one 
 
 **The general statement.** If the last resize before append n happened at capacity 2ʲ (so 2ʲ < n ≤ 2ʲ⁺¹), then copies = 4 + 8 + … + 2ʲ = 2ʲ⁺¹ − 4 < 2n − 4. In a geometric series the last term is the biggest, and the last term is less than n. For n = 10⁶ the last resize copies 2¹⁹ = 524,288 elements and the total is 2²⁰ − 4 = 1,048,572, again exactly the table.
 
-**What the number in brackets does.** The copies per append wander between 1 and 2 (1.05 at 10⁶, 1.64 at 10⁴), depending on how far n is past a power of 2, but never exceed 2.
+**What the number in brackets does.** For large n the copies per append wander between about 1 and 2 (1.05 at 10⁶, 1.64 at 10⁴), depending on how far n is past a power of 2, and they never exceed 2. For small n, and exactly at a power of 2, they are below 1 (0.5 at n = 8: 4 copies for 8 appends).
 
 **Any factor g > 1 works.** If the last resize copies s < n elements, the one before copied s/g, the one before that s/g², and so on. The total is at most s · (1 + 1/g + 1/g² + …) = s · g/(g − 1) < n · g/(g − 1) (ignoring rounding). That is a bound for each factor:
 
@@ -189,7 +189,7 @@ The factor trades **copies against wasted memory**: a larger factor copies less 
 
 The same program prints that after removing 190 of 200 elements the `ArrayList` capacity is still 244, and after `trimToSize()` it is 10.
 
-**What happened?** `ArrayList` grows by a factor of 1.5: each capacity is the old one plus half of it, rounded down (10 + 5 = 15, 15 + 7 = 22, 22 + 11 = 33, …). `Vector` doubles. Both are geometric, so both are amortised O(1) for append. And `ArrayList` **never shrinks by itself**.
+**What happened?** `ArrayList` grows by a factor of 1.5: each capacity is the old one plus half of it, rounded down (10 + 5 = 15, 15 + 7 = 22, 22 + 11 = 33, …). `Vector` doubles. Both are geometric, so both are amortised O(1) for append (amortised: the total cost of any sequence of m operations, divided by m; section 8 defines it). And `ArrayList` **never shrinks by itself**.
 
 **CPython.** `python l02_cpython_growth.py` reads the capacity of a Python `list` from `sys.getsizeof`:
 
@@ -227,11 +227,11 @@ The same program prints that after removing 190 of 200 elements the `ArrayList` 
 
 <details><summary>Answer</summary>
 
-Resizes happen at sizes 100, 200, …, 999,900 (the next would be at 1,000,000, which is only reached by append 1,000,001). That is 9,999 resizes copying 100 + 200 + … + 999,900 = 100 · (9,999 · 10,000/2) = **4,999,500,000** elements. `java -cp out ArrayTrace ch1` prints exactly that: 9,999 resizes, 4,999,500,000 copies, against the formula n²/(2k) = 5,000,000,000. Doubling needs fewer than 2n = 2 × 10⁶ (really 1,048,572). The constant increment makes the work at least 2,500 times larger at this n, even though 100 looks like a "big" increment.
+Resizes happen at sizes 100, 200, …, 999,900 (the next would be at 1,000,000, which is only reached by append 1,000,001). That is 9,999 resizes copying 100 + 200 + … + 999,900 = 100 · (9,999 · 10,000/2) = **4,999,500,000** elements. `java -cp out ArrayTrace ch1` prints exactly that: 9,999 resizes, 4,999,500,000 copies, against the formula n²/(2k) = 5,000,000,000. Doubling needs fewer than 2n = 2 × 10⁶ (1,048,572 when it starts at capacity 4 as in section 4, 1,638,300 when it starts at capacity 100, as in this challenge). The constant increment makes the work at least 2,500 times larger at this n, even though 100 looks like a "big" increment.
 
 </details>
 
-**Challenge 2 (Reasoning):** A team picks growth factor 1.1 to save memory. What is the worst-case bound on copies per append, and what do they pay for the saved memory?
+**Challenge 2 (Reasoning):** A team picks growth factor 1.1 to save memory. What is the amortised bound on copies per append, and what do they pay for the saved memory?
 
 <details><summary>Answer</summary>
 
@@ -507,10 +507,10 @@ No copy at all: the array of 16 would shrink only when the size falls to 4.
 
 | After… | The array holds | That is | To trigger the next grow it needs | To trigger the next shrink it needs |
 | --- | --- | --- | --- | --- |
-| a **grow** from c to 2c | c + 1 elements | a little over half of 2c | c − 1 more appends | to lose c/2 + 1 elements |
-| a **shrink** from C to C/2 | C/4 elements | exactly half of C/2 | C/4 more appends | to lose C/8 elements |
+| a **grow** from c to 2c | c + 1 elements | a little over half of 2c | c more appends (c − 1 fill it, the next one grows it) | to lose c/2 + 1 elements |
+| a **shrink** from C to C/2 | C/4 elements | exactly half of C/2 | C/4 + 1 more appends | to lose C/8 elements |
 
-Either way, about a quarter of the structure's size in cheap operations must happen between two resizes, and each resize costs at most the current size. That is the intuition for O(1) amortised.
+Either way, about a quarter of the new capacity in cheap operations must happen between two resizes, and each resize costs at most the current size. That is the intuition for O(1) amortised.
 
 ```mermaid
 flowchart LR
@@ -561,7 +561,7 @@ potential check over 3000000 operations: largest amortised cost 3.0, smallest -1
   actual total 4976608 <= 3*ops + phi(start) = 9000002, phi(start) = 2
 ```
 
-The largest amortised cost is exactly 3, the smallest exactly −1, and Φ never goes below 0. The measured total is far below the bound because the bound must hold for the worst sequence and a random one is kind. **This bound, at most 2 copies per operation, is the one the Lab 1 grader enforces.** The chapter [01b Arrays](../../../../02_Data_Structures/01b_Arrays/01_5w1h_why_this_chapter.md#why-halving-on-delete-needs-a-threshold) has a short statement of the same idea ("why halving on delete needs a threshold").
+The largest amortised cost is exactly 3, the smallest exactly −1, and Φ never goes below 0. The measured total is far below the bound because the bound must hold for the worst sequence and a random one is kind. **The Lab 1 grader checks this bound as a limit of 2 copies per operation on its runs; the proof gives at most 2m + 2 copies in total.** The chapter [01b Arrays](../../../../02_Data_Structures/01b_Arrays/01_5w1h_why_this_chapter.md#why-halving-on-delete-needs-a-threshold) has a short statement of the same idea ("why halving on delete needs a threshold").
 
 ---
 
@@ -641,7 +641,7 @@ The same argument returns later: L04 uses it for hash tables that double when th
 
 **How the lab checks it.** The models in `GrowthMeasure` and `ShrinkMeasure` track only capacity, size and a copy counter. The Lab 1 grader checks the real implementation with the same two ingredients: it asserts invariants (2) and (3) after **every** step of a 200,000-operation random run (the first violation is reported with its step number) and compares the contents with `java.util.ArrayList`; and it reads the copy count from the counting class `Mem`, which is how "at most 2 copies per operation" is enforced without a clock.
 
-**Why the random run comes in waves.** A plain 50/50 random sequence is a random walk that never leaves the neighbourhood of its start, never reaches a threshold and so never executes the resize code (the 0 copies of the random walk in section 12 show this). So the run is shaped in **waves** of mostly-appends and mostly-removals. Directed tests cover the rest: the exact capacity sequence 4, 8, 16, …, a removal from an empty array, an index of −1 and of `size`, and the alternation at the shrink boundaries.
+**Why the random run comes in waves.** A plain 50/50 random sequence is a random walk: after m steps it is typically only about √m away from where it started. The walk of section 12 started 1,024 elements from the nearest threshold and never reached one in a million steps, which is why it made 0 copies; with other seeds the same walk sometimes does reach a threshold. Such a walk spends long stretches in one region and exercises the resize code rarely and unevenly. So the run is shaped in **waves** of mostly-appends and mostly-removals. Directed tests cover the rest: the exact capacity sequence 4, 8, 16, …, a removal from an empty array, an index of −1 and of `size`, and the alternation at the shrink boundaries.
 
 ## 17. What goes wrong in practice
 
@@ -696,7 +696,7 @@ Close the lecture. Do each task on paper or explain it aloud, then open the answ
 3. Why does adding 100 slots each time give a quadratic total, although 100 is a big step? (5)
 4. What does the savings account hold right after a resize with a fee of 3, and why does a fee of 2 fail? (9)
 5. Compute the amortised cost of the append that grows the array from 16 to 32, with the potential of section 10. (10)
-6. An array of capacity 16 holds 8 elements. You alternate one append and one removal. How many elements are copied per operation with "shrink at half", and how many with "shrink at a quarter"? (12, 13)
+6. An array of capacity 16 holds 9 elements. You alternate one removal and one append. How many elements are copied per operation with "shrink at half", and how many with "shrink at a quarter"? (12, 13)
 7. A colleague says: "append is amortised O(1), so I can use it in a loop that must finish each step within a millisecond." What do you answer? (15)
 
 <details><summary>Answers with reasons</summary>
@@ -706,7 +706,7 @@ Close the lecture. Do each task on paper or explain it aloud, then open the answ
 3. The number of resizes is n/100 and each one copies everything so far. The sum 100 + 200 + … + n is about n²/200. A bigger step makes the number smaller, but the n² stays.
 4. 6 coins (with fee 3 the balance after each copy in the table is 6). With fee 2 each append saves only one coin. The c/2 elements added since the last resize hold c/2 coins, but copying needs c.
 5. Before: size 16, capacity 16, Φ = 2 · 16 − 16 = 16. Actual cost 16 + 1 = 17. After: size 17, capacity 32, Φ = 34 − 32 = 2. Amortised cost 17 + 2 − 16 = 3.
-6. It depends on the capacity after the first removal. With "shrink at half" the removal that leaves 8 elements shrinks the array to 8 slots, which are all in use. From then on every operation copies 8 elements. With "shrink at a quarter" nothing is copied, because the size stays between 8 and 9 and the limits are 4 and 16.
+6. With "shrink at half" the first removal leaves 8 elements and shrinks the array to 8 slots, all in use; the next append grows it back to 16. From then on every operation copies 8 elements. With "shrink at a quarter" nothing is copied, because the size stays between 8 and 9 and the limits are 4 and 16.
 7. Single appends can still copy the whole array. If the number of elements is known, reserve the capacity first. If not, measure the largest delay, or use a structure that grows in blocks.
 
 </details>

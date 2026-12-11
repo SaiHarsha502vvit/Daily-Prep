@@ -80,7 +80,7 @@ To make counting exact we need an agreed meaning of "one step" (section 2), prac
 - A word is big enough to hold the input size n and an index into the input. Therefore `a[i]` is one step. (Numbers that do not fit in a word, such as an integer with 10,000 digits, are not covered by this rule.)
 - Instructions run one after another. Nothing runs in parallel.
 
-**Counting a representative operation.** Counting every instruction is tedious, and two compilers give two different instruction counts for the same program. So we count **one kind of operation that the algorithm cannot do without**: usually comparisons of elements, or reads and writes of array cells, or copies of elements. This is fair whenever the total number of steps is at most a fixed multiple of the count of that operation. That holds for every algorithm in this course.
+**Counting a representative operation.** Counting every instruction is tedious, and two compilers give two different instruction counts for the same program. So we count **one kind of operation that the algorithm cannot do without**: usually comparisons of elements, or reads and writes of array cells, or copies of elements. This is fair whenever the total number of steps is at most a fixed multiple of the count of that operation. That holds for every algorithm in this lecture.
 
 **Where the model is wrong.** The RAM is a simplification, and you should know in which three ways:
 
@@ -283,7 +283,7 @@ flowchart TD
 | 400 | 399 | 79800 | 40404 | 79800 | 40000 |
 | 1600 | 1599 | 1279200 | 638769 | 1279200 | 640000 |
 
-For n = 100 the same algorithm needs 99 steps on one input and 4,950 on another. That is the difference between a linear and a quadratic algorithm, on inputs of the same size. The third column, the random inputs, sits just above n²/4; the next section explains why.
+For n = 100 the same algorithm needs 99 steps on one input and 4,950 on another. That is the difference between a linear and a quadratic algorithm, on inputs of the same size. The random column stays close to n²/4; the next section explains why.
 
 ## 8. The average case of insertion sort: counting inversions
 
@@ -302,9 +302,9 @@ For n = 100 the same algorithm needs 99 steps on one input and 4,950 on another.
 
 **The average.** The program prints: average inversions 1.5 (formula n(n − 1)/4 = 1.5) and average comparisons 2.67 (the column sums to 16 over 6 orders). It also prints the n = 4 case: all 24 orders, average inversions 3.0 (formula 3.0), average comparisons 4.917.
 
-**Why n(n − 1)/4 in general.** Take any two positions i < j. Of two values, one is larger. In half of all orders the larger stands first (an inversion), in the other half the smaller does. To see that the halves are equal, swap the two values in any list: this turns a list in which the pair is an inversion into an equally likely list in which it is not, and the other way round. So each of the n(n − 1)/2 pairs is an inversion with probability ½, and the expected number of inversions is n(n − 1)/2 · ½ = n(n − 1)/4. The expected comparisons are that plus at most n − 1, so for large n about n²/4. The measured column of the last table (2,569 for n = 100, 638,769 for n = 1,600) is just above n²/4, as predicted.
+**Why n(n − 1)/4 in general.** Take any two positions i < j. Of two values, one is larger. In half of all orders the larger stands first (an inversion), in the other half the smaller does. To see that the halves are equal, swap the two values in any list: this turns a list in which the pair is an inversion into an equally likely list in which it is not, and the other way round. So each of the n(n − 1)/2 pairs is an inversion with probability ½, and the expected number of inversions is n(n − 1)/2 · ½ = n(n − 1)/4. The expected comparisons are that plus at most n − 1, so for large n about n²/4. The measured column of the last table (2,569 for n = 100, 638,769 for n = 1,600) is close to n²/4, as predicted. The exact expected value is n(n − 1)/4 + (n − 1) − (Hₙ − 1), with Hₙ = 1 + 1/2 + … + 1/n: for n = 100 that is 2,569.8, and for n = 1,600 it is 641,192, a little above n²/4 = 640,000. An average of only 20 random runs varies by a few thousand at n = 1,600, so a single measurement can land on either side; this one landed below.
 
-**What this says about "the complexity of insertion sort".** It is linear on sorted input, and quadratic on average and in the worst case. "Insertion sort is O(n)" and "insertion sort is O(n²)" are both incomplete. A complete statement names the case.
+**What this says about "the complexity of insertion sort".** It is linear on sorted input, and quadratic on average and in the worst case. "Insertion sort is O(n)" and "insertion sort is O(n²)" are both incomplete (O is defined in section 11; read it here as "grows at most like"). A complete statement names the case.
 
 **In short:** the count depends on the input; the worst case is a guarantee, the best case a capability, and the average case a prediction that needs its distribution.
 
@@ -468,7 +468,7 @@ Check it with numbers (`python l01_count_ops.py claim1`):
 | 15 | 67.5 | 56.25 | yes |
 | 16 | 80 | 64 | yes |
 
-**What happened?** The last "no" is at n = 11 and the first "yes" of the unbroken run is at n = 12, where the two sides are equal (36 = 36). So the threshold n₀ = 12 is real: below it the inequality fails, and the expression is even negative for n = 1 to 5 (at n = 5: 12.5 − 15 = −2.5). The notation says nothing about small n, which is why the definitions only speak about n ≥ n₀. Both bounds hold, hence n²/2 − 3n = Θ(n²).
+**What happened?** The last "no" is at n = 11 and the first "yes" of the unbroken run is at n = 12, where the two sides are equal (36 = 36). So the threshold n₀ = 12 is real: for n = 1 to 11 the inequality fails, and the expression is even negative for n = 1 to 5 (at n = 5: 12.5 − 15 = −2.5). The notation says nothing about small n, which is why the definitions only speak about n ≥ n₀. Both bounds hold, hence n²/2 − 3n = Θ(n²).
 
 **In short:** O is a ceiling, Ω is a floor, Θ is both at once; each is proved by naming constants and a threshold.
 
@@ -526,7 +526,7 @@ The table of section 10 is this test applied by hand: the ratio to n² tends to 
 
 The left column is constant: 2^(n+1) = 2 · 2ⁿ, so 2^(n+1) = Θ(2ⁿ). The right column explodes: 4ⁿ/2ⁿ = 2ⁿ, which is not bounded by any constant. So 4ⁿ is **not** O(2ⁿ): if 4ⁿ ≤ c · 2ⁿ then 2ⁿ ≤ c for all large n, which is false.
 
-**In short:** a constant factor in front can be dropped, and the base of a logarithm is such a factor. A constant in the *exponent* or in the *base of a power* changes the growth class.
+**In short:** a constant factor in front can be dropped, and the base of a logarithm is such a factor. A constant *factor* in the exponent (2²ⁿ = 4ⁿ) or a different *base of a power* changes the growth class. A constant *added* to the exponent does not: 2ⁿ⁺¹ = 2 · 2ⁿ = Θ(2ⁿ), as the table above shows.
 
 ## 15. Sums, products and polynomials
 
@@ -581,7 +581,7 @@ flowchart LR
     C["1"] --> L["log n"] --> S["sqrt n"] --> N["n"] --> NL["n log n"] --> Q["n squared"] --> Cu["n cubed"] --> E["2 to the n"] --> F["n factorial"]
 ```
 
-**How to read this diagram.** Read left to right: each box grows strictly slower than the box on its right (the ratio of left to right tends to 0). The thing to notice is the gap between the polynomial boxes (up to n cubed) and the two on the right: with a small exponent a polynomial algorithm is feasible at n = 10⁶, while 2ⁿ gets out of reach quickly. At 10⁹ steps per second, 2⁶⁰ steps take about 36 years, and a machine that is 1,000 times faster only gets you 10 further, to n = 70. The chapter's [hierarchy section](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#the-hierarchy-you-must-know) proves log n = o(√n) with L'Hôpital's rule.
+**How to read this diagram.** Read left to right: each box grows strictly slower than the box on its right (the ratio of left to right tends to 0). The thing to notice is how fast the boxes further right escape. At n = 10⁶ an n² algorithm needs 10¹² steps, about 17 minutes at 10⁹ steps per second; n³ already needs 10¹⁸ steps, about 32 years; and 2ⁿ is out of reach long before, at n = 60. At 10⁹ steps per second, 2⁶⁰ steps take about 36.5 years, and a machine that is 1,000 times faster only gets you 10 further, to n = 70. The chapter's [hierarchy section](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#the-hierarchy-you-must-know) proves log n = o(√n) with L'Hôpital's rule.
 
 **O and "worst case" are two different ideas.** "Worst case" chooses *which function* you analyse (the maximum over inputs). O is a *bound on a function*. So you may say all of: insertion sort's worst-case time is Θ(n²); its best-case time is Θ(n); its time is Ω(n) in every case. All true, all different. "At least O(n²)" is meaningless, because O is an upper bound; use Ω for a lower bound. Write "T(n) = O(n²)" only as shorthand for "T(n) is in the set of functions that are O(n²)": the equals sign is not symmetric.
 
@@ -630,7 +630,7 @@ T(n) = 2 T(n/2) + n        for n > 1      (two half-size problems + one pass to 
 T(1) = 1                                  (one element: nothing to do but look at it)
 ```
 
-**The name.** An equation in which the unknown function T appears on both sides is a **recurrence**. Every divide-and-conquer algorithm has the shape **a** subproblems of size **n/b** each, plus **f(n)** work to split and to combine. Here a = 2, b = 2, f(n) = n.
+**The name.** An equation in which the unknown function T appears on both sides is a **recurrence**. Many divide-and-conquer algorithms, merge sort among them, have the shape **a** subproblems of size **n/b** each, plus **f(n)** work to split and to combine. Here a = 2, b = 2, f(n) = n.
 
 **What people mix up.** The recurrence is only as correct as your accounting. It must include *all* the work, including work that is easy to forget: copying into a temporary array, building the sublists.
 
@@ -640,7 +640,7 @@ T(1) = 1                                  (one element: nothing to do but look a
 
 **The situation.** Two simpler recurrences, where the problem shrinks by *one* instead of by half.
 
-- T(n) = T(n − 1) + n, with T(0) = 0. (Insertion sort's worst case has this shape: sort the first n − 1 elements, then insert the last one with up to n − 1 comparisons.)
+- T(n) = T(n − 1) + n, with T(0) = 0. (Insertion sort's worst case has almost this shape: sort the first n − 1 elements, then insert the last one with up to n − 1 comparisons. That gives T(n) = T(n − 1) + (n − 1) = n(n − 1)/2; the version with + n gives n(n + 1)/2, the same order.)
 - T(n) = 2T(n − 1) + 1, with T(0) = 0. (The Tower of Hanoi: move n − 1 discs away, move the big one, move n − 1 discs back on it.)
 
 **Do it.** Start at T(0) and compute upward. `python l01_recurrences.py unroll`:
@@ -959,7 +959,7 @@ T(n) = 3T(n/2) + n has a = 3, bᵈ = 2, so it is Θ(n^1.585), asymptotically bet
 
 - **Counting.** Compare algorithms by counting steps in the RAM model, never by timing. To count a loop, write the variables for n = 4 after each line, then find the formula. Single loop: n. Pairs: n(n − 1)/2. Doubling inner loop: n⌈log₂ n⌉.
 - **Cases.** The count depends on the input. Worst case: a guarantee. Best case: a capability. Average case: only with its distribution. Insertion sort: n − 1 comparisons best, n(n − 1)/2 worst, about n²/4 on average (the expected number of inversions is n(n − 1)/4).
-- **Growth.** Look at the ratio when n doubles. O is a ceiling, Ω a floor, Θ both; to prove one, name c and n₀; to refute one, show that every c fails. Drop constants and the base of a logarithm, never an exponent.
+- **Growth.** Look at the ratio when n doubles. O is a ceiling, Ω a floor, Θ both; to prove one, name c and n₀; to refute one, show that every c fails. Drop constant factors and the base of a logarithm, never a constant factor inside an exponent (2²ⁿ = 4ⁿ is not Θ(2ⁿ)).
 - **Recurrences.** Unroll with real numbers, draw the tree and add each level, prove by induction. The master theorem is the tree's geometric sum: compare a with bᵈ, and the root, all levels or the leaves dominate.
 - **Constants** decide where two bounds cross; use counts for your actual n.
 

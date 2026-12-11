@@ -7,7 +7,8 @@ For each lecture it runs every command that the page names (`java -cp out X ...`
 that the page links. Then it looks for each table of the page in the output:
 
   Markdown output   if at least half of the rows stand in one output table, all rows and the numbers of the header must stand there
-  plain output      a row of numbers is confirmed by an output line with the same numbers in the same order;
+  plain output      a row of numbers is confirmed by an output line with the same numbers in the same order,
+                    found after the line that confirmed the row above it;
                     if at least half of the rows are confirmed, all must be
 
 All other tables are written by hand. The program lists them with their line number: nothing has checked them but a reader.
@@ -47,7 +48,7 @@ def markdown_tables(lines):
 
 
 def numbers(text):
-    return [x.replace(",", "") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", text.translate(DIGITS))]
+    return [x.replace(",", "") for x in re.findall(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?", text.translate(DIGITS))]
 
 
 def in_order(want, line):
@@ -57,6 +58,8 @@ def in_order(want, line):
 
 def is_numeric(row):
     """Only rows of numbers may be confirmed by their numbers alone (the first cell may be a name); a sentence may not."""
+    if re.search(r"[OΘΩ]\(", row):          # O(1) is a bound, not the number 1
+        return False
     return len(numbers(row)) > 1 and all(len(re.sub(r"[\d,./%+() n-]", "", c)) <= 2 and re.search(r"\d|^-?$", c) for c in clean(row)[1:])
 
 
@@ -64,7 +67,7 @@ def outputs(page, tmp):
     """Run every command that the page names, in the first linked folder that has the program."""
     folders = [os.path.join(HERE, x) for x in sorted(set(re.findall(r"\.\./labs/(lab\d+)/", page)))]
     text, problems = [], []
-    commands = sorted(set(re.findall(r"java -cp out [A-Z]\w+(?: [\w.]+)*|python [a-z]\w+\.py(?: [\w.]+)*", page)))
+    commands = sorted(set(re.findall(r"java -cp out [A-Z]\w+(?: [\w.]+)*|python [a-z]\w+\.py(?: [\w.]+)*", page)) - {"python check_tables.py " + x for x in re.findall(r"check_tables\.py (\w+)", page)})
     for number, folder in enumerate(folders):
         out = os.path.join(tmp, "out%d" % number)
         os.makedirs(out, exist_ok=True)
@@ -106,7 +109,11 @@ def check(path, tmp):
             if re.findall(r"\d+", " ".join(best[0])) != re.findall(r"\d+", " ".join(clean(header))):      # Φ and phi may differ
                 problems.append("line %d: the header differs from the output: %s" % (i + 1, header[:150]))
         else:
-            good = [is_numeric(r) and any(in_order(numbers(r), x) for x in plain) for r in rows]
+            good, at = [], -1          # the rows must appear in the output in the same order as on the page
+            for r in rows:
+                hit = next((k for k in range(at + 1, len(plain)) if is_numeric(r) and in_order(numbers(r), plain[k])), None)
+                good.append(hit is not None)
+                at = hit if hit is not None else at
         if 2 * sum(good) >= len(rows):
             programs += 1
             confirmed += sum(good)

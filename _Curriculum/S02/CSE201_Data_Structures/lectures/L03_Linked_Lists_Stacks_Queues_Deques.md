@@ -4,11 +4,38 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Every program that buffers work keeps a stack or a queue: the undo history of an editor, a print spooler, the event loop of a browser, breadth-first search. In section 1 a queue on a plain array makes 800 million element moves for 40,000 elements, and the same queue on a circular buffer makes 65,532. This lecture shows the two structures that make the front cheap, and the pointer and index bugs that come with them. |
 | **What you can do afterwards** | (1) state which operations of an array, a singly linked list and a doubly linked list are constant time and which are linear, and count them; (2) draw a linked list as boxes and arrows after every single pointer assignment, and show what is lost when two assignments are done in the wrong order; (3) remove every special case from a linked list with a sentinel node; (4) draw a circular buffer with head, tail and contents after each operation, and derive its index arithmetic, including the wrap-around to the left and the empty-versus-full confusion; (5) show that a queue built from two stacks has amortised O(1) operations; (6) choose a structure for a stated workload from counted costs |
 | **You need** | L01 (counting, Θ); L02 (dynamic arrays, amortised cost) |
-| **Reading** | algs4 §1.3 *Stacks and Queues*; ODS Ch 3 *Linked Lists* |
-| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–7 (linked lists), Part 2 is sections 8–12 (stacks, queues and the circular buffer), Part 3 is sections 13–17 (two stacks, testing, choosing) |
-| **Verified on** | Windows 11, JDK 1.8.0_211, Python 3.13.14. Every table and number below is printed by [`ListTrace.java`](../labs/lab1/ListTrace.java), [`RingSteps.java`](../labs/lab1/RingSteps.java), [`RingTrace.java`](../labs/lab1/RingTrace.java), [`SentinelDeque.java`](../labs/lab1/SentinelDeque.java) or [`DequeMeasure.java`](../labs/lab1/DequeMeasure.java) in [`../labs/lab1/`](../labs/lab1/). Compile once with `javac -d out *.java` from that folder and run, for example, `java -cp out ListTrace insert`; the command is named in each section. |
+| **Reading** | algs4 §1.3 *Bags, Queues, and Stacks*; ODS Ch 3 *Linked Lists* |
+| **Time and route** | About 4.5 hours in three sittings of 90 minutes: Part 1 is sections 1–7 (linked lists), Part 2 is sections 8–12 (stacks, queues and the circular buffer), Part 3 is sections 13–17 (two stacks, testing, choosing). Core path: sections 1 to 5, 7 to 13 and 15. Deep dives: sections 6 and 14. Practice: eight challenges, the self-test, then [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the deque part. |
+| **Verified on** | Windows 11, JDK 1.8.0_211, Python 3.13.14. Every table that a program prints, and every count quoted from one, comes from [`ListTrace.java`](../labs/lab1/ListTrace.java), [`RingSteps.java`](../labs/lab1/RingSteps.java), [`RingTrace.java`](../labs/lab1/RingTrace.java), [`SentinelDeque.java`](../labs/lab1/SentinelDeque.java) or [`DequeMeasure.java`](../labs/lab1/DequeMeasure.java) in [`../labs/lab1/`](../labs/lab1/). The other tables, and the numbers derived in the text (the factor 12,000, the 14 doublings, the bound 2m + 2, the coin counts), are worked out by hand. Compile once with `javac -d out *.java` from that folder and run, for example, `java -cp out ListTrace insert`; the command is named in each section. `python check_tables.py L03` in [`../labs/`](../labs/) compares the tables on this page with a fresh run. The statements about the JDK's own classes `LinkedList` and `ArrayDeque` were checked in the JDK 8 source (`src.zip`). Nothing checks the proofs but a reader. |
+
+## Before you start
+
+Three things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **A Java variable of a class type holds a reference.** After `Node b = a;` both names lead to the *same* node, and `b.value = 7` changes what `a.value` reads. Assigning to `b` later (`b = c;`) changes only where `b` leads, not the node.
+- **Remainder.** 11 % 4 = 3, and 4 % 4 = 0. In Java −1 % 4 is −1, not 3 (section 11 needs this).
+- **Amortised cost (L02).** A sequence of m operations costs at most a · m + b in total, although a single operation can be expensive: an array that starts with 4 slots and doubles copies 4 + 8 + 16 = 28 elements in its first 20 appends, all of them in 3 of the 20.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Dynamic array: the front is slow"] --> B{"Keep one block of memory?"}
+    B -->|"no: one node per element"| C["Linked list: the order of pointer assignments matters"]
+    C --> D["Sentinel: no special cases"]
+    B -->|"yes: move a marker, not the elements"| E["Circular buffer: index arithmetic"]
+    E --> F["Wrap-around, full or empty, growth"]
+    D --> G["Stack, queue, deque: promises that both can keep"]
+    F --> G
+    G --> H["Choose by counted costs"]
+```
+
+**How to read this diagram.** Start on the left with the problem of L02's array. The question in the middle splits the lecture: the upper branch gives up the single block (Part 1), the lower branch keeps it and moves only the index of the front (Part 2). Both branches meet in the three promises (stack, queue, deque), and the last box is the choice of section 15. Part 3 also builds a queue from two stacks and shows how to test these structures.
+
+**Three questions lead through the lecture.** How can the front become as cheap as the back without moving elements? What exactly goes wrong in pointer assignments and index arithmetic, and how do you see it? Which structure fits a given workload?
 
 **The whole lecture in a few sentences.** A dynamic array is bad at the front: every element must move. There are two ways out. A linked list gives every element its own box with an arrow to the next, so that changing the ends moves nothing, but each change is a few pointer assignments whose order matters, and finding a box in the middle costs a walk. A circular buffer keeps the array and moves only a marker (`head`) along it, wrapping around at the ends; its traps are the arithmetic at the wrap, and the question of whether a full buffer is empty. Stacks, queues and deques are the *promises* (last in first out, first in first out, both ends), and either structure can keep them.
 
@@ -40,7 +67,7 @@ The three shapes have names. A **stack** is last in, first out. A **queue** is f
 
 The expensive row is the front. Picture a queue stored as an array, where `dequeue` removes slot 0 and shifts the rest one place to the left: with 4 elements the removal moves 3, with 1,000 elements it moves 999.
 
-**Do it.** `java -cp out DequeMeasure` runs n enqueues followed by n dequeues on three queue implementations and counts element **moves** (an array element copied to another slot) and, for the linked version, node allocations and pointer writes:
+**Do it.** `java -cp out DequeMeasure` runs n enqueues followed by n dequeues on three queue implementations (an array that shifts, the circular buffer of section 9, called *ring* in the table, and a linked list) and counts element **moves** (an array element copied to another slot) and, for the linked version, node allocations and pointer writes:
 
 | n | shift: moves | ring: moves | linked: allocations / pointer writes |
 | --- | --- | --- | --- |
@@ -48,7 +75,7 @@ The expensive row is the front. Picture a queue stored as an array, where `deque
 | 10000 | 50011380 | 16380 | 10000 / 30001 |
 | 40000 | 800045532 | 65532 | 40000 / 120001 |
 
-**What happened?** The "shift" column is quadratic: multiply n by 10 and the moves grow about 100-fold (500,520 → 50,011,380). The sum is the familiar (n − 1) + (n − 2) + … = n(n − 1)/2 from L01 (for n = 1,000 it is 499,500; the other 1,020 moves come from growing the array, 4 + 8 + … + 512). The other two columns are linear. The **ring** needs only the copies of the growth rule of L02 (1,020 for n = 1,000), and the **linked** queue needs one allocation and three pointer writes per element.
+**What happened?** The "shift" column is quadratic: multiply n by 10 and the moves grow about 100-fold (500,520 → 50,011,380). The sum is the familiar (n − 1) + (n − 2) + … = n(n − 1)/2 from L01 (for n = 1,000 it is 499,500; the other 1,020 moves come from growing the array, 4 + 8 + … + 512). The other two columns are linear. The **ring** needs only the copies of the growth rule of L02 (1,020 for n = 1,000), and the **linked** queue needs one allocation and three pointer writes per element (two to enqueue, one to dequeue, and one more to clear `tail` at the very end: 3n + 1).
 
 The rest of the lecture explains these two linear solutions and when to prefer each.
 
@@ -65,7 +92,7 @@ flowchart LR
 
 **How to read this diagram.** The round box on the left is the variable `head`. Each square is a node with its value; each arrow is the node's `next` pointer. The last node points to null, which means "no next node". Reading the list means following the arrows from the head.
 
-**What does it cost?** Let n be the length, and assume we hold references to the **head** (and optionally the **tail**, the last node):
+**What does it cost?** A **hop** is one step along a pointer, from a node to its `next` (or `prev`). Let n be the length, and assume we hold references to the **head** (and optionally the **tail**, the last node):
 
 | Operation | Singly, head only | Singly, head + tail | Doubly, head + tail |
 | --- | --- | --- | --- |
@@ -74,7 +101,8 @@ flowchart LR
 | `addLast` | Θ(n) hops to find the end | O(1) | O(1) |
 | `removeLast` | Θ(n) | **Θ(n)**: the new tail is the *predecessor* of the old tail, which only a walk from the head can find | O(1) |
 | `get(i)` | Θ(i) hops | Θ(i) | Θ(min(i, n − i)) hops, from the nearer end |
-| insert or remove **next to a node you already hold** | O(1) | O(1) | O(1) |
+| remove the node you hold itself | Θ(i): a walk to its predecessor | Θ(i) | O(1) |
+| insert after a node you hold, or remove the node after it | O(1) | O(1) | O(1) |
 
 The next four sections show where the O(1) entries come from, one pointer assignment at a time, and where the Θ(n) entries come from.
 
@@ -155,9 +183,9 @@ flowchart LR
 
 **How to read this diagram.** The second wrong statement copied "A.next" into B.next, but A.next was B by then, so B points at itself. A walk from the head goes A, B, B, B, … for ever, and C cannot be reached at all.
 
-**The name.** A node that no pointer leads to is **lost** (in Java the garbage collector will eventually free it; in C it would be a memory leak). The actual problem is not that a pointer is wrong. It is that the old value of `A.next` was the *only* place that remembered where C was, and we overwrote it before copying it.
+**The name.** A node that no pointer leads to is **lost** (in Java the garbage collector may then reclaim it; in C nothing frees it for you, and it becomes a memory leak). The actual problem is not that a pointer is wrong. It is that the old value of `A.next` was the *only* place that remembered where C was, and we overwrote it before copying it.
 
-**The rule.** First give the new node all the pointers it needs (copying them from the existing nodes), and only then change the existing nodes. Always write the pointers of the *new* node first.
+**The rule.** First give the new node all the pointers it needs (copying them from the existing nodes), and only then change the existing nodes. Always write the pointers of the *new* node first, or save the old pointer in a local variable first, as `q = p.next` does in section 7.
 
 **What people mix up.** The right and the wrong order both consist of the same two statements, and both compile and run. The wrong order does not crash at the insert: the damage appears later, in some other part of the program, when a loop never ends or an element is missing.
 
@@ -173,7 +201,7 @@ flowchart LR
 | `A.next = B.next`  (one statement) | A -> C -> null | B |
 | `B.next = null`  (afterwards, so that B no longer holds on to C) | A -> C -> null | B |
 
-One statement does the removal: A takes over B's `next`. B is now unreachable (it is the "lost" node, but this time on purpose). Clearing `B.next` afterwards is optional housekeeping.
+One statement does the removal: A takes over B's `next`. B can no longer be reached from the head (it is the "lost" node, but this time on purpose). Clearing `B.next` afterwards is optional housekeeping.
 
 **The same statements in the wrong order.** `java -cp out ListTrace removewrong`:
 
@@ -267,7 +295,7 @@ flowchart LR
 
 **What happened?** The first three statements prepare the new node and change nothing the list can see. `p.next = n` makes B visible in the forward direction, and `q.prev = n` makes it visible in the backward direction. Between those two statements the list is inconsistent for a moment (forward chain has B, backward chain does not), which is why a program with several threads needs a lock here (outside this course). The four writes are the same for any position, including the ends: at the end of the list q is just the sentinel.
 
-**The same statements with the first two in the wrong order** (`java -cp out ListTrace insertwrong`):
+**The same insertion written carelessly:** link first (`p.next = n`) and never save `q` (`java -cp out ListTrace insertwrong`):
 
 | after this statement | the new node B | its neighbours | forward chain from S (next) | backward chain from S (prev) | nodes the forward chain misses |
 | --- | --- | --- | --- | --- | --- |
@@ -301,7 +329,7 @@ public int removeFirst()    { if (size == 0) throw new NoSuchElementException("e
 public int removeLast()     { if (size == 0) throw new NoSuchElementException("empty"); return unlink(sentinel.prev); }
 ```
 
-All four end operations are the same two private methods applied to different nodes. That is the entire benefit of the sentinel. `java -cp out SentinelDeque` runs the class:
+All four end operations are the same two private methods applied to different nodes. That is the entire benefit of the sentinel. `java -cp out SentinelDeque` runs the class (its method `consistent()` walks the list once and checks that the `next` and `prev` pointers agree; section 14 says exactly what it checks):
 
 | Step | Result |
 | --- | --- |
@@ -325,7 +353,7 @@ All four end operations are the same two private methods applied to different no
 
 **What happened?** Nothing crashed, but `size` is now −1, the structure lies about its length, and after the next `addLast` the list holds one element while `size` says 0. A plain linked list would have thrown a `NullPointerException` at the cause. The sentinel removes the null checks, so **the emptiness check must be explicit**.
 
-The repository chapter [01c Linked List, Derivation 3: the sentinel node trick](../../../../02_Data_Structures/01c_LinkedList/04_proof_corner_three_derivations_from_first.md#derivation-3-the-sentinel-node-trick--why-it-eliminates-edge-cases) makes the same argument for the singly linked case (its code blocks are fragments and were not compiled). The JDK's own `java.util.LinkedList` does *not* use a sentinel (it keeps `first` and `last` references and tests for null); that is stated from the JDK source and **not run here**.
+The repository chapter [01c Linked List, Derivation 3: the sentinel node trick](../../../../02_Data_Structures/01c_LinkedList/04_proof_corner_three_derivations_from_first.md#derivation-3-the-sentinel-node-trick--why-it-eliminates-edge-cases) makes the same argument for the singly linked case (its code blocks are fragments and were not compiled). The JDK's own `java.util.LinkedList` does *not* use a sentinel: it keeps the fields `first` and `last` and tests them for null (checked in `java/util/LinkedList.java` of the JDK 8 source).
 
 **In short:** a linked list is O(1) only next to a node you hold; a singly linked list cannot go back; and a sentinel makes the four pointer writes the same everywhere.
 
@@ -367,7 +395,7 @@ Each can be built on either layout, and the counted costs decide:
 
 - **Stack on a dynamic array** (top = the last element): `push` and `pop` are append and removeLast, amortised O(1), with the L02 caveat that one `push` can copy n elements. **Stack on a singly linked list** (top = head): `push` and `pop` are `addFirst` and `removeFirst`, **worst-case** O(1) each (no resize ever), at the price of one node allocation per push.
 - **Queue on a singly linked list** (enqueue at the tail, dequeue at the head): worst-case O(1) each (the third column of the table in section 1). **Queue on a plain array that shifts:** Θ(n) per dequeue, the 800-million-move column. **Queue on a circular buffer:** amortised O(1), no node per element, and it needs the idea of the next section.
-- **Deque:** the doubly linked list does all four end operations in worst-case O(1). The **circular buffer** does the same in amortised O(1) and keeps the elements contiguous, so `get(i)` is O(1) too, which no linked structure can offer. That is why the JDK's `ArrayDeque` (a resizable array used as a circular buffer, according to the JDK source) is the usual choice for both stack and queue use. Both the implementation detail and the speed claim are stated from the JDK documentation and source and are **not run or measured here**.
+- **Deque:** the doubly linked list does all four end operations in worst-case O(1). The **circular buffer** does the same in amortised O(1) and keeps the elements contiguous, so `get(i)` is O(1) too, which no linked structure can offer. That is why the JDK's `ArrayDeque` is the usual choice for both stack and queue use. Its documentation calls it a resizable-array implementation, and in the JDK 8 source its `head` moves around the array with the index arithmetic of section 9, using a mask instead of `%`. It differs in three details: it keeps `head` and `tail` instead of `size`; it grows as soon as it becomes full, so one slot is always free (the second repair of section 10); and it never shrinks, with a smallest capacity of 8. The documentation also says that it is likely to be faster than `LinkedList` used as a queue; that speed claim was **not measured here**.
 
 ## 9. The circular buffer: move a marker, not the elements
 
@@ -421,7 +449,7 @@ The **tail** (the next free slot, where `addLast` writes) is the slot of logical
 
 **The name.** This is a **circular buffer** (also *ring buffer*).
 
-**The longer trace, capacity 8.** [`RingTrace.java`](../labs/lab1/RingTrace.java) runs 19 operations on a buffer of capacity 8, including the moments at which the tail wraps (after `addLast(H)`, next free slot 0) and the head wraps to the left (the last row). `java -cp out RingTrace`:
+**The longer trace, capacity 8.** [`RingTrace.java`](../labs/lab1/RingTrace.java) runs 18 operations (19 rows with the start) on a buffer of capacity 8, including the moments at which the tail wraps (after `addLast(H)`, next free slot 0) and the head wraps to the left (the last row). `java -cp out RingTrace`:
 
 | operation | head | size | next free slot | cells |
 | --- | --- | --- | --- | --- |
@@ -517,7 +545,7 @@ In Java the remainder takes the sign of the dividend, so `(0 - 1) % 4` is **−1
 
 **What happened?** `addFirst(Z)` took the head from 0 to 3: the leftward wrap, computed as (0 − 1 + 4) % 4. Z sits in the last physical slot, and in the logical order it is first. Again the full buffer (rows `addFirst(Y)` and `addFirst(X)`) shows `head == tail` true.
 
-**Three ways to write it:** `(head - 1 + cap) % cap`; or a power-of-two capacity with the mask `(head - 1) & (cap - 1)`, which is the remainder for negative numbers too (the output shows `-1 & 3 = 3`); or an `if (head == 0) head = cap - 1; else head--`.
+**Three ways to write it:** `(head - 1 + cap) % cap`; or a power-of-two capacity with the mask `(head - 1) & (cap - 1)`, which gives the non-negative remainder (the floor modulo) for negative numbers too (the output shows `-1 & 3 = 3`); or an `if (head == 0) head = cap - 1; else head--`.
 
 **What people mix up.** The bug hides from every test that never calls `addFirst` while the head is at slot 0: tests that use only `addLast` and `removeFirst` never move the head left.
 
@@ -536,7 +564,7 @@ In Java the remainder takes the sign of the dividend, so `(0 - 1) % 4` is **−1
 
 **What happened?** A straight copy of the physical array keeps E and F *before* C and D, and the new buffer has free slots after D. Read with the old `head`, the new buffer shows C, D and then two unused slots: E and F are lost from view. The correct way is to copy the elements in **logical order** (the run from `head` to the end of the old array first, then the wrapped run from slot 0) into slots 0 … size − 1 of the new array, and to set `head = 0`. This is the classic bug of the lab; Lab 1 has a test for exactly it.
 
-**The cost.** The amortised analysis is that of L02, unchanged: the copies happen at the same moments and cost the same, so a circular buffer with the doubling and quarter-shrink rules costs at most 2 copies per operation; the lab grader enforces the bound. Compare with section 1: for n = 40,000 enqueues followed by 40,000 dequeues the ring made **65,532 moves** (4 + 8 + … + 32,768 = 65,532) against **800,045,532** for the shifting array, a factor of more than 12,000, and no dequeue moved anything.
+**The cost.** Growing copies the same number of elements at the same moments as the array of L02. The ring measured in section 1 only grows and never shrinks, so none of its dequeues moved anything: for n = 40,000 enqueues followed by 40,000 dequeues it made **65,532 moves** (4 + 8 + … + 32,768 = 65,532) against **800,045,532** for the shifting array, a factor of more than 12,000. A ring that also shrinks at a quarter (the rule of L02 and of Lab 1) copies again while it empties. The potential proof of L02 (section 14) covers it unchanged: m operations from the empty buffer copy at most 2m + 2 elements, and the Lab 1 grader checks a limit of 2 copies per operation on 300,000 random operations.
 
 ---
 
@@ -558,7 +586,7 @@ Logical index i is at slot (6 + i) mod 8: i = 0 → 6, 1 → 7, 2 → 0, 3 → 1
 
 </details>
 
-**Challenge 5 (Reasoning):** Suppose a circular buffer keeps its capacity a power of two and computes slots with `(head + i) & (capacity - 1)` instead of `%` (the JDK 8 `ArrayDeque` is described as doing this; that is stated from its source and not run here). Why does this work, and why does it fail for capacity 12?
+**Challenge 5 (Reasoning):** Suppose a circular buffer keeps its capacity a power of two and computes slots with `(head + i) & (capacity - 1)` instead of `%` (the JDK 8 `ArrayDeque` does exactly this: its `addFirst` contains `head = (head - 1) & (elements.length - 1)`). Why does this work, and why does it fail for capacity 12?
 
 <details><summary>Answer</summary>
 
@@ -652,13 +680,13 @@ There are five `dequeue` calls in all. The **first** `dequeue` finds `out` empty
 2. walking `next` from the sentinel visits exactly `size` nodes and arrives back at the sentinel;
 3. the list is empty exactly when `sentinel.next == sentinel`.
 
-`SentinelDeque.consistent()` checks the first two by one walk. Section 3's wrong-order tables are exactly violations of invariant 1: the forward and the backward chain disagree.
+`SentinelDeque.consistent()` checks the first two by one walk. The wrong-order table of section 7 breaks both: the forward chain and the backward chain disagree (invariant 1), and the forward walk loops at B instead of returning to the sentinel (invariant 2).
 
 **For the circular buffer:** `0 ≤ head < capacity`; `0 ≤ size ≤ capacity`; element i lives in slot `(head + i) mod capacity`; and, with the L02 rules, `capacity` is 4 or `size > capacity/4`. The slots outside the window `[head, head + size)` carry **no meaning**. For an array of object references they should be set to null on removal, otherwise the buffer keeps dead objects reachable (a memory leak that no test of contents will find; the lab uses `int`, so it does not arise).
 
 **Differential testing.** Run the same random sequence of operations on your structure and on a trusted one (`java.util.ArrayDeque`, `java.util.ArrayList`) and compare the results after every step. The sentinel deque was checked this way (last row of the table in section 7): 100,000 random operations, `consistent()` true after every one.
 
-**The blind spot of random tests.** A random sequence in which an add and a remove are equally likely is a random walk, and a random walk of a million steps wanders only a few thousand places from where it started (the random walk of L02, section 12, made **0 copies** with the quarter rule). The structure then stays in the part of its state space that is easy, and the resize code, the wrap-around of the head and the full-buffer case, which are exactly where the bugs live, are never executed. The Lab 1 grader therefore (1) runs random sequences in **waves** (long phases that mostly add, then phases that mostly remove) so that sizes cross many thresholds, and (2) adds directed tests: `addFirst` on an empty deque with `head == 0`, filling to *exactly* the capacity, resizing a full buffer that has wrapped, and alternating add and remove on the shrink boundary.
+**The blind spot of random tests.** A random sequence in which an add and a remove are equally likely is a random walk, and a random walk of a million steps typically wanders only about a thousand places (√m) from where it started, rarely more than a few thousand (the random walk of L02, section 12, made **0 copies** with the quarter rule). The structure then stays in the part of its state space that is easy, and the resize code, the wrap-around of the head and the full-buffer case, which are exactly where the bugs live, are never executed. The Lab 1 grader therefore (1) runs random sequences in **waves** (long phases that mostly add, then phases that mostly remove) so that sizes cross many thresholds, and (2) adds directed tests: `addFirst` on an empty deque with `head == 0`, filling to *exactly* the capacity, resizing a full buffer that has wrapped, and alternating add and remove on the shrink boundary.
 
 **A checklist for your own tests.** List the states where the code takes a different path (empty, one element, exactly full, just past full, wrapped, at a shrink threshold) and make sure a test visits each one.
 
@@ -671,7 +699,8 @@ There are five `dequeue` calls in all. The **first** `dequeue` finds `out` empty
 | `get(i)` | O(1) | Θ(i) | Θ(min(i, n − i)) | O(1) |
 | add / remove at the back | amortised O(1) | add O(1), **remove Θ(n)** | O(1) | amortised O(1) |
 | add / remove at the front | **Θ(n)** | O(1) | O(1) | amortised O(1) |
-| insert or remove next to a node you hold | Θ(n) (shift) | O(1) | O(1) | not applicable |
+| remove the node you hold itself | Θ(n) (shift) | Θ(i): a walk to its predecessor | O(1) | not applicable |
+| insert after a node you hold, or remove the node after it | Θ(n) (shift) | O(1) | O(1) | not applicable |
 | insert or remove in the middle by index | Θ(n) | Θ(i) to find, O(1) to link | Θ(min(i, n − i)) to find, O(1) to link | Θ(n) (shift) |
 | memory per element | one slot, contiguous | value plus pointer plus node overhead | value plus two pointers plus node overhead | one slot, contiguous, up to 3 unused per element used (the shrink rule) |
 | a single operation can be slow? | yes (one resize) | no | no | yes (one resize) |
@@ -731,6 +760,35 @@ A linked queue performs **one node allocation per enqueue** and leaves one dead 
 | High garbage-collection time with a linked queue | One node allocated per element | Allocation profile | Array-based deque |
 | One dequeue takes very long in a two-stack queue | The pour moved the whole `in` stack | Maximum latency per call, not the mean | Accept it, or use a circular buffer or a linked queue |
 
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "A linked list is faster than an array for inserting in the middle." | Only next to a node you already hold. Finding position i costs Θ(i) hops: 9.4 million hops for 5,000 inserts in section 6, half the array's moves, and both are Θ(n) per insert. |
+| "With a tail pointer every operation at the end is O(1)." | Only `addLast`. On a singly linked list `removeLast` still walks to the node before the tail: 998 hops for 1,000 nodes (section 5). |
+| "Two pointer assignments in the wrong order give a compile error or a crash." | Both orders compile and run. The damage, a lost node or a loop, shows up later (sections 3 and 4). |
+| "With a sentinel no operation needs a check." | A removal from the empty list must still be refused, or `size` becomes −1 (section 7). |
+| "`head == tail` means that the buffer is empty." | It also holds when the buffer is full (section 10). |
+| "`(head - 1) % cap` moves the head one slot to the left." | In Java it gives −1 when `head` is 0 (section 11). |
+| "Growing a circular buffer is the same as growing an array." | The copy must follow the logical order, or the wrapped elements are lost (section 12). |
+| "A queue from two stacks is O(1) per operation." | Amortised O(1). A single dequeue can move every element (section 13). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Node, pointer** | a box with a value and a reference to another node; the reference is the pointer |
+| **Head, tail** | the first and the last node (in a buffer: the slot of the first element, and the next free slot) |
+| **Singly, doubly linked** | each node points to its successor; each node also points to its predecessor |
+| **Sentinel** | an extra node that holds no element and closes the list into a circle |
+| **Lost node** | a node of the list that no pointer leads to any more |
+| **Stack, queue, deque** | last in first out; first in first out; add and remove at both ends |
+| **Abstract data type** | a promise about behaviour (which element comes out), not about the layout in memory |
+| **Circular buffer** | an array whose contents start at `head` and may wrap around its end |
+| **Logical index, physical slot** | the position in the order of the contents; the cell of the array, (head + i) mod capacity |
+| **Invariant** | a fact about the structure that holds after every operation |
+| **Differential testing** | run the same operations on your structure and a trusted one, and compare after every step |
+
 ## 17. The lecture on one page
 
 - **The problem.** A dynamic array is Θ(n) at the front: the shifting queue made 800 million moves for 40,000 elements. Choose by *which operations at which positions* you need.
@@ -740,13 +798,41 @@ A linked queue performs **one node allocation per enqueue** and leaves one dead 
 - **Two stacks** make a queue: each element is poured at most once, so the cost is amortised O(1), but one dequeue can cost n.
 - All bounds are counts of moves, hops, allocations and pointer writes, not timings.
 
-**Can you explain it?** Close the page and tell somebody, or the wall: (1) draw the list A → C and insert B after A, one pointer assignment at a time; then do it in the wrong order and say which node is lost; (2) why does `removeLast` on a singly linked list take n − 2 hops, and how does a second pointer fix it? (3) draw a ring of capacity 4 after addLast A, B, C, removeFirst, addLast D, E and say where `head` and the tail are; (4) why can `head == tail` mean both empty and full? (5) why does a straight copy of a wrapped buffer lose elements? If you get stuck on one, go back to that section. If not, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the deque part.
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+
+1. The list is A → C, and you hold A. Insert B after A, one pointer assignment at a time. Then do the same two assignments in the other order and say which node is lost. (3)
+2. A singly linked list has head and tail pointers and 1,000 nodes. How many hops does `removeLast` need, and why does a doubly linked list need none? (5)
+3. A doubly linked list with a sentinel is empty. How many pointer writes do `addFirst(1)`, `addLast(2)` and `removeFirst()` make together? (7)
+4. A circular buffer has capacity 4 and starts empty with `head = 0`. Run `addLast` A, B, C, then `removeFirst`, then `addLast` D and E. Give the cells, `head`, `size` and the next free slot. (9)
+5. In the final state of task 4, `head` equals the next free slot. Why can that test not decide whether the buffer is empty, and what are two repairs? (10)
+6. A buffer of capacity 8 has `head = 0`. Into which slot must `addFirst(X)` write, and what does `head = (head - 1) % cap` do instead? (11)
+7. The full buffer of task 4 grows to capacity 8. Give the new cells and `head` for the correct copy. What does a reader see if the physical array is copied and `head` is kept? (12)
+8. A queue built from two stacks gets: enqueue 1, 2, 3; dequeue; enqueue 4; dequeue three times. How many moves are made in total, and which dequeues pour? (13)
+9. A cache moves an entry to the front of a list on every hit and drops the entry at the back when it is full. Which structure, and why? (15)
+
+<details><summary>Answers with reasons</summary>
+
+1. First `B.next = A.next` (B points to C), then `A.next = B`: the list is A, B, C. In the other order, `A.next = B` overwrites the only pointer to C, and `B.next = A.next` then makes B point to itself. C is lost and the walk from A loops at B.
+2. 998 hops: the new tail is node 999, and the walk starts at node 1. A doubly linked node knows its predecessor, so `tail.prev` gives it without a walk.
+3. 4 + 4 + 2 = 10. Each insertion writes the two pointers of the new node and one pointer in each neighbour; each removal writes one pointer in each neighbour.
+4. Cells `[E B C D]`, `head = 1`, `size = 4`, next free slot (1 + 4) mod 4 = 1. The removal moved only `head`; D went into slot (1 + 2) mod 4 = 3 and E wrapped into slot (1 + 3) mod 4 = 0.
+5. The empty buffer at the start also had `head` equal to the next free slot (both 0). The test sees two different states as the same. Keep a `size` field, or never use the last slot so that equality can only mean empty.
+6. Into slot 7, the last one: (0 − 1 + 8) mod 8 = 7. In Java, (0 − 1) % 8 is −1, and `data[-1]` throws `ArrayIndexOutOfBoundsException`.
+7. The correct copy follows the logical order: `[B C D E _ _ _ _]` with `head = 0`. The straight copy gives `[E B C D _ _ _ _]` with `head = 1`, and a reader sees B, C, D and then an empty slot: E is lost from view.
+8. 4 moves. The first dequeue finds `out` empty and pours 3, 2, 1 (3 moves) and returns 1. 4 goes onto `in`. The next two dequeues return 2 and 3. The fourth finds `out` empty, pours 4 (1 move) and returns it. The pours are at the first and the fourth dequeue.
+9. A doubly linked list with a sentinel. Moving an entry to the front means unlinking a node in the middle that you already hold, which is O(1) only with a predecessor pointer. (Finding the node by its key needs a hash table: L04.)
+
+</details>
+
+If all nine are right, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the deque part.
 
 **Next:** [L04](L04_Hashing_Chaining_And_Universal_Hashing.md) starts the dictionary problem: finding an element by *key* rather than by position, and the hash table, which gets expected O(1). It reuses the doubling-and-copying argument you proved here for the rehash step.
 
 ## Reading
 
-- algs4 §1.3 *Stacks and Queues* (read before Lab 1).
+- algs4 §1.3 *Bags, Queues, and Stacks* (read before Lab 1).
 - ODS Ch 3 *Linked Lists* (read before Exercise 7 of Sheet 1).
 
 Section numbers and chapter titles were checked against each book's table of contents on 2026-11-30; the summaries in this lecture are this course's own, not the books'.
