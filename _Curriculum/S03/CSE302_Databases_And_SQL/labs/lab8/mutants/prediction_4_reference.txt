@@ -1,0 +1,6 @@
+# the reference prediction
+survivors = 1,2,3,7,9
+note_of_1 = a
+versions_on_page = 10
+first_update_page_image = yes
+second_update_page_image = no

@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Explain the I/O behind one row lookup and predict which page a buffer will keep. |
 | **What you can do afterwards** | (1) count the cost of an operation in pages; (2) draw a page with slots and rows and say what insert, delete and update do to it; (3) compute row sizes and rows per page, with padding, NULLs and large values; (4) say what `DELETE`, `UPDATE`, `VACUUM` and HOT leave behind; (5) compare heap, clustered and column layouts by counted pages; (6) trace a buffer pool by hand with LRU and clock, and explain pins, dirty pages and write-back; (7) explain sequential flooding and why a database keeps its own cache |
 | **You need** | L01–L02 (tables and SQL); B2-ADS L04 (hash tables); B3-OS L09 (page cache) helps but is not required |
 | **Reading** | DSC Ch 12 *Physical Storage Systems*, Ch 13 *Data Storage Structures*; PG Ch 65 *Database Physical Storage* |
-| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–10, Part 2 is sections 11–16, Part 3 is the rest |
+| **Time and route** | Three sittings of about 90 minutes: Part 1 is sections 1–10, Part 2 is sections 11–16, Part 3 is the rest. Sections 1–10 follow rows into pages. Sections 11–16 cover changes to stored rows. Sections 17–27 cover the buffer pool. Trace pages in Lab 4. |
 | **Verified on** | PostgreSQL 17.4 (8 kB pages, autovacuum off), Python 3.13. Every table and number is printed by [`../labs/lab4/demo_l07.py`](../labs/lab4/demo_l07.py); the command is named in each section. Tables marked *simulation* are computed, not measured |
 
+## Before you start
+
+[L01](L01_Relational_Model_And_Algebra.md) defines rows. A file contains bytes. A page gives database I/O a fixed-size unit to read and write.
+
+## The big picture
+
 **The whole lecture in three sentences.** Storage hands over whole pages, so every cost is counted in pages; a page keeps slots that point at its rows, so rows can move while their addresses stay the same; and a buffer pool keeps pages in memory, counting users, remembering changes and deciding which page leaves, which breaks on a sequential scan.
+
+```mermaid
+flowchart LR
+    A["Row address"] --> B["Page and slot"]
+    B --> C["Buffer pool"]
+    C --> D["Storage read or write"]
+```
+
+**How to read this diagram.** An address tells the engine which page to bring into memory and which slot to follow. The buffer pool decides whether accessing the page needs storage I/O.
 
 ---
 
@@ -548,7 +564,7 @@ The narrow row store is only 1.6 times smaller. A real column store gains twice:
 
 1. `unpin(p, dirty = true)` sets the flag; a later `unpin(p, dirty = false)` must *not* clear it. Otherwise a change is lost.
 2. A **dirty** victim is written first, then its frame is reused.
-3. A **clean** victim is simply dropped: no write.
+3. A **clean** victim can leave the cache without a write.
 4. Nothing else writes: not `unpin`, not a clean page.
 
 ```mermaid
@@ -724,6 +740,36 @@ A page read through the pool may also sit in the operating system's cache, so 8 
 **Can you explain it?** Close the page and tell somebody, or the wall: why does the address of a row name a slot and not a byte position? What does a `DELETE` do to a page, and why is the file as big as before? Why can two tables with the same columns have different sizes? A program reads 101 pages in a loop with a 100-page pool: how many hits, and what would help? What does a pin count protect against, and a dirty flag? If you get stuck on one, go back to that section.
 
 **Next:** [L08 — Indexes: B+ trees, hash indexes and when they are used](L08_Indexes_B_Plus_Trees_And_Their_Use.md) builds the structure that finds a row without scanning the heap. **Lab:** [Lab 4](../labs/LAB4_Pages_And_Buffer_Manager.md) implements a slotted page and a buffer pool. **Exercises:** [Sheet 3](../exercises/SHEET3_Storage_And_Indexes.md). Related: [08_SQL/21_Database_Internals, Part 5](../../../../08_SQL/21_Database_Internals.md#part-5-buffer-pool--memory-management) restates the pool in interview form; [B3-OS L09](../../../S04/CSE401_Operating_Systems/lectures/L09_Files_Descriptors_The_VFS_And_The_Page_Cache.md) covers the page cache below the database.
+
+## Common misconceptions
+
+A dirty page has changed in memory since its durable copy. Pinning is separate. It keeps a frame available while an operation uses it.
+
+## Key terms
+
+A slot lets a row move within a page without changing its slot address. A frame is the memory location for a cached page.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. Why does a page have a slot directory?
+2. What does vacuum make reusable in a heap, when visibility permits?
+3. Can a pinned frame be selected as an eviction victim?
+4. What must be durable first when flushing a changed page under write-ahead logging?
+5. With two initially empty LRU frames, what happens for A, B, A, C?
+6. Why can a hot page be displaced by a scan under naive LRU?
+
+<details><summary>Worked answers</summary>
+
+1. A slot can point to the row's new offset after compaction.
+2. Space belonging to dead versions.
+3. No. Its current users still need it.
+4. The log through the page's change position.
+5. Three misses. The third request is a hit and makes A recent, so C evicts B.
+6. The scan touches many new pages. Each becomes more recent than the hot page.
+
+</details>
 
 ## Reading
 

@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Turn an ambiguous booking brief into tables and identify what the schema can enforce. |
 | **What you can do afterwards** | (1) read a written requirement one sentence at a time and pull out the things, their facts, their connections and the (min, max) numbers on each end of a connection; (2) draw the entity-relationship (ER) diagram, with a weak entity, a three-way relationship and a generalisation; (3) show with real rows why one three-way relationship cannot be replaced by three two-way ones; (4) translate the diagram to tables, rule by rule, and say which rows each rule produces and which wrong rows the server refuses; (5) list what primary and foreign keys cannot enforce, and name the tool of L06 that takes over; (6) compare the three ways to store a hierarchy by the wrong rows each one lets in; (7) choose between surrogate and natural keys, and forbid overlapping bookings with an exclusion constraint. |
 | **You need** | [L01](L01_Relational_Model_And_Algebra.md) (tables, primary key, foreign key, NULL), [L02](L02_SQL_Queries_Joins_Grouping_And_NULL.md) (joins) |
 | **Reading** | DSC Ch 6 *Database Design Using The E-R Model*; Watt Ch 8 *The Entity Relationship Data Model*, Ch 10 *ER Modelling* |
-| **Time** | Two sittings of about 90 minutes: Part 1 is sections 1–9, Part 2 is sections 10–21, followed by a practice table and the summary |
+| **Time and route** | Two sittings of about 90 minutes: Part 1 is sections 1–9, Part 2 is sections 10–21, followed by a practice table and the summary. Sections 1–9 model the brief. Sections 10–16 build and test the schema. Sections 17–21 compare modelling choices. Try Lab 3. |
 | **Verified on** | PostgreSQL 17.4, Python 3.13, with the extension `btree_gist` that ships with PostgreSQL. Every table and output below is printed by [`../labs/lab3/demo_l04.py`](../labs/lab3/demo_l04.py); run `python demo_l04.py <command>` from `labs/lab3/`, with the command named next to each result. The schema built in this lecture is [`../labs/lab3/clinic_schema.sql`](../labs/lab3/clinic_schema.sql). |
 
+## Before you start
+
+[L01](L01_Relational_Model_And_Algebra.md) introduces keys and foreign keys. Review how the columns of a composite key identify an instance together.
+
+## The big picture
+
 **The whole lecture in five sentences.** A manager gives you a page of text, and the first job is to turn it into a picture that you and the manager can both check: things, their facts, and the connections between things with "how many" written on each end. The second job is to turn the picture into tables by fixed rules, so that each wrong state the manager fears becomes a row the server refuses. The third job is to find the rules that keys cannot carry (a minimum of one, a maximum of eight, "exactly one kind of staff"), because those are the ones that fail in production. The fourth is to choose keys that survive change, and the fifth is to say "no two bookings overlap" in a way the server can enforce.
+
+```mermaid
+flowchart LR
+    A["Clinic requirements"] --> B["Entities and relationships"]
+    B --> C["Keys and foreign keys"]
+    C --> D["Test accepted states"]
+```
+
+**How to read this diagram.** Read the brief to find facts and cardinalities. Map them to SQL, then try a state that the brief forbids.
 
 ---
 
@@ -851,6 +867,36 @@ flowchart LR
 **Can you explain it?** Close the page and tell somebody, or the wall: why is the line "a site has rooms" read from two ends, and what goes wrong if you read it from one? Why do three small facts not add up to one three-way fact? Which of the rules "at most 1", "at least 1", "at most 8" can a key hold, and why? If you get stuck, go back to the section. If not, do [Lab 3](../labs/LAB3_Design_And_Normalisation.md).
 
 **Next:** [L05](L05_Functional_Dependencies_And_Normal_Forms.md) asks how to tell *within one table* whether a design repeats facts, using functional dependencies; L06 returns to the rules that keys could not carry.
+
+## Common misconceptions
+
+A nullable foreign key permits a relationship to be absent. `UNIQUE` limits repeated references but does not require the referenced parent to be used.
+
+## Key terms
+
+Cardinality bounds how many partners an instance may have. A weak entity gets part of its key from an owner.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. A room number is unique within a clinic. What is the natural key?
+2. A department has many staff members and each staff member has one department. Where does the foreign key go?
+3. Why use a separate table for student enrolment in courses?
+4. What does a `UNIQUE` constraint on a foreign key add?
+5. Can three pairwise facts always stand in for a fact about a triple?
+6. How would you demonstrate that appointment overlap is forbidden?
+
+<details><summary>Worked answers</summary>
+
+1. Clinic ID and room number together.
+2. On staff. Use `NOT NULL` when the department is required.
+3. Both sides can have many partners. The new table records each student-course pair.
+4. At most one referencing row can use a given non-null parent key.
+5. No. Pairwise links can permit combinations that were never asserted together.
+6. Try two intervals that overlap for the same resource, then two that merely touch under the chosen interval convention.
+
+</details>
 
 ## Reading
 

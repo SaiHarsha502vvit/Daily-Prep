@@ -1,0 +1,27 @@
+--- a/BatchCli.java
++++ b/BatchCli.java
+@@ -22,7 +22,8 @@
+ 
+     static int run(String[] args, PrintStream out, PrintStream err) {
+         boolean summaryOnly = args.length > 0 && "--summary-only".equals(args[0]);
+-        int first = summaryOnly ? 1 : 0;
++        boolean summaryJson = args.length > 0 && "--summary-json".equals(args[0]);
++        int first = summaryOnly || summaryJson ? 1 : 0;
+         if (args.length - first != 2) {
+             err.println("usage: BatchCli CAPACITY FILE");
+             return 2;
+@@ -45,7 +46,13 @@
+             err.println("cannot read file");
+             return 2;
+         }
+-        render(analyze(capacity, lines), out, summaryOnly);
++        Report report = analyze(capacity, lines);
++        if (summaryJson) {
++            out.printf("{\"remaining\":%d,\"accepted\":%d,\"refused\":%d,\"invalid\":%d}%n",
++                    report.remaining(), report.accepted(), report.refused(), report.invalid());
++        } else {
++            render(report, out, summaryOnly);
++        }
+         return 0;
+     }
+ 

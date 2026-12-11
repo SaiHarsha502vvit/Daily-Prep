@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Choose a query form based on whether you need one result, a traversal, or a calculation that keeps every row. |
 | **What you can do afterwards** | (1) choose between scalar, `EXISTS`, `IN` and `ANY`/`ALL` subqueries and predict their behaviour with NULL and empty sets; (2) explain what correlation means for evaluation, measure its cost in rows examined, and decorrelate a query by hand; (3) derive a recursive query from fixpoint iteration, trace its working table round by round, and say when `UNION` and `UNION ALL` terminate; (4) detect and handle cycles with a depth limit and with the `CYCLE` clause; (5) state exactly which rows a window frame contains under `ROWS`, `RANGE` and `GROUPS`, in the presence of ties; (6) solve ranking, running-total, gaps-and-islands and top-N-per-group problems with window functions, and with `LATERAL`. |
 | **You need** | L01, L02 (the order in which a query is evaluated, NULL and unknown, ties in `ORDER BY`) |
 | **Reading** | DSC Ch 4 *Intermediate SQL*, Ch 5 *Advanced SQL*; PG Ch 7 *Queries*. Repository background: [`08_SQL/08_Subqueries_CTEs.md`, section Reality Check](../../../../08_SQL/08_Subqueries_CTEs.md#reality-check) (its statements on CTE inlining, correlated subqueries and `NOT IN` were re-run in sections 5 to 11 below; one was corrected), [`08_SQL/09_Window_Functions.md`, section Running Totals and Moving Averages](../../../../08_SQL/09_Window_Functions.md#running-totals-and-moving-averages) (a note on the default frame was added after the check of section 28) |
-| **Time** | Four sittings of about 90 minutes: sections 1–11, sections 12–19, sections 20–29, sections 30–35; then Lab 2 |
+| **Time and route** | Four sittings of about 90 minutes: sections 1–11, sections 12–19, sections 20–29, sections 30–35; then Lab 2. Sections 1–11 cover subqueries and plans. Sections 12–19 trace recursion. Sections 20–29 cover frames. Sections 30–35 apply them. Use Lab 2 for transfer. |
 | **Verified on** | PostgreSQL 17.4 on the course's private server, Python 3.13. Every table and number below is printed by [`../labs/lab2/demo_l03.py`](../labs/lab2/demo_l03.py); the command to repeat it is given in each section. The data is the university of [L01 section 12](L01_Relational_Model_And_Algebra.md#12-what-is-a-table-exactly), apart from the few tables that a section creates itself. |
 
-**The whole lecture in five sentences.** A query may contain another query in parentheses, and what the inner one must return (a value, a list, a table) decides how NULL and emptiness behave. An inner query that mentions the outer row is run once per outer row, which is cheap or ruinous depending on one index. A recursive query keeps applying one rule to the rows it found last time, until nothing new appears; that is the loop that plain algebra lacks. A window function looks at neighbouring rows without collapsing them, and the *frame* decides exactly which neighbours, ties included. With these four tools, ranking, running totals, streaks and "the best two of each group" become short queries.
+## Before you start
+
+[L02](L02_SQL_Queries_Joins_Grouping_And_NULL.md) introduces grouping, duplicate handling and `NULL`. A correlated expression uses a value from the surrounding query.
+
+## The big picture
+
+**The whole lecture in five sentences.** A query may contain another query in parentheses, and what the inner one must return (a value, a list, a table) decides how NULL and emptiness behave. An inner query that mentions the outer row depends on that row. Repeated execution can be expensive, and the planner can sometimes rewrite the query into a join. A recursive query keeps applying one rule to the rows it found last time, until nothing new appears; that is the loop that plain algebra lacks. A window function looks at neighbouring rows without collapsing them, and the *frame* decides exactly which neighbours, ties included. With these four tools, ranking, running totals, streaks and "the best two of each group" become short queries.
+
+```mermaid
+flowchart LR
+    A["Question on rows"] --> B["Subquery by shape"]
+    A --> C["Traversal by rounds"]
+    A --> D["Window by frame"]
+```
+
+**How to read this diagram.** Subqueries answer a nested question. Recursive terms add results over rounds. A window gives a calculation to a row that remains in the result.
 
 ---
 
@@ -1438,6 +1454,36 @@ The same eight rows as the window version (the demo checks: `the window version 
 **Can you explain it?** Close the page and tell somebody, or the wall: What is a correlated subquery, and why is it run once per outer row? Why does the recursion of section 14 stop after three rounds, and what would a cycle in the data do to `UNION` and to `UNION ALL`? For the exam in position 3, which rows are in the frame under `ROWS 1 PRECEDING`, under `GROUPS 1 PRECEDING` and under `RANGE 0.6 PRECEDING`? If you get stuck on one, go back to that section. If not, do [Lab 2](../labs/LAB2_Advanced_SQL.md), tasks t01–t10.
 
 **Next:** [L04](L04_Entity_Relationship_Design.md) starts the design half of the course: how to turn a written requirement into tables, keys and constraints. Lab 2 is the practice for this lecture; [Sheet 1](../exercises/SHEET1_Algebra_And_SQL.md) covers L01 to L03.
+
+## Common misconceptions
+
+A window's ordering does not order the final output. The final query needs its own `ORDER BY`. A window frame can include peers that share its ordering key.
+
+## Key terms
+
+An anchor seeds recursion. A partition groups rows for a window. A frame selects which nearby rows take part for the current row.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. What happens in PostgreSQL if a scalar subquery returns two rows?
+2. What value does a scalar subquery yield for zero rows?
+3. A recursive query reaches B by two paths and carries B as its only column. What does `UNION` change?
+4. Does an aggregate window remove individual payment rows?
+5. Two payments share the ordering key. What distinguishes their running totals when you want to advance one row at a time?
+6. A top-two report should include every row tied at the second position. Which ranking tool fits?
+
+<details><summary>Worked answers</summary>
+
+1. The query errors because the scalar position can receive at most one row.
+2. `NULL`.
+3. It removes duplicate B rows before they can expand the working set again.
+4. No. Each retained payment row receives a window result.
+5. Use a unique tie-breaker and an explicit `ROWS` frame.
+6. Use `RANK()` and filter to rank at most two. `ROW_NUMBER()` selects exactly two at most.
+
+</details>
 
 ## Reading
 

@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Put each data rule where it still holds when several programs write to the database. |
 | **What you can do afterwards** | (1) say for each kind of constraint (CHECK, UNIQUE, foreign key actions, deferrable constraints, partial unique indexes, exclusion constraints) which bad row it refuses, which it lets through (including with NULL), and why; (2) show with two live sessions that a check in the application lets a bad state in and that the same rule inside the schema does not; (3) explain which views can be written to, what `WITH CHECK OPTION` adds, and when a materialised view is stale; (4) write row and statement triggers, and list what triggers hide; (5) grant the least privilege with column grants and row-level security; (6) show the text of the statement that really arrives at the server in an injection, and explain why a parameter stops it and what it cannot do; (7) say which `ALTER TABLE` commands rewrite a table and which lock they take, and plan a change without downtime. |
 | **You need** | [L01](L01_Relational_Model_And_Algebra.md) (keys, NULL, the two-programs example of section 10), [L02](L02_SQL_Queries_Joins_Grouping_And_NULL.md) (NULL in comparisons), [L04](L04_Entity_Relationship_Design.md) (the clinic schema, what keys cannot enforce), [L05](L05_Functional_Dependencies_And_Normal_Forms.md) (rules that keys carry); B3-OS helps for the lock discussion |
 | **Reading** | DSC Ch 4 *Intermediate SQL*, Ch 9 *Application Development*; PG Ch 5 *Data Definition* |
-| **Time** | Two sittings of about 100 minutes: Part 1 is sections 1–8 (the database refuses bad rows), Part 2 is sections 9–24 (views, triggers, privileges, programs, changing a live table) |
+| **Time and route** | Two sittings of about 100 minutes: Part 1 is sections 1–8 (the database refuses bad rows), Part 2 is sections 9–24 (views, triggers, privileges, programs, changing a live table). Sections 1–8 cover constraints and races. Sections 9–16 cover views and access. Sections 17–22 cover application boundaries and schema changes. Use Sheet 2. |
 | **Verified on** | PostgreSQL 17.4, Python 3.13. Every table and output below is printed by [`../labs/lab3/demo_l06.py`](../labs/lab3/demo_l06.py); run `python demo_l06.py <command>` from `labs/lab3/`, with the command named next to each result. Sessions A, B, C are live connections opened by `pgcourse.py`. The clinic schema is [`clinic_schema.sql`](../labs/lab3/clinic_schema.sql). |
 
+## Before you start
+
+[L04](L04_Entity_Relationship_Design.md) describes what keys enforce. [L02](L02_SQL_Queries_Joins_Grouping_And_NULL.md) distinguishes false from unknown in SQL predicates.
+
+## The big picture
+
 **The whole lecture in five sentences.** A rule that every program must remember will be forgotten by one of them, so the safest place for a rule is the schema, where the server checks it for everybody. Each kind of constraint refuses one kind of bad row, and every one of them has a corner (NULL, timing, circular references) where it lets something through that you did not expect. Views, triggers and privileges decide who sees what and what happens automatically, and each hides something that you must make findable. A program that builds SQL as text gives its users the power to write SQL, and the cure is to send values separately from the statement. Finally, a change to a live table can queue every reader behind it, so you must know which commands rewrite and which lock they take.
+
+```mermaid
+flowchart LR
+    A["Application attempt"] --> B["Database rule"]
+    B --> C["Accepted state"]
+    C --> D["Observed result"]
+```
+
+**How to read this diagram.** Start with a write attempt. The database either enforces the invariant or exposes that the rule needs a different mechanism. Verify the outcome from a separate connection.
 
 ---
 
@@ -1242,6 +1258,36 @@ The table of section 20 answers (a) and (b): both are instant, because a default
 **Can you explain it?** Close the page and tell somebody, or the wall: why can two receptionists both book the same doctor, and why can they not once the rule is an exclusion constraint? What does `CHECK (x > 0)` do with NULL? What exactly does the server receive when somebody types `' or '1'='1` into a search box built by concatenation, and what does it receive with a parameter? Why does one idle transaction plus one `ALTER` freeze a table? If you get stuck on one, go back to that section. If not, do [Lab 3](../labs/LAB3_Design_And_Normalisation.md).
 
 **Next:** L07 opens the second half of the course: how rows lie on pages and how the buffer manager keeps pages in memory, the layer on which every page count of L05's denormalisation measurement was made.
+
+## Common misconceptions
+
+A `CHECK` predicate that yields unknown does not reject a row. Add `NOT NULL` when missing data itself violates the requirement.
+
+## Key terms
+
+A deferred constraint checks at transaction end. A view names a query. A grant gives a role permission on an object.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. Does `CHECK (qty > 0)` reject NULL?
+2. How can two sessions both pass a check that a key is unused?
+3. Why would you defer checking a foreign key?
+4. How can a reader see a summary without base-table access?
+5. Why pass application values separately from a SQL statement?
+6. What should you measure during a live schema change?
+
+<details><summary>Worked answers</summary>
+
+1. No. Add `NOT NULL` to require a value.
+2. Both can read before either inserts. A uniqueness constraint arbitrates the writes.
+3. Two changes can temporarily violate it inside a transaction while the committed state is valid.
+4. Grant the reader access to a view that exposes just the summary and check the reader's effective privileges.
+5. The query grammar and supplied values have different roles. Bind each value through the driver interface.
+6. Check lock waits, whether the command rewrites stored data, and whether older clients can still read and write.
+
+</details>
 
 ## Reading
 

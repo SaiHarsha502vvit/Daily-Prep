@@ -1,0 +1,6 @@
+# wrong: believes that the page holds only the rows a query sees
+survivors = 1,2,3,7,9
+note_of_1 = a
+versions_on_page = 5
+first_update_page_image = yes
+second_update_page_image = no

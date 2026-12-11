@@ -1,0 +1,6 @@
+# wrong: believes every row that reached the server survives
+survivors = 1,2,3,4,5,7,8,9
+note_of_1 = A2
+versions_on_page = 9
+first_update_page_image = yes
+second_update_page_image = no

@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Use the rules behind the data to split a table without losing facts or inventing rows. |
 | **What you can do afterwards** | (1) say, for any two columns of a table, whether "if two rows agree here they must agree there" can be a rule, and test it on rows; (2) explain why rows can refute such a rule but never prove it; (3) compute what a set of columns determines (the closure), the candidate keys and a minimal cover, and prove that the closure algorithm is correct; (4) recognise the four normal forms from one violating table each, split the table, and show with the same insert that the problem is gone; (5) tell a lossless split from a lossy one by joining the parts back, prove the binary test, and decide with the chase; (6) decompose into BCNF, synthesise 3NF, and show with inserts a rule that BCNF loses; (7) split a table with two independent lists (4NF); (8) decide on denormalisation by measured pages read and rows written. |
 | **You need** | [L01](L01_Relational_Model_And_Algebra.md) sections 1–7 (redundancy and the three anomalies, splitting a file into tables), sections 13–14 (projection, join); [L04](L04_Entity_Relationship_Design.md) (the clinic, keys, the three-way relationship that lost information) |
 | **Reading** | DSC Ch 7 *Relational Database Design*; Watt Ch 11 *Functional Dependencies*, Ch 12 *Normalization* |
-| **Time** | Two sittings of about 100 minutes: Part 1 is sections 1–11 (rules and what follows from them), Part 2 is sections 12–30 (normal forms, splitting, trade-offs) |
+| **Time and route** | Two sittings of about 100 minutes: Part 1 is sections 1–11 (rules and what follows from them), Part 2 is sections 12–30 (normal forms, splitting, trade-offs). Trace sections 1–11 first. Sections 12–19 cover the core forms and a binary split. Sections 20–28 cover the chase, synthesis and trade-offs. Use Lab 3 and Sheet 2. |
 | **Verified on** | PostgreSQL 17.4, Python 3.13. Every table and output below is printed by [`../labs/lab3/demo_l05.py`](../labs/lab3/demo_l05.py); run `python demo_l05.py <command>` from `labs/lab3/`, with the command named next to each result. The closure, key, cover, chase and decomposition traces come from the same script's own small implementations of the algorithms. |
 
+## Before you start
+
+[L04](L04_Entity_Relationship_Design.md) maps a brief to keys. Revisit why a candidate key is minimal as well as identifying.
+
+## The big picture
+
 **The whole lecture in five sentences.** In L01 you split a file by eye. Here you get a test that finds what to split, for any table, including one somebody else drew: a *functional dependency* is the sentence "if two rows agree here, they must agree there", and each such rule that is not a key is a repeated fact. From a few rules you can compute all the others (the closure), the keys, and the shortest list of rules. The normal forms are four levels of "how much of this is left", and every split must be checked twice: that joining the parts gives back exactly the old table, and that no rule was lost. The price of splitting is a join, and whether it is worth paying is a thing you measure.
+
+```mermaid
+flowchart LR
+    A["Business rules"] --> B["Attribute closure"]
+    B --> C["Candidate keys"]
+    C --> D["Check decomposition"]
+```
+
+**How to read this diagram.** Compute what a determinant implies before choosing a split. Run separate checks for losslessness and dependency preservation.
 
 ---
 
@@ -158,7 +174,7 @@ INSERT 0 1
 
 **Why it matters.** A functional dependency is a promise about **all legal states** of the table, now and in the future, and the promise comes from the domain or from a design decision. The current rows can **refute** it (one violating pair is enough) but never **prove** it. So you decide on dependencies by asking the domain expert ("can a room hold two doctors?"), and you use queries only to find rules that are false.
 
-**What people mix up.** "I ran a query and no row violates it, so it is a dependency." No: it is a dependency of **these rows**. Next month's row can end it.
+**What people mix up.** A query found no violations in the current sample. A future row can still refute the proposed dependency. The business rule tells you whether every valid row must obey it.
 
 ## 5. A key is the biggest dependency; normalisation means turning rules into keys
 
@@ -262,7 +278,7 @@ Searching for derivations with the axioms is clumsy. The question that we really
 Follow every row.
 
 1. We hold D and T. The rule D → KS has its left side (D) inside our list, so we gain K and S.
-2. Now the rule DT → A has D and T inside: we gain A. (This rule could have fired right at the start; the algorithm simply visits the rules in the order of the list.)
+2. Now the rule DT → A has D and T inside: we gain A. (This rule could have fired right at the start; the algorithm visits the rules in the order of the list.)
 3. Now A → DPRT: its left side A is inside. We already hold D and T, so we gain only P and R.
 4. P → E: P is now inside, so we gain E.
 5. Nothing is left: E → P would add nothing (P is held), RST → A adds nothing (A is held).
@@ -1399,6 +1415,36 @@ $ python demo_l05.py denorm
 **Can you explain it?** Close the page and tell somebody, or the wall: what does "X determines Y" mean in terms of two rows? Why can a query never prove it? Why does joining the parts of a split back give invented rows, and what do you check first? Take a table of your own with a repeated fact, find the rule, and say which form it breaks. If you get stuck on one, go back to that section. If not, do [Lab 3](../labs/LAB3_Design_And_Normalisation.md).
 
 **Next:** [L06](L06_Integrity_Views_Triggers_And_Application_Access.md) turns the rules that keys could not carry into constraints, views, triggers and privileges, and shows what a program that checks a rule itself can still get wrong.
+
+## Common misconceptions
+
+A few rows can disprove a proposed dependency. They cannot establish that future rows will obey it. Read the business rule before accepting the dependency.
+
+## Key terms
+
+A determinant is the left-hand side of a dependency. Closure is every attribute you can derive from a set. A prime attribute belongs to at least one candidate key.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. With A ? B and B ? C, what is A? over A, B, C?
+2. If the same A occurs with two different B values, does A ? B hold?
+3. What makes a superkey a candidate key?
+4. R(A,B,C) splits into AB and BC. What condition on B makes the split lossless?
+5. How can a split be lossless and still lose a dependency?
+6. A non-superkey determines a prime attribute. Does that fact alone violate 3NF?
+
+<details><summary>Worked answers</summary>
+
+1. A, B and C.
+2. No. This pair refutes it.
+3. No proper subset of it is a superkey.
+4. B must determine either AB or BC under the dependencies.
+5. The join can reconstruct the rows while checking a rule requires information from multiple fragments.
+6. No. 3NF allows that dependency when the dependent attribute is prime. BCNF still requires a superkey determinant for a nontrivial dependency.
+
+</details>
 
 ## Reading
 

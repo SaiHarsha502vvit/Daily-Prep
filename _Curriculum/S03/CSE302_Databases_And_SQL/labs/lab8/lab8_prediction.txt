@@ -1,0 +1,7 @@
+# Lab 8, Part B: write your predictions BEFORE you run `python partb.py run` and `python partb.py wal`.
+# Format: name = value. Delete these example values and fill in yours.
+survivors = ?
+note_of_1 = ?
+versions_on_page = ?
+first_update_page_image = ?
+second_update_page_image = ?

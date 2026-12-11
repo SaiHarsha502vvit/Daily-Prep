@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Predict when an index saves reads and explain the write work it adds. |
 | **What you can do afterwards** | (1) explain an index as a trade of write work for read work, and derive the B+ tree from the B-tree; (2) compute fan-out, height and size of an index from the key size, and check it with `pageinspect`; (3) draw a B+ tree before and after a leaf split and a root split; (4) say which of point, range, prefix and `ORDER BY` queries a B+ tree serves, and derive the leftmost-prefix rule from the sort order; (5) explain covering indexes, the visibility map and index-only scans; (6) read a plan and say why the planner ignores an index; (7) choose between B+ tree, hash, GIN and BRIN, and measure what one more index costs on every insert |
 | **You need** | L07 (pages, the buffer pool); B2-ADS L10 ([B-trees as a data structure](../../../S02/CSE201_Data_Structures/lectures/L10_AB_Trees_B_Trees_And_Red_Black_Trees.md); this lecture builds on it and does not repeat it) |
 | **Reading** | DSC Ch 14 *Indexing*; PG Ch 11 *Indexes* |
-| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–9, Part 2 is sections 10–17, Part 3 is sections 18–22 |
+| **Time and route** | Three sittings of about 90 minutes: Part 1 is sections 1–9, Part 2 is sections 10–17, Part 3 is sections 18–22. Sections 1–9 build the tree. Sections 10–17 choose query indexes. Sections 18–22 compare trade-offs. Use Lab 5 to test plans. |
 | **Verified on** | Windows 11 Home (10.0.26200), PostgreSQL 17.4 as started by `pgcourse.py` (8 kB pages, C locale, autovacuum off), Python 3.13.14. Every table and number below is printed by [`../labs/lab5/demo_l08.py`](../labs/lab5/demo_l08.py); the command that reproduces it is named in each section (run it in `labs/lab5`). In plans, a *page* means one shared hit or read: one page access. PostgreSQL 18 adds a skip scan for multicolumn indexes; it is **not verified here**, everything below is PostgreSQL 17. |
 
-**The whole lecture in four sentences.** An index is a second, sorted copy of some columns with the address of each row, kept in a tree whose nodes are pages, so that a lookup reads a handful of pages instead of the whole table. The tree is shallow because each page holds hundreds of entries, and it grows by splitting full pages. A query can use an index only when its condition asks a question about the sorted order, and the planner uses it only when that is cheaper than reading the table. Every index must be updated by every insert, so an index is a bet: pay on every write to save on some reads.
+## Before you start
+
+[L07](L07_Storage_Pages_Rows_And_The_Buffer_Manager.md) explains heap pages and shared buffers. Review binary search and sorted order before tracing the index.
+
+## The big picture
+
+**The whole lecture in four sentences.** An index is a second, sorted copy of some columns with the address of each row, kept in a tree whose nodes are pages, so that a lookup reads a handful of pages instead of the whole table. The tree is shallow because each page holds hundreds of entries, and it grows by splitting full pages. A query can use an index only when its condition asks a question about the sorted order, and the planner uses it only when that is cheaper than reading the table. An insert adds entries to indexes that cover the inserted row. The write cost can buy faster reads for queries that use those indexes.
+
+```mermaid
+flowchart LR
+    A["Search keys"] --> B["Internal routing pages"]
+    B --> C["Leaf entries"]
+    C --> D["Heap or index result"]
+```
+
+**How to read this diagram.** Follow separators from the root to a leaf. Then decide whether the lookup also needs a heap page.
 
 ---
 
@@ -504,7 +520,7 @@ The query `where status = 'open' and id > 290000` (100 rows) runs on the partial
 | "Contains" (array, document, full text) | GIN |
 | Huge append-only table, queries on a column that follows the insertion order | BRIN |
 
-## 19. The price: every index is written on every insert
+## 19. How indexes add write work
 
 **The situation.** Everything so far was about reading. What does an index cost when you add rows?
 
@@ -568,6 +584,36 @@ For *P* = 547 (an index of 200,000 `int` keys) and *n* = 1,000: 547 × (1 − (1
 **Can you explain it?** Close the page and tell somebody, or the wall: why is a tree of pages shallow where a binary tree is not? What is the difference between the key that moves up in a leaf split and in a node split? Why can an index on `(a, b)` not find `b = 7`? Why does `where k + 0 = 5` ignore the index? What does an index-only scan need from `VACUUM`? Why does a random key cost more than a sequential one although both have the same size? If you get stuck on one, go back to that section.
 
 **Next:** L09 turns to the algorithms that run on top of pages and indexes: joins, sorting and aggregation. **Lab:** [Lab 5](../labs/LAB5_B_Plus_Trees_And_Index_Choice.md) builds a B+ tree on pages and chooses three indexes under page budgets. **Exercises:** [Sheet 3](../exercises/SHEET3_Storage_And_Indexes.md). Related: [08_SQL/21_Database_Internals, Part 2](../../../../08_SQL/21_Database_Internals.md#part-2-b-tree-deep-dive) and [08_SQL/11_Indexes_Performance, composite indexes](../../../../08_SQL/11_Indexes_Performance.md#composite-indexes--column-order-is-everything) restate indexes and the leftmost-prefix rule in short form.
+
+## Common misconceptions
+
+An index existing on the table does not guarantee a scan will use it. Fetching many matching heap pages can cost more than scanning the table.
+
+## Key terms
+
+Fan-out is the number of child routes from an internal page. A covering index supplies all query columns. Visibility can still require heap access.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. Where are row references held in the B+ tree model?
+2. Why aim for many children per internal page?
+3. A path has three index pages and needs one uncached heap page. How many cold reads?
+4. Why does ordering by `(customer, created_at)` help a fixed customer's newest-order query?
+5. Why might a matching covering index still fetch a PostgreSQL heap page?
+6. Which inserted rows add entries to an index with predicate `state = 'open'`?
+
+<details><summary>Worked answers</summary>
+
+1. In leaf entries.
+2. High fan-out reduces the number of levels to reach a leaf.
+3. Four in the page model.
+4. That customer's range is contiguous and the index already orders entries by its second key.
+5. The relevant heap page may not be marked all-visible.
+6. Only inserted rows that satisfy that predicate.
+
+</details>
 
 ## Reading
 

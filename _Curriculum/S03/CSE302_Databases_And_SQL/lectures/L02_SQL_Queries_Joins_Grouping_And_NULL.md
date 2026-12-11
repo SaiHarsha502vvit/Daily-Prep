@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Trace the query before running it so a missing match or a duplicate does not silently change your totals. |
 | **What you can do afterwards** | (1) say in which order a `SELECT` is evaluated, derive that order from what each clause needs, and use it to explain which names are visible where; (2) choose between inner and outer joins, and say what a condition in `ON` versus `WHERE` does to an outer join; (3) fill in the truth tables of three-valued logic and predict its effect on `WHERE`, `CHECK`, `NOT IN`, aggregates, `UNIQUE` and `DISTINCT`; (4) recognise fan-out after a join to two child tables, and repair the query in at least two ways; (5) state the multiplicity rules of `UNION`, `INTERSECT`, `EXCEPT` with and without `ALL`; (6) write `ORDER BY` so that the result is deterministic, and page through a changing table without skipping or repeating rows. |
 | **You need** | L01 (tables, keys, NULL, the join and the outer join, why the system may reorder a query), B1-PROG |
 | **Reading** | DSC Ch 3 *Introduction to SQL*; PG Ch 7 *Queries*. Repository background: [`08_SQL/01_Foundations_Database_Basics.md`, section SQL Query Execution Order](../../../../08_SQL/01_Foundations_Database_Basics.md#-sql-query-execution-order--the-most-critical-mental-model) (its claims about aliases, `WHERE` and `HAVING` were re-run in sections 1 to 4 below) |
-| **Time** | Three sittings of about 90 minutes: Parts 1 and 2 (sections 1–11), Parts 3 and 4 (sections 12–27), Part 5 (sections 28–35); then Lab 1 |
+| **Time and route** | Three sittings of about 90 minutes: Parts 1 and 2 (sections 1–11), Parts 3 and 4 (sections 12–27), Part 5 (sections 28–35); then Lab 1. Sections 1–11 cover clauses and joins. Sections 12–27 cover `NULL` and fan-out. Sections 28–37 cover set operations and paging. Finish with Lab 1. |
 | **Verified on** | PostgreSQL 17.4 on the course's private server, Python 3.13. Every table and number below is printed by [`../labs/lab1/demo_l02.py`](../labs/lab1/demo_l02.py); the command to repeat it is given in each section. The data is the university of [L01 section 12](L01_Relational_Model_And_Algebra.md#12-what-is-a-table-exactly): `student` (8 rows), `course` (7), `professor` (4), `enrolment` (16), `exam` (14), `prereq` (6). |
 
-**The whole lecture in five sentences.** A query is not carried out in the order it is written; it is carried out clause by clause, and every clause works on the table the one before it delivered. That is why a condition in `ON` and the same condition in `WHERE` can give different answers for an outer join. A comparison with NULL is neither true nor false, and five everyday situations (a filter, a `CHECK`, `NOT IN`, an average, a `UNIQUE` column) each treat that third answer differently. Joining a parent to two child tables multiplies rows, and the numbers that come out look plausible and are wrong. Finally, sorting ties and paging through a table that changes are two places where "it worked yesterday" is an accident.
+## Before you start
+
+[L01](L01_Relational_Model_And_Algebra.md) introduces keys, joins and the difference between relations and SQL results that can contain duplicates.
+
+## The big picture
+
+**The whole lecture in five sentences.** To predict a query's result, follow the logical order of its clauses. Each stage takes the result of the previous stage. The planner can choose a different physical order when the result stays the same. That is why a condition in `ON` and the same condition in `WHERE` can give different answers for an outer join. A comparison with NULL is neither true nor false, and five everyday situations (a filter, a `CHECK`, `NOT IN`, an average, a `UNIQUE` column) each treat that third answer differently. Joining a parent to two child tables multiplies rows, and the numbers that come out look plausible and are wrong. Finally, sorting ties and paging through a table that changes are two places where "it worked yesterday" is an accident.
+
+```mermaid
+flowchart LR
+    A["Input tables"] --> B["Join and filter"]
+    B --> C["Group and count"]
+    C --> D["Ordered rows"]
+```
+
+**How to read this diagram.** Follow the joined rows into the filter and then the grouping step. Pause wherever one input row produces several result rows.
 
 ---
 
@@ -1363,6 +1379,36 @@ cost of page 2000 (3 rows per page) of a feed of 10,000 posts, rows the index sc
 **Can you explain it?** Close the page and tell somebody, or the wall: Why can `ORDER BY` see an alias and `WHERE` not? What happens to Pavel in a left join with the condition in `WHERE`, step by step? Why does `NOT IN` return no rows when one value in the list is NULL? Why does a student with 3 enrolments and 3 exams show up with 9 of each? If you get stuck on one, go back to that section. If not, do [Lab 1](../labs/LAB1_SQL_Queries.md), queries q01–q13.
 
 **Next:** [L03](L03_Subqueries_Recursion_And_Window_Functions.md) adds subqueries, recursion (the loop that L01 asked for) and window functions.
+
+## Common misconceptions
+
+In a left join, a right-side filter in `WHERE` can remove the unmatched rows that the join preserved. The same condition in `ON` changes which right rows can match.
+
+## Key terms
+
+Three-valued logic adds unknown to true and false. Fan-out means that multiple matches multiply rows.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. Which clause filters input rows before aggregation?
+2. A left join yields one row with an entirely null right side. What are `COUNT(*)` and `COUNT(right.id)` for that group?
+3. Predict the result of `2 NOT IN (1, NULL)`.
+4. Two exams and three attendances join separately through one student. How many combined rows are produced?
+5. What changes if you replace `UNION ALL` with `UNION`?
+6. Two posts share the same timestamp. How can you make a keyset cursor unambiguous?
+
+<details><summary>Worked answers</summary>
+
+1. `WHERE`; use `HAVING` for a condition on a group.
+2. One and zero.
+3. Unknown because the comparison with the missing value is unknown.
+4. Six. Aggregate each child first when you need separate counts or sums.
+5. Identical result rows are collapsed.
+6. Add a unique tie-breaker such as post ID to both the ordering and the cursor comparison.
+
+</details>
 
 ## Reading
 

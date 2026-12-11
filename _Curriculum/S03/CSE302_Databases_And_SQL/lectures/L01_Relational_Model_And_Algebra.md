@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Give each fact one place to live, then assemble just the rows that answer a question. |
 | **What you can do afterwards** | (1) look at a file or table and find the redundancy, update, insertion and deletion problems in it; (2) split it into tables that do not have them; (3) explain primary key, foreign key and NULL with an example; (4) answer questions with the operators of relational algebra, one step at a time, and write the same in SQL; (5) show why two queries with the same answer can cost very different amounts of work, and prove when a filter may be moved; (6) say where SQL differs from the algebra, and what neither can express without recursion. |
 | **You need** | B1-PROG (basic programming), B1-DISC (sets, "for all", "there exists") |
 | **Reading** | DSC Ch 1 *Introduction*, Ch 2 *Introduction to the Relational Model* |
-| **Time** | Two sittings of about 90 minutes: Part 1 is sections 1–10, Part 2 is sections 11–20 |
+| **Time and route** | Two sittings of about 90 minutes: Part 1 is sections 1–10, Part 2 is sections 11–20. Sections 1–10 explain the design problem. Sections 11–21 build the query language. Try Sheet 1 after tracing a join. |
 | **Verified on** | PostgreSQL 17.4, Python 3.13. Every table and number below is printed by [`../labs/lab1/demo_l01.py`](../labs/lab1/demo_l01.py); the command to repeat it is given in each section. |
 
+## Before you start
+
+A set keeps one copy of each value. A predicate says whether a row satisfies a condition. The course begins with programming and set notation from [discrete mathematics](../../../S01/CSE101_Discrete_Mathematics/README.md).
+
+## The big picture
+
 **The whole lecture in five sentences.** If you write everything into one file, the same fact ends up in many places, and then changing, adding and deleting go wrong. The cure is to give every kind of thing its own table and to connect the tables with keys. Once the data is split, you need a way to put it together again for each question: that is relational algebra, a small set of operations on tables. SQL is built on it. And because the meaning of each operation is exact, the database may rearrange your query to make it cheaper.
+
+```mermaid
+flowchart LR
+    A["Registration file"] --> B["Repeated facts"]
+    B --> C["Separate tables"]
+    C --> D["Query result"]
+```
+
+**How to read this diagram.** Follow one title change through the repeated file and the split schema. Keys connect the split tables when a query needs them.
 
 ---
 
@@ -437,7 +453,7 @@ Why is `book_id` alone the key of `loan`, and not the pair? Because the table ho
 
 You want a list of everybody who takes C4. With a file, your program has to say *how*: open the file, read line after line, compare the third field, print the first. If the file becomes large, you build an index file, and then you have to rewrite **every program** so that it uses the index.
 
-With a database you only say *what*: "the students who take C4". The system decides how to find them. If somebody adds an index tomorrow, the same question simply gets answered with less work. We tried it on a table with 20,000 rows (`python demo_l01.py independence`):
+With a database you only say *what*: "the students who take C4". The system decides how to find them. If somebody adds an index tomorrow, the same question can be answered with less work. We tried it on a table with 20,000 rows (`python demo_l01.py independence`):
 
 | | How the server found the rows | Rows found |
 | --- | --- | --- |
@@ -803,6 +819,36 @@ Two joins happen to be enough *here*. Add one more course to the chain and you n
 **Can you explain it?** Close the page and tell somebody, or the wall: what is a deletion anomaly, with an example that is *not* from this lecture? Why does a join lose rows without saying so? How do you find "those who did everything"? If you get stuck on one, go back to that section. If not, do [Lab 1](../labs/LAB1_SQL_Queries.md).
 
 **Next:** [L02](L02_SQL_Queries_Joins_Grouping_And_NULL.md) turns all of this into SQL, and shows the tricks that NULL and duplicates play there.
+
+## Common misconceptions
+
+A key identifies a row in its own relation. A foreign key names the row to which another relation refers. A join can produce several rows for the same key on one input.
+
+## Key terms
+
+Selection filters rows. Projection chooses columns. A join pairs rows that satisfy a condition.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. A course title appears on eight registration rows. Where should the title be stored?
+2. Can a student be recorded before choosing a course after the split?
+3. A course has two enrolled students. How many joined rows does its course row produce?
+4. What does projecting the major in classical relational algebra do if two rows share the same major?
+5. Why does a foreign key not claim that all parents have children?
+6. Can an index change the logical result of a query without a specified order?
+
+<details><summary>Worked answers</summary>
+
+1. In one course row identified by the course key.
+2. Yes. The student relation has its own key and can receive a row before enrolment.
+3. Two, one for each matching enrolment.
+4. The resulting set has one copy. SQL needs `DISTINCT` to remove the duplicates explicitly.
+5. It checks the target of each child reference. There may be no child rows to check.
+6. It preserves the result's rows. The physical output order may differ without `ORDER BY`.
+
+</details>
 
 ## Reading
 

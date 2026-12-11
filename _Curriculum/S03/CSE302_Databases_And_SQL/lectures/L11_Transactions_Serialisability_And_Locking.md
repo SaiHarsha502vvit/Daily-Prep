@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Show whether an overlap can be explained by a serial order, then protect the shared invariant. |
 | **What you can do afterwards** | (1) show step by step how a correct-looking program loses money when two copies run at once, and repair it in two ways; (2) explain what a transaction promises; (3) decide whether an interleaving of two transactions is acceptable, by drawing a conflict graph, and prove why that test works; (4) explain two-phase locking and prove that it is enough; (5) find out who blocks whom in a running PostgreSQL server; (6) explain a deadlock and write code that cannot have one; (7) explain why locking the rows you see does not protect you from rows that do not exist yet. |
 | **You need** | L02 (SQL), L06 (constraints); B2-ADS L11 (cycles in graphs). Section 10 of [L01](L01_Relational_Model_And_Algebra.md#10-two-programs-at-the-same-moment) is a good warm-up. |
 | **Reading** | DSC Ch 17 *Transactions*, Ch 18 *Concurrency Control* |
-| **Time** | Two sittings of about 90 minutes: Part 1 is sections 1–8, Part 2 is sections 9–16 |
+| **Time and route** | Two sittings of about 90 minutes: Part 1 is sections 1–8, Part 2 is sections 9–16. Sections 1–8 derive the graph test. Sections 9–17 connect it to locks and real sessions. Use Lab 7. |
 | **Verified on** | PostgreSQL 17.4, Python 3.13. Every step table and number below comes from [`../labs/lab7/demo_l11.py`](../labs/lab7/demo_l11.py); the command to repeat it is given in each section. |
 
+## Before you start
+
+[L06](L06_Integrity_Views_Triggers_And_Application_Access.md) introduces simultaneous checks. [B2-ADS](../../../S02/CSE201_Data_Structures/README.md) introduces cycles in directed graphs.
+
+## The big picture
+
 **The whole lecture in five sentences.** Two programs that are correct alone can produce a wrong result together, because one decides on the basis of a value the other is changing. We call an overlap acceptable if its result is the same as running the programs one after the other. Whether that is so can be read from a small graph. Locks, held long enough, let only acceptable overlaps happen. The price is waiting, sometimes in a circle, and there are simple rules for living with that.
+
+```mermaid
+flowchart LR
+    A["Reads and writes"] --> B["Conflict edges"]
+    B --> C["Cycle or serial order"]
+    C --> D["Lock and retry design"]
+```
+
+**How to read this diagram.** Follow conflicting operations on the same item. A cycle witnesses an impossible serial order for that schedule.
 
 ---
 
@@ -454,7 +470,7 @@ flowchart LR
 
 So a deadlock is a nuisance, but not a catastrophe: no data is damaged. What you have to do is start the cancelled transaction again, **from its beginning**. Not just the last statement! The values you read before are stale by now.
 
-## 15. How to write code that cannot deadlock
+## 15. Prevent a row-lock cycle with consistent ordering
 
 **Look for the cause** in the table above. A went 1, then 2. B went 2, then 1. They went in opposite directions.
 
@@ -572,6 +588,36 @@ One more tool, for a case in which waiting is the wrong idea altogether.
 **Can you explain it?** Without looking: why is the second rule in section 10 ("unlock a row when you are done with it") not enough? Tell the story with two accounts. Why does a fixed order prevent deadlocks? Why did four people get three seats although both sessions locked everything they saw?
 
 **Next:** [L12](L12_Snapshots_Isolation_Levels_And_Vacuum.md). In section 13 PostgreSQL let B read while A was writing, and B was not confused. The trick behind it means that readers and writers never wait for each other. It also brings a new kind of wrong result that no lost update and no phantom explains.
+
+## Common misconceptions
+
+Keeping all updates in a transaction does not automatically make the transaction serialisable. The isolation level and concurrency rules matter.
+
+## Key terms
+
+A conflict involves different transactions, the same item, and at least one write. A lock wait indicates that the requested lock cannot yet be granted.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. Do two reads of the same row create a conflict edge?
+2. T1 reads X before T2 writes X. Which edge follows?
+3. What does a cycle in the conflict graph show?
+4. A waits for B's lock and B waits for A's lock. What condition is this?
+5. How does a consistent lock order help?
+6. What must you rerun after a deadlock abort?
+
+<details><summary>Worked answers</summary>
+
+1. No. Neither is a write.
+2. T1 to T2.
+3. No serial order preserves all conflicts.
+4. A deadlock.
+5. It prevents cycles among those locks when every participant follows the same order.
+6. The full transaction, including the reads and the decision computed from them.
+
+</details>
 
 ## Reading
 

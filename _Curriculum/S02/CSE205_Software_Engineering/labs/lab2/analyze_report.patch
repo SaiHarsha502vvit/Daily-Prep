@@ -1,0 +1,84 @@
+--- a/BatchCli.java
++++ b/BatchCli.java
+@@ -3,6 +3,7 @@
+ import java.nio.file.Files;
+ import java.nio.file.InvalidPathException;
+ import java.nio.file.Path;
++import java.util.ArrayList;
+ import java.util.HashSet;
+ import java.util.List;
+ import java.util.Set;
+@@ -10,6 +11,10 @@
+ public class BatchCli {
+     private record Request(String id, int quantity) {
+     }
++
++    enum Status { ACCEPTED, REFUSED, INVALID }
++    record Outcome(int lineNumber, String id, Status status, int remaining) {}
++    record Report(List<Outcome> outcomes, int remaining, int accepted, int refused, int invalid) {}
+ 
+     public static void main(String[] args) {
+         System.exit(run(args, System.out, System.err));
+@@ -40,12 +45,13 @@
+             err.println("cannot read file");
+             return 2;
+         }
+-        process(capacity, lines, out, summaryOnly);
++        render(analyze(capacity, lines), out, summaryOnly);
+         return 0;
+     }
+ 
+-    private static void process(int remaining, List<String> lines, PrintStream out, boolean summaryOnly) {
++    static Report analyze(int remaining, List<String> lines) {
+         Set<String> seen = new HashSet<>();
++        List<Outcome> outcomes = new ArrayList<>();
+         int accepted = 0;
+         int refused = 0;
+         int invalid = 0;
+@@ -55,25 +61,36 @@
+                 continue;
+             }
+             Request request = parseRequest(line);
+-            if (request == null || !seen.add(request.id())) {
++            String id = request == null ? null : request.id();
++            Status status;
++            if (request == null || !seen.add(id)) {
+                 invalid++;
+-                if (!summaryOnly) {
+-                    out.println("ERROR line " + (index + 1));
+-                }
++                status = Status.INVALID;
+             } else if (request.quantity() <= remaining) {
+                 remaining -= request.quantity();
+                 accepted++;
+-                if (!summaryOnly) {
+-                    out.println(request.id() + " ACCEPTED " + remaining);
+-                }
++                status = Status.ACCEPTED;
+             } else {
+                 refused++;
+-                if (!summaryOnly) {
+-                    out.println(request.id() + " REFUSED " + remaining);
++                status = Status.REFUSED;
++            }
++            outcomes.add(new Outcome(index + 1, id, status, remaining));
++        }
++        return new Report(List.copyOf(outcomes), remaining, accepted, refused, invalid);
++    }
++
++    private static void render(Report report, PrintStream out, boolean summaryOnly) {
++        if (!summaryOnly) {
++            for (Outcome outcome : report.outcomes()) {
++                if (outcome.status() == Status.INVALID) {
++                    out.println("ERROR line " + outcome.lineNumber());
++                } else {
++                    out.println(outcome.id() + " " + outcome.status() + " " + outcome.remaining());
+                 }
+             }
+         }
+-        out.printf("remaining=%d accepted=%d refused=%d invalid=%d%n", remaining, accepted, refused, invalid);
++        out.printf("remaining=%d accepted=%d refused=%d invalid=%d%n",
++                report.remaining(), report.accepted(), report.refused(), report.invalid());
+     }
+ 
+     private static Request parseRequest(String line) {

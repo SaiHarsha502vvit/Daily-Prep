@@ -1,0 +1,64 @@
+--- a/BatchCli.java
++++ b/BatchCli.java
+@@ -16,13 +16,15 @@
+     }
+ 
+     static int run(String[] args, PrintStream out, PrintStream err) {
+-        if (args.length != 2) {
++        boolean summaryOnly = args.length > 0 && "--summary-only".equals(args[0]);
++        int first = summaryOnly ? 1 : 0;
++        if (args.length - first != 2) {
+             err.println("usage: BatchCli CAPACITY FILE");
+             return 2;
+         }
+         int capacity;
+         try {
+-            capacity = Integer.parseInt(args[0]);
++            capacity = Integer.parseInt(args[first]);
+         } catch (NumberFormatException badCapacity) {
+             err.println("invalid capacity");
+             return 2;
+@@ -33,16 +35,16 @@
+         }
+         List<String> lines;
+         try {
+-            lines = Files.readAllLines(Path.of(args[1]));
++            lines = Files.readAllLines(Path.of(args[first + 1]));
+         } catch (IOException | InvalidPathException unreadable) {
+             err.println("cannot read file");
+             return 2;
+         }
+-        process(capacity, lines, out);
++        process(capacity, lines, out, summaryOnly);
+         return 0;
+     }
+ 
+-    private static void process(int remaining, List<String> lines, PrintStream out) {
++    private static void process(int remaining, List<String> lines, PrintStream out, boolean summaryOnly) {
+         Set<String> seen = new HashSet<>();
+         int accepted = 0;
+         int refused = 0;
+@@ -55,14 +57,20 @@
+             Request request = parseRequest(line);
+             if (request == null || !seen.add(request.id())) {
+                 invalid++;
+-                out.println("ERROR line " + (index + 1));
++                if (!summaryOnly) {
++                    out.println("ERROR line " + (index + 1));
++                }
+             } else if (request.quantity() <= remaining) {
+                 remaining -= request.quantity();
+                 accepted++;
+-                out.println(request.id() + " ACCEPTED " + remaining);
++                if (!summaryOnly) {
++                    out.println(request.id() + " ACCEPTED " + remaining);
++                }
+             } else {
+                 refused++;
+-                out.println(request.id() + " REFUSED " + remaining);
++                if (!summaryOnly) {
++                    out.println(request.id() + " REFUSED " + remaining);
++                }
+             }
+         }
+         out.printf("remaining=%d accepted=%d refused=%d invalid=%d%n", remaining, accepted, refused, invalid);

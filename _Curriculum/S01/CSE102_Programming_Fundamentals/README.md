@@ -1,198 +1,53 @@
-# CSE102 — Programming Fundamentals
+> [Programme](../../PROGRAMME.md) · Term B1 · [Previous course page](reference/previous_CSE102_wrapper_2026-12.md)
 
-## Semester 1 · Foundations
+# B1-PROG. Introduction to programming with Java
 
-> **Total estimated time:** ~130 hours (16 weeks, ~8h/week)
-> **Outcome:** You can write clean Java programs that compile cleanly, pass tests, and use the standard library idiomatically. You can transition between Java and TypeScript reading code in either without mentally translating.
-> **Capstone:** Build a CLI-based command system (e.g., a personal expense tracker, mini SQL evaluator, or quiz engine) in Java with 80%+ test coverage. Re-implement core logic in TypeScript.
+| | |
+| --- | --- |
+| **Programme ID** | B1-PROG (course folder CSE102) |
+| **Prerequisites** | None. You need a terminal and a text editor. |
+| **Environment** | JDK 21. Run `javac -version` and `java -version` in the same terminal before Lab 1. |
+| **Status** | ✅ Meets the course standard. The [verification](#verification) records the checked lessons, labs and assessments. |
 
----
+You will start by writing a program small enough to trace on paper. By the end, you will be able to take a short requirement, turn it into methods and data types, and show that your program behaves correctly for examples you did not write it around.
 
-## Navigation
+## Outcomes
 
-| Course                                                                              | Description |
-| ----------------------------------------------------------------------------------- | ----------- |
-| **[CSE101 — Discrete Mathematics](../CSE101_Discrete_Mathematics/README.md)**       | S01 sibling |
-| **CSE102 — Programming Fundamentals**                                               | This course |
-| **[CSE103 — Linear Algebra](../CSE103_Linear_Algebra/README.md)**                   | S01 sibling |
-| **[CSE104 — Introduction to Computer Systems](../CSE104_Computer_Systems/README.md)** | S01 sibling |
+1. Compile, run and inspect a Java program. Trace expressions, branches and loops. Tell a source error, a runtime error and a wrong result apart.
+2. Break a requirement into methods with inputs, return values and preconditions. Explain what changes when you assign or pass a reference.
+3. Use arrays, strings, lists, sets and maps to represent data. Explain why you chose a representation.
+4. Model a small domain with classes, constructors and interfaces. Enforce object invariants and separate calculations from input and output.
+5. Read and validate input, handle expected errors, and make output reproducible. Use the library to close files on both success and failure.
+6. Design tests for normal, boundary and invalid inputs. Use a failing test to locate a defect, then make a small, verified repair.
 
-| Related Modules                            | Cross-Reference                                                |
-| ------------------------------------------ | -------------------------------------------------------------- |
-| `07_Modern_Java/`                          | Primary source — Chapters 1-14                                 |
-| `17_TypeScript/`                           | TS counterpart — Foundations and Advanced Types               |
-| `16_JavaScript/`                           | JS underlies TS — start here for runtime mental model         |
-| `02_Data_Structures/`                      | Used in CSE201 next semester — touched at end of this course   |
+## Course sequence
 
----
+Use two kinds of practice each week. Work through the lecture with the example values in front of you, then close it and attempt a new programming task from the brief. Use the old chapters when the syllabus links to them for further reading.
 
-## Prerequisites
+| Weeks | Unit | What you build or prove | Material |
+| --- | --- | --- | --- |
+| 1 | Source, values and expressions | A program that reports the number of usable seats and complete groups. Explain an exact fit, a compiler error and an arithmetic error. | [L01](lectures/L01_Source_Values_And_Expressions.md), [Lab 1](labs/LAB1_Compile_Trace_And_Check.md), [Sheet 1](exercises/SHEET1_Values_And_Expressions.md) |
+| 2–3 | Conditions, loops and methods | A booking policy that checks requests and calculates the remaining seats. Trace each state change. | [L02](lectures/L02_Decisions_Loops_And_Methods.md), [Lab 2 and exercises](labs/LAB2_Evaluate_Booking_Requests.md) |
+| 4–5 | Arrays, strings and references | A search and copy routine for seat labels. Trace aliasing and mutation. | [L03](lectures/L03_Arrays_Strings_And_References.md), [Lab 3](labs/LAB3_Search_And_Copy_Seat_Labels.md) |
+| 6–7 | Classes and interfaces | A booking object that keeps its state valid and a method that accepts interchangeable price policies. | [L04](lectures/L04_Classes_Invariants_And_Interfaces.md), [Lab 4](labs/LAB4_Keep_Inventory_Valid.md) |
+| 8–9 | Collections and generics | A report that groups seat requests, detects duplicate codes and gives a predictable output order. | [L05](lectures/L05_Collections_And_Generics.md), [Lab 5](labs/LAB5_Count_And_Deduplicate.md) |
+| 10–11 | Files and errors | An importer that reports the physical line number of invalid input and distinguishes parsing from I/O failures. | [L06](lectures/L06_Files_Parsing_And_Exceptions.md), [Lab 6](labs/LAB6_Import_Request_Quantities.md) |
+| 12–13 | Testing and debugging | A suite that catches three different booking-policy defects. | [L07](lectures/L07_Tests_And_Diagnosis.md), [Lab 7](labs/LAB7_Write_A_Test_That_Catches_A_Bug.md), [Sheet 2](exercises/SHEET2_State_And_Boundaries.md) |
+| 14–15 | Project and exam | An independent command-line program with a test report and a written assessment with worked answers. | [Project](project/PROJECT_Booking_Batch_CLI.md), [exam](exam/EXAM.md) |
 
-- None — this is the foundation course
-- Comfort using a text editor or IDE (VS Code or IntelliJ Community)
-- A working dev environment: JDK 21+, Maven or Gradle, Node 20+
+## Assessment
 
-**Constraint:** This course covers SYNTAX and SEMANTICS. Algorithm design lives in CSE201/CSE202. If you find yourself reaching for "what's the right algorithm" here, you're skipping ahead. Master Java fluency first — derivation of algorithms comes after.
+| Part | Weight | Evidence |
+| --- | --- | --- |
+| Labs and homework | 35% | The solution passes the grader and you can justify the expected results for a new case. |
+| Project | 35% | Code built from the [brief](project/PROJECT_Booking_Batch_CLI.md), reproducible tests, and a short design review using the [rubric](project/RUBRIC.md). |
+| Exam | 30% | A [90-minute written assessment](exam/EXAM.md) with tracing, diagnosis, and design questions, worked answers, and grading guidance. |
 
----
+## Reading references
 
-## 🗓️ Week-by-Week Plan
+- Java Language Specification, Java SE 21, [Chapter 4 Types, Values, and Variables](https://docs.oracle.com/javase/specs/jls/se21/html/jls-4.html), [Chapter 8 Classes](https://docs.oracle.com/javase/specs/jls/se21/html/jls-8.html), [Chapter 14 Blocks and Statements](https://docs.oracle.com/javase/specs/jls/se21/html/jls-14.html), and [Chapter 15 Expressions](https://docs.oracle.com/javase/specs/jls/se21/html/jls-15.html).
+- [Modern Java](../../../07_Modern_Java/00_INDEX.md) is a library of deeper Java material. JavaScript and TypeScript are introduced in the industry route when you need to write automation clients or browser tests.
 
-### UNIT 1 — Java Syntax & Control Flow (Weeks 1–3)
+## Verification
 
-**Learning Outcomes:**
-
-- Read and write Java programs with primitive types, operators, control flow
-- Understand pass-by-value semantics (and why Java references behave the way they do)
-- Use the standard library: String, Math, Collections, Streams
-
-#### Week 1 — Hello World to Variables
-
-`07_Modern_Java/Ch01_Java_Foundations.md` §1-3 — primitive vs reference types, autoboxing, String immutability.
-
-#### Week 2 — Control Flow + Methods
-
-`07_Modern_Java/Ch01_Java_Foundations.md` §4-6 — if/else, switch (modern switch expression), loops, methods, varargs.
-
-#### Week 3 — Arrays + Strings
-
-`07_Modern_Java/Ch01_Java_Foundations.md` §7-8 + `Ch02_Strings_Deep_Dive.md` — array semantics, StringBuilder vs String concatenation.
-
----
-
-### UNIT 2 — Object-Oriented Java (Weeks 4–6)
-
-#### Week 4 — Classes & Objects
-
-`07_Modern_Java/Ch03_Classes_Objects.md` — constructor chaining, this/super, static vs instance.
-
-#### Week 5 — Inheritance + Polymorphism
-
-`07_Modern_Java/Ch04_Inheritance_Polymorphism.md` — extends, override rules, virtual dispatch, sealed classes.
-
-**Section Challenge (pass-by-value):**
-
-> Java is said to be "pass by value." Yet when you pass a `List<String> list` to a method that calls `list.add("foo")`, the caller's list IS modified. Explain WHY this is consistent with pass-by-value (it is!), and what experiment proves it.
-
-<details>
-<summary>Answer</summary>
-
-```
-JAVA IS PURELY PASS-BY-VALUE — for all parameter types.
-
-THE CONFUSION: when you pass a `List<String> list` parameter, what
-gets copied is the REFERENCE (the address), not the list itself.
-The method gets its OWN copy of the reference, but the reference
-POINTS TO THE SAME OBJECT in the heap.
-
-list.add("foo") follows the reference to the heap object and mutates
-it. Both the caller's reference and the method's reference point
-to the now-mutated object. The caller sees the change because the
-OBJECT is shared, not because the reference was shared.
-
-THE EXPERIMENT — REASSIGNMENT INSIDE METHOD:
-
-  void mutate(List<String> list) {
-    list.add("foo");           // mutates the shared object
-    list = new ArrayList<>();   // REASSIGNS the local reference
-    list.add("bar");            // mutates a NEW object
-  }
-
-  List<String> outer = new ArrayList<>();
-  mutate(outer);
-  System.out.println(outer); // → ["foo"], NOT ["foo", "bar"]
-
-PROOF:
-  If Java were pass-by-REFERENCE, then `list = new ArrayList<>()`
-  inside the method would replace the caller's `outer` reference,
-  and outer would print ["bar"]. It doesn't.
-  The method's `list` and the caller's `outer` are independent
-  COPIES of the reference. The first add() mutated their shared
-  target; the reassignment broke the link.
-
-OTHER LANGUAGES FOR CONTRAST:
-  - C++ has true pass-by-reference (T&). Reassignment inside the
-    function reassigns the caller's variable.
-  - JavaScript: same as Java (pass-by-value of references).
-  - Python: same as Java (pass-by-value of object references).
-
-PRINCIPLE TO REMEMBER:
-  "Pass by value of the reference" is the precise phrase.
-  This is why immutable objects (String, Integer, Optional) feel
-  "safer" — even if a method tries to mutate them, the value itself
-  can't change. Mutation needs Set/List/Map or your own mutable type.
-```
-
-</details>
-
-#### Week 6 — Interfaces, Abstract Classes, Records
-
-`07_Modern_Java/Ch05_Interfaces_AbstractClasses.md` — when to use each, default methods, records (immutable data carriers).
-
----
-
-### UNIT 3 — Collections & Generics (Weeks 7–9)
-
-#### Week 7 — Generics
-
-`07_Modern_Java/Ch06_Generics.md` — type parameters, bounded wildcards, PECS rule, type erasure.
-
-#### Week 8 — Collections Framework
-
-`07_Modern_Java/Ch07_Collections_Framework.md` — List, Set, Map, Deque, when to use each, Collection vs Stream.
-
-#### Week 9 — Streams + Functional Programming
-
-`07_Modern_Java/Ch12_Streams_Lambdas.md` (partial — basics only) — map/filter/reduce, terminal operations, collectors.
-
----
-
-### UNIT 4 — Exceptions & I/O (Weeks 10–11)
-
-#### Week 10 — Exceptions
-
-`07_Modern_Java/Ch14_Exceptions.md` — checked vs unchecked, try-with-resources, custom exception design.
-
-#### Week 11 — File I/O
-
-`07_Modern_Java/Ch11_Files_IO.md` — Path, Files API, Readers/Writers, JSON parsing with Jackson.
-
----
-
-### UNIT 5 — TypeScript Crossover (Weeks 12–13)
-
-#### Week 12 — TS Foundations
-
-`17_TypeScript/01_TS_Foundations.md` — type annotations, interfaces, type aliases.
-
-#### Week 13 — TS vs Java Mapping
-
-Comparison: classes in TS vs Java, generics, optional chaining (Java's Optional vs TS's `?.`).
-
----
-
-### UNIT 6 — Testing (Weeks 14–15)
-
-#### Week 14 — JUnit 5
-
-`07_Modern_Java/Ch13_Testing_JUnit.md` — Arrange-Act-Assert, parameterized tests, lifecycle annotations.
-
-#### Week 15 — TDD Practice
-
-Write a class test-first: red → green → refactor cycle on 5 small tasks.
-
----
-
-### Week 16 — Capstone
-
-Build a CLI command system: expense tracker / mini SQL evaluator / quiz engine. Java implementation with JUnit tests at 80%+ coverage. Then re-implement core domain logic in TypeScript with Vitest.
-
----
-
-## Problem Sets
-
-[`07_Modern_Java/07_PROBLEM_SETS.md`](../../../07_Modern_Java/07_PROBLEM_SETS.md) — Foundations sections.
-
-## Exam Prep
-
-[`07_Modern_Java/Ch22_Java_Deep_Reasoning.md`](../../../07_Modern_Java/Ch22_Java_Deep_Reasoning.md) — pre-read for next semester.
+Windows 11, JDK 21.0.7 and Python 3.13.14. All seven lesson structure checks and seven diagram renders passed. Every lab checker accepted its reference and rejected its starter and a wrong solution. The project checker passed on the reference CLI and rejected a version that refused exact fits. The exam checker reproduced the expression, reference and collection traces. Course links resolve.

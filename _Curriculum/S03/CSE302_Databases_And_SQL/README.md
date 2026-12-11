@@ -8,7 +8,7 @@
 | **Modelled on** | TUM IN0008 *Grundlagen: Datenbanken*, 6 ECTS, written exam (*Klausur*), weekly exercises. TUM's public course page (read 2026-12-10) describes it as teaching the elementary concepts of databases and the knowledge needed to use them; the full content list is behind TUM's login and was **not** read. The topic order therefore follows *Database System Concepts*, 7th edition, and the depth of the second half follows the published schedule of CMU 15-445/645 (Fall 2026), which teaches how a database system is built. |
 | **Workload** | about 180 hours over 15 weeks (about 12 hours a week: 2 lecture, 2 exercise class, 3 reading, 5 lab and exercises) |
 | **Prerequisites** | B1-PROG (programming), B2-ADS (hash tables, sorting, balanced trees and B-trees, graphs, counting operations); B3-OS helps for L07 and L13 (page cache, `fsync`) and can run in parallel |
-| **Status** | 🔨 **In rebuild.** The syllabus below is final; lectures, labs and sheets are being written to the [course standard](../../TEMPLATES/course_authoring_guide.md). |
+| **Status** | ✅ **Meets the course standard.** The lecture, lab, homework, project and exam checks are recorded under [Verification](#verification). |
 
 ## What this course is for
 
@@ -45,21 +45,21 @@ python pgcourse.py stop         # when you are done for the day
 
 | Week | Lecture | Existing material it builds on | Reading (verified tables of contents) | Lab / sheet |
 | --- | --- | --- | --- | --- |
-| 1 | L01 The relational model and relational algebra | `08_SQL/01_Foundations_Database_Basics`, `37_SQL_5WH_Deep_Reasoning` | DSC Ch 1 Introduction, Ch 2 Introduction to the Relational Model | Sheet 1 |
-| 2 | L02 SQL I: queries, joins, grouping and NULL | `08_SQL/05_Queries_SELECT_WHERE`, `06_Aggregations_GroupBy`, `07_JOINs_Complete`, `23_SQL_Deep_Reasoning` | DSC Ch 3 Introduction to SQL; PG Ch 7 Queries | Lab 1, Sheet 1 |
-| 3 | L03 SQL II: subqueries, recursion and window functions | `08_SQL/08_Subqueries_CTEs`, `09_Window_Functions`, `30_Recursive_Queries_Hierarchical` | DSC Ch 4 Intermediate SQL, Ch 5 Advanced SQL | Lab 2, Sheet 1 |
-| 4 | L04 From requirements to tables: the entity-relationship model | `08_SQL/50_Schema_Design_From_Requirements`, `36_Advanced_Data_Modeling` | DSC Ch 6 Database Design Using The E-R Model; Watt Ch 8, Ch 10 | Lab 3, Sheet 2 |
-| 5 | L05 Functional dependencies and normal forms | `08_SQL/10_Normalization` | DSC Ch 7 Relational Database Design; Watt Ch 11, Ch 12 | Lab 3, Sheet 2 |
-| 6 | L06 Integrity, views, triggers, privileges and application access | `08_SQL/02_DataTypes_Constraints`, `12_Views_StoredProcs_Triggers`, `33_SQL_Security_Injection`, `26_Python_SQL_Integration`, `35_Database_Migration_Schema` | DSC Ch 4 Intermediate SQL, Ch 9 Application Development; PG Ch 5 Data Definition | Sheet 2 |
-| 7 | L07 Storage: pages, rows and the buffer manager | `08_SQL/21_Database_Internals`, `47_Theory_Deep_Dive_Database_Internals` | DSC Ch 12 Physical Storage Systems, Ch 13 Data Storage Structures; PG Ch 65 Database Physical Storage | Lab 4, Sheet 3 |
-| 8 | L08 Indexes: B+ trees, hash indexes and when they are used | `08_SQL/11_Indexes_Performance`, `49_SQL_Internals_Deep` | DSC Ch 14 Indexing; PG Ch 11 Indexes | Lab 5, Sheet 3 |
-| 9 | L09 Query execution: joins, sorting and aggregation | `08_SQL/47_Theory_Deep_Dive_Database_Internals`, `49_SQL_Internals_Deep` | DSC Ch 15 Query Processing | Lab 6, Sheet 4 |
-| 10 | L10 Query optimisation: statistics, estimates and plans | `08_SQL/14_Query_Optimization`, `49_SQL_Internals_Deep` | DSC Ch 16 Query Optimization; PG Ch 14 Performance Tips, Ch 68 How the Planner Uses Statistics | Lab 6, Sheet 4 |
-| 11 | L11 Transactions I: serialisability and locking | `08_SQL/13_Transactions_ACID` | DSC Ch 17 Transactions, Ch 18 Concurrency Control | Lab 7, Sheet 5 |
-| 12 | L12 Transactions II: snapshots, isolation levels and vacuum | `08_SQL/13_Transactions_ACID`, `49_SQL_Internals_Deep` | DSC Ch 18 Concurrency Control; PG Ch 13 Concurrency Control | Lab 7, Sheet 5 |
-| 13 | L13 Recovery: the write-ahead log | `08_SQL/21_Database_Internals`, `47_Theory_Deep_Dive_Database_Internals` | DSC Ch 19 Recovery System; PG Ch 28 Reliability and the Write-Ahead Log | Lab 8, Sheet 6 |
-| 14 | L14 Beyond one machine: partitioning, replication, distributed commit and other data models | `08_SQL/32_Partitioning_Sharding_Replication`, `22_NoSQL_MongoDB`, `15_Analytics_Warehousing_ETL`, `31_JSON_XML_Modern_SQL` | DSC Ch 20, Ch 21, Ch 23, Ch 10 Big Data | Sheet 6 |
-| 15 | Review, project presentation, exam | — | — | Project, exam |
+| 1 | [L01 The relational model and relational algebra](lectures/L01_Relational_Model_And_Algebra.md) | `08_SQL/01_Foundations_Database_Basics`, `37_SQL_5WH_Deep_Reasoning` | DSC Ch 1 Introduction, Ch 2 Introduction to the Relational Model | [Sheet 1](exercises/SHEET1_Algebra_And_SQL.md) |
+| 2 | [L02 SQL I: queries, joins, grouping and NULL](lectures/L02_SQL_Queries_Joins_Grouping_And_NULL.md) | `08_SQL/05_Queries_SELECT_WHERE`, `06_Aggregations_GroupBy`, `07_JOINs_Complete`, `23_SQL_Deep_Reasoning` | DSC Ch 3 Introduction to SQL; PG Ch 7 Queries | [Lab 1](labs/LAB1_SQL_Queries.md), [Sheet 1](exercises/SHEET1_Algebra_And_SQL.md) |
+| 3 | [L03 SQL II: subqueries, recursion and window functions](lectures/L03_Subqueries_Recursion_And_Window_Functions.md) | `08_SQL/08_Subqueries_CTEs`, `09_Window_Functions`, `30_Recursive_Queries_Hierarchical` | DSC Ch 4 Intermediate SQL, Ch 5 Advanced SQL | [Lab 2](labs/LAB2_Advanced_SQL.md), [Sheet 1](exercises/SHEET1_Algebra_And_SQL.md) |
+| 4 | [L04 From requirements to tables: the entity-relationship model](lectures/L04_Entity_Relationship_Design.md) | `08_SQL/50_Schema_Design_From_Requirements`, `36_Advanced_Data_Modeling` | DSC Ch 6 Database Design Using The E-R Model; Watt Ch 8, Ch 10 | [Lab 3](labs/LAB3_Design_And_Normalisation.md), [Sheet 2](exercises/SHEET2_Design_And_Normalisation.md) |
+| 5 | [L05 Functional dependencies and normal forms](lectures/L05_Functional_Dependencies_And_Normal_Forms.md) | `08_SQL/10_Normalization` | DSC Ch 7 Relational Database Design; Watt Ch 11, Ch 12 | [Lab 3](labs/LAB3_Design_And_Normalisation.md), [Sheet 2](exercises/SHEET2_Design_And_Normalisation.md) |
+| 6 | [L06 Integrity, views, triggers, privileges and application access](lectures/L06_Integrity_Views_Triggers_And_Application_Access.md) | `08_SQL/02_DataTypes_Constraints`, `12_Views_StoredProcs_Triggers`, `33_SQL_Security_Injection`, `26_Python_SQL_Integration`, `35_Database_Migration_Schema` | DSC Ch 4 Intermediate SQL, Ch 9 Application Development; PG Ch 5 Data Definition | [Sheet 2](exercises/SHEET2_Design_And_Normalisation.md) |
+| 7 | [L07 Storage: pages, rows and the buffer manager](lectures/L07_Storage_Pages_Rows_And_The_Buffer_Manager.md) | `08_SQL/21_Database_Internals`, `47_Theory_Deep_Dive_Database_Internals` | DSC Ch 12 Physical Storage Systems, Ch 13 Data Storage Structures; PG Ch 65 Database Physical Storage | [Lab 4](labs/LAB4_Pages_And_Buffer_Manager.md), [Sheet 3](exercises/SHEET3_Storage_And_Indexes.md) |
+| 8 | [L08 Indexes: B+ trees, hash indexes and when they are used](lectures/L08_Indexes_B_Plus_Trees_And_Their_Use.md) | `08_SQL/11_Indexes_Performance`, `49_SQL_Internals_Deep` | DSC Ch 14 Indexing; PG Ch 11 Indexes | [Lab 5](labs/LAB5_B_Plus_Trees_And_Index_Choice.md), [Sheet 3](exercises/SHEET3_Storage_And_Indexes.md) |
+| 9 | [L09 Query execution: joins, sorting and aggregation](lectures/L09_Query_Execution_Joins_Sorting_And_Aggregation.md) | `08_SQL/47_Theory_Deep_Dive_Database_Internals`, `49_SQL_Internals_Deep` | DSC Ch 15 Query Processing | [Lab 6](labs/LAB6_Execution_And_Optimisation.md), [Sheet 4](exercises/SHEET4_Execution_And_Optimisation.md) |
+| 10 | [L10 Query optimisation: statistics, estimates and plans](lectures/L10_Query_Optimisation_Statistics_And_Plans.md) | `08_SQL/14_Query_Optimization`, `49_SQL_Internals_Deep` | DSC Ch 16 Query Optimization; PG Ch 14 Performance Tips, Ch 68 How the Planner Uses Statistics | [Lab 6](labs/LAB6_Execution_And_Optimisation.md), [Sheet 4](exercises/SHEET4_Execution_And_Optimisation.md) |
+| 11 | [L11 Transactions I: serialisability and locking](lectures/L11_Transactions_Serialisability_And_Locking.md) | `08_SQL/13_Transactions_ACID` | DSC Ch 17 Transactions, Ch 18 Concurrency Control | [Lab 7](labs/LAB7_Transactions.md), [Sheet 5](exercises/SHEET5_Transactions.md) |
+| 12 | [L12 Transactions II: snapshots, isolation levels and vacuum](lectures/L12_Snapshots_Isolation_Levels_And_Vacuum.md) | `08_SQL/13_Transactions_ACID`, `49_SQL_Internals_Deep` | DSC Ch 18 Concurrency Control; PG Ch 13 Concurrency Control | [Lab 7](labs/LAB7_Transactions.md), [Sheet 5](exercises/SHEET5_Transactions.md) |
+| 13 | [L13 Recovery: the write-ahead log](lectures/L13_Recovery_And_The_Write_Ahead_Log.md) | `08_SQL/21_Database_Internals`, `47_Theory_Deep_Dive_Database_Internals` | DSC Ch 19 Recovery System; PG Ch 28 Reliability and the Write-Ahead Log | [Lab 8](labs/LAB8_Crash_Recovery.md), [Sheet 6](exercises/SHEET6_Recovery_And_Distribution.md) |
+| 14 | [L14 Beyond one machine: partitioning, replication, distributed commit and other data models](lectures/L14_Beyond_One_Machine.md) | `08_SQL/32_Partitioning_Sharding_Replication`, `22_NoSQL_MongoDB`, `15_Analytics_Warehousing_ETL`, `31_JSON_XML_Modern_SQL` | DSC Ch 20, Ch 21, Ch 23, Ch 10 Big Data | [Sheet 6](exercises/SHEET6_Recovery_And_Distribution.md) |
+| 15 | Review, project presentation, exam | — | — | [Project](project/PROJECT_Ticket_Office.md), [exam](exam/EXAM.md) |
 
 **Books.** Main: Silberschatz, Korth, Sudarshan, *Database System Concepts*, 7th edition (McGraw-Hill); chapter numbers as printed on the book's slide page at db-book.com. Free: *PostgreSQL 17 Documentation* (postgresql.org/docs/17); Watt, *Database Design – 2nd Edition* (opentextbc.ca/dbdesign01, CC BY 4.0). All three tables of contents were read on 2026-12-10. DSC chapters 20, 21 and 23 are *Database System Architectures*, *Parallel and Distributed Storage* and *Parallel and Distributed Transaction Processing*; Watt chapters 8, 10, 11 and 12 are *The Entity Relationship Data Model*, *ER Modelling*, *Functional Dependencies* and *Normalization*.
 
@@ -77,4 +77,14 @@ The remaining `08_SQL` chapters are practice and applied material, used after th
 
 ## Course files
 
-Lectures `lectures/L01_…`–`L14_…`; labs `labs/LAB1_…`–`LAB8_…`, each with a `labs/labN/` folder holding the demos, the starter, the grader `check_labN.py` and wrong solutions in `mutants/`; shared server tool `labs/pgcourse.py`; sheets `exercises/SHEET1_…`–`SHEET6_…` (Sheet 1 = L01–L03, 2 = L04–L06, 3 = L07–L08, 4 = L09–L10, 5 = L11–L12, 6 = L13–L14); `project/`; `exam/EXAM.md`. Authoring rules: [course_authoring_guide.md](../../TEMPLATES/course_authoring_guide.md).
+- [Lectures](lectures/), [labs](labs/), and [exercise sheets](exercises/) are linked from the weekly plan.
+- [Ticket office project](project/PROJECT_Ticket_Office.md) includes a [rubric](project/RUBRIC.md) and a [checker](project/check_project.py).
+- [Final exam](exam/EXAM.md) includes worked answers and an [answer checker](exam/exam_check.py).
+
+## Verification
+
+Checked on Windows 11, PostgreSQL 17.4 and Python 3.13.14 on 2026-12-11. The 14 lectures pass the lesson structure check. All 54 Mermaid diagrams render. Internal course links resolve. The review reran 203 documented lecture commands. Two cautionary demonstrations in L06 were outside this rerun.
+
+Each lab reference passed. Each starter and a representative wrong solution for that lab failed. Lab 8 also passed the reference prediction and rejected the three incorrect predictions. All six sheet check scripts ran. Sheet 4 uses the fixture loaded by `python demo_l10.py load` in `labs/lab6/`.
+
+The ticket office reference passed the acceptance and plan checks. Changing the implementation to accept duplicate seat IDs failed the acceptance check. The exam checker reproduced the worked SQL results, closure, page counts and conflict graph. The [Database System Concepts chapter list](https://www.db-book.com/slides-dir/index.html), [Database Design contents](https://opentextbc.ca/dbdesign01/), and [PostgreSQL 17 contents](https://www.postgresql.org/docs/17/index.html) are the reading references.

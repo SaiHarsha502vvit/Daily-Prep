@@ -4,13 +4,29 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Predict what each transaction can see and which wrong results a snapshot still permits. |
 | **What you can do afterwards** | (1) explain how a database keeps several versions of a row, and read them from the page; (2) decide by hand which version a transaction sees; (3) predict what happens at each isolation level; (4) recognise write skew, the wrong result that snapshots cannot prevent, and prevent it in three ways; (5) explain what SERIALIZABLE does in PostgreSQL, and why it sometimes cancels an innocent transaction; (6) explain why a table can grow although its data does not, and find the culprit; (7) write a retry loop that is really correct. |
 | **You need** | [L11](L11_Transactions_Serialisability_And_Locking.md) (serialisable, conflict graph, locks), L07 (pages) |
 | **Reading** | DSC Ch 18 *Concurrency Control*; PG Ch 13 *Concurrency Control* |
-| **Time** | Two sittings of about 90 minutes: Part 1 is sections 1–7, Part 2 is sections 8–16 |
+| **Time and route** | Two sittings of about 90 minutes: Part 1 is sections 1–7, Part 2 is sections 8–16. Sections 1–7 trace visibility. Sections 8–13 cover anomalies and retries. Sections 14–18 cover vacuum and choices. Use Lab 7 and Sheet 5. |
 | **Verified on** | PostgreSQL 17.4, Python 3.13. The course server has automatic vacuum switched off, so that you can watch every step yourself. All numbers come from [`../labs/lab7/demo_l12.py`](../labs/lab7/demo_l12.py); the command is given in each section. |
 
-**The whole lecture in five sentences.** PostgreSQL does not overwrite a row; it writes a new version and keeps the old one. A reader gets a kind of photograph and sees the versions that belong to it, so it never has to wait for a writer. How often a new photograph is taken is what you choose with the isolation level. Photographs prevent many wrong results but not all of them, and the most treacherous one is called write skew. The old versions have to be cleared away at some point, and one forgotten session can prevent that for the whole database.
+## Before you start
+
+[L11](L11_Transactions_Serialisability_And_Locking.md) defines serialisability. [L07](L07_Storage_Pages_Rows_And_The_Buffer_Manager.md) explains a page and its row versions.
+
+## The big picture
+
+**The whole lecture in five sentences.** PostgreSQL does not overwrite a row; it writes a new version and keeps the old one. A reader gets a kind of photograph and sees the versions that belong to it, so an ordinary SELECT can read while another transaction updates the same row. Explicit row locks and conflicting table locks can still cause waits. How often a new photograph is taken is what you choose with the isolation level. Photographs prevent many wrong results but not all of them, and the most treacherous one is called write skew. The old versions have to be cleared away at some point, and one forgotten session can prevent that for the whole database.
+
+```mermaid
+flowchart LR
+    A["Row versions"] --> B["Visibility snapshot"]
+    B --> C["Concurrent writes"]
+    C --> D["Retry or cleanup"]
+```
+
+**How to read this diagram.** Read visibility from the snapshot. Then check how writes interact and how long old versions must remain.
 
 ---
 
@@ -77,7 +93,7 @@ You can ask for the two notes in any table; PostgreSQL calls them `xmin` (create
 select xmin, xmax, ctid, * from account;
 ```
 
-## 3. Rolling back costs nothing
+## 3. Roll back without rewriting each row
 
 **The situation.** Transaction x3 sets Asha's balance to 0. Then it changes its mind: `ROLLBACK`. What does the page look like now? Most people guess: slot 4 is removed and the note on slot 3 erased.
 
@@ -495,7 +511,7 @@ The idle session ends. What happens to the 226 pages?
 | 50 more rounds of updates | **226** | the free space inside is being used: it does not grow any more |
 | `vacuum full` | **5** | writes the table anew, but **locks everybody out** while it does |
 
-**What people mix up.** "I ran vacuum and the table is still as large as before; vacuum does not work." It does. It makes space *reusable*. It gives pages back to the operating system only if they are empty and at the very end of the file. A flat that has been tidied up does not become smaller, but you have room again.
+**What people mix up.** The file may remain large after `VACUUM` has reclaimed space for future rows. Ordinary vacuum can return pages to the operating system when it truncates empty pages at the end of the file.
 
 **Why does it matter?** Every query that reads the whole table now reads 226 pages instead of 10. "The database gets slower every week, and we have not changed anything" is very often this.
 
@@ -519,7 +535,7 @@ The session at the top has the oldest photograph.
 | is a report made of several queries | REPEATABLE READ, `read only` | one moment for everything, and no retry needed, because it writes nothing |
 | checks a rule across *several* rows, then writes | a constraint if possible; else lock what the decision depends on; else SERIALIZABLE with a retry | write skew |
 
-**What people mix up.** A higher level is not simply "safer". Without a retry in your code, users just see errors. And a lower level is not simply "faster": one oversold flight costs more than many retries.
+**What people mix up.** Choose the isolation level for the invariant you need to protect. If you use serialisable transactions, plan for retryable errors. A lower isolation level can leave correctness to application logic.
 
 ## 17. What goes wrong in practice
 
@@ -543,9 +559,39 @@ The session at the top has the oldest photograph.
 - **Repeat** after `40001` and `40P01`: all of it, from the first read, with the commit inside the `try`.
 - **Clean-up.** Vacuum removes versions no photograph needs. One old transaction stops it everywhere.
 
-**Can you explain it?** Why can a rollback of a million changes be instant? Why does the reader in section 5 not see the 900, although it has been committed? Tell the doctors' story and say why neither a lost update nor a phantom explains it. Why does a table stay large after vacuum, and why is that usually all right?
+**Can you explain it?** Why can PostgreSQL abort a transaction without rewriting each of the row versions it created? Why does the reader in section 5 not see the 900, although it has been committed? Tell the doctors' story and say why neither a lost update nor a phantom explains it. Why does a table stay large after vacuum, and why is that usually all right?
 
 **Next:** L13. All the time we have trusted one sentence: "once it says committed, it stays". But the new versions are first of all in memory, and memory forgets everything when the power fails. In the next lecture we pull the plug.
+
+## Common misconceptions
+
+Snapshot isolation can permit write skew when writers touch different rows. A repeatable view is a property of each reader. The shared invariant is a property of the combined outcome.
+
+## Key terms
+
+MVCC stores multiple row versions. Write skew is an incompatible outcome from separate writes after overlapping reads. Vacuum reclaims versions that can no longer be seen.
+
+## Self-test
+
+Predict the result before opening the answers.
+
+1. When does PostgreSQL READ COMMITTED take a new read snapshot?
+2. Can two UPDATEs of the same row still wait with MVCC?
+3. An old snapshot can still see a tuple version. May VACUUM remove it?
+4. Why can two doctors both go off call under snapshot isolation?
+5. What do you do after SQLSTATE `40001`?
+6. Does ordinary vacuum always reduce the file's size?
+
+<details><summary>Worked answers</summary>
+
+1. At the start of each ordinary query.
+2. Yes. Row versions for readers do not eliminate write conflicts.
+3. No. It must remain until no relevant snapshot can see it.
+4. Each sees the other as on call and updates only their own row.
+5. Abort and retry the whole transaction with fresh reads.
+6. No. It can make space reusable inside the file without shrinking it.
+
+</details>
 
 ## Reading
 
