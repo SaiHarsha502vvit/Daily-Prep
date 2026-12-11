@@ -24,7 +24,7 @@ python --version                    # expected: 3.10 or newer (use python3 on Li
 
 ## Step 1 — Chaining: predict, then measure
 
-[Lecture L04, Section 3](../lectures/L04_Hashing_Chaining_And_Universal_Hashing.md) derived that a chaining table with load factor α costs α comparisons for an absent key and 1 + α/2 for a stored one.
+[Lecture L04, Sections 5 and 6](../lectures/L04_Hashing_Chaining_And_Universal_Hashing.md) derived that a chaining table with load factor α costs α comparisons for an absent key and 1 + α/2 for a stored one.
 
 **Predict first.** For α = 2 and α = 8 write down both numbers. Then run:
 
@@ -97,11 +97,11 @@ Part 1 checks the universality proof of L04 exhaustively for p = 101 (it takes a
 javac JdkCollisions.java && java JdkCollisions
 ```
 
-Read the five parts against [L04, Section 7](../lectures/L04_Hashing_Chaining_And_Universal_Hashing.md). **Check:** in part 3 the first `TreeNode` bin appears after the **11th** colliding key (the 9th and 10th double the table to 32 and 64 buckets), and part 4 shows 2,048 `equals` calls per `get` for 4,096 non-Comparable colliding keys. On a newer JDK the internal layout of `HashMap` may differ, and the program may then fail to find the field it reads by reflection; that is not a problem with your setup.
+Read the five parts against [L04, Section 15](../lectures/L04_Hashing_Chaining_And_Universal_Hashing.md). **Check:** in part 3 the first `TreeNode` bin appears after the **11th** colliding key (the 9th and 10th double the table to 32 and 64 buckets), and part 4 shows 2,048 `equals` calls per `get` for 4,096 non-Comparable colliding keys. On a newer JDK the internal layout of `HashMap` may differ, and the program may then fail to find the field it reads by reflection; that is not a problem with your setup.
 
 ## Step 5 — Probes against the formulas (predict, then run)
 
-[Lecture L05, Section 3](../lectures/L05_Open_Addressing_Probing_And_Deletion.md) gives, for an unsuccessful search at load α:
+[Lecture L05, Section 6](../lectures/L05_Open_Addressing_Probing_And_Deletion.md) gives, for an unsuccessful search at load α:
 
 | Scheme | Expected probes |
 | --- | --- |
@@ -159,7 +159,7 @@ Open `OpenHashMap.java` and implement an open-addressing map from `int` keys to 
 5. Before adding a **new** key: if `live + dead + 1 > capacity / 2`, rebuild. The new capacity is **twice** the current one if `live + 1 > capacity / 4`, otherwise the same size (the rebuild then only clears tombstones); copy every live entry, **re-placing each with the new capacity**; tombstones are dropped.
 6. `put` returns the old value (or `null`), `remove` returns the removed value (or `null`), `get` returns `null` for an absent key, and `size()` and `capacity()` report the live count and the number of slots.
 
-**Hints.** (a) Write a private helper `find(key)` that returns the slot of a key or -1 first; `get`, `containsKey` and `remove` are then short. (b) `put` has to search **to the first empty slot** even after it has seen a tombstone: remember where the first tombstone was, but store nothing until you know the key is absent. (c) Masking with `capacity - 1` gives a non-negative index even for a negative hash. (d) For the stride keys of check 7, mix the high bits of the hash into the low bits before you mask (L05, Section 4).
+**Hints.** (a) Write a private helper `find(key)` that returns the slot of a key or -1 first; `get`, `containsKey` and `remove` are then short. (b) `put` has to search **to the first empty slot** even after it has seen a tombstone: remember where the first tombstone was, but store nothing until you know the key is absent. (c) Masking with `capacity - 1` gives a non-negative index even for a negative hash. (d) For the stride keys of check 7, mix the high bits of the hash into the low bits before you mask (L05, Section 7).
 
 **Check** (run it after each method; failing lines name what to fix):
 

@@ -2,7 +2,7 @@
 
 Goal (asked for on 2026-12-10): every teaching page explains step by step, one idea at a time, with the data before and after each step. The recipe is rule 7 of the [authoring guide](TEMPLATES/course_authoring_guide.md); the model page is [L01 of the databases course](S03/CSE302_Databases_And_SQL/lectures/L01_Relational_Model_And_Algebra.md).
 
-**13 of 1315 pages done.** A page is counted only after its examples have been run and compared with the page, and a second reader has checked the explanation in sections taken from all its parts. This page is written by `tools/clarity_progress.py`; do not edit it by hand.
+**15 of 1315 pages done.** A page is counted only after its examples have been run and compared with the page, and a second reader has checked the explanation in sections taken from all its parts. This page is written by `tools/clarity_progress.py`; do not edit it by hand.
 
 | Course | Pages | Done |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Goal (asked for on 2026-12-10): every teaching page explains step by step, one i
 | B1-ARCH | 12 | 0 |
 | B1-DISC | 12 | 0 |
 | B1-PROG | 41 | 0 |
-| B2-ADS | 351 | 3 |
+| B2-ADS | 351 | 5 |
 | B2-ARCHLAB | 10 | 0 |
 | B2-LA | 14 | 0 |
 | B2-SE | 7 | 0 |
@@ -54,3 +54,5 @@ Goal (asked for on 2026-12-10): every teaching page explains step by step, one i
 - [L01 Analysing Algorithms](S02/CSE201_Data_Structures/lectures/L01_Analysing_Algorithms.md)
 - [L02 Dynamic Arrays And Amortised Analysis](S02/CSE201_Data_Structures/lectures/L02_Dynamic_Arrays_And_Amortised_Analysis.md)
 - [L03 Linked Lists Stacks Queues Deques](S02/CSE201_Data_Structures/lectures/L03_Linked_Lists_Stacks_Queues_Deques.md)
+- [L04 Hashing Chaining And Universal Hashing](S02/CSE201_Data_Structures/lectures/L04_Hashing_Chaining_And_Universal_Hashing.md)
+- [L05 Open Addressing Probing And Deletion](S02/CSE201_Data_Structures/lectures/L05_Open_Addressing_Probing_And_Deletion.md)
