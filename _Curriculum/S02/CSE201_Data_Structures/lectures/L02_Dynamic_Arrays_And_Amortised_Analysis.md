@@ -1,22 +1,36 @@
-> **Navigation**: [← B2-ADS syllabus](../README.md) · Week 2 · Previous: [L01 Analysing algorithms](L01_Analysing_Algorithms.md) · Lab: [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md) · Exercises: [Sheet 1](../exercises/SHEET1_Analysis_And_Sequences.md)
+> **Navigation**: [← B2-ADS syllabus](../README.md) · Week 2 · Previous: [L01 Analysing algorithms](L01_Analysing_Algorithms.md) · Lab: [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md) · Exercises: [Sheet 1](../exercises/SHEET1_Analysis_And_Sequences.md) · Next: [L03](L03_Linked_Lists_Stacks_Queues_Deques.md)
 
 # L02 — Dynamic Arrays and Amortised Analysis
 
 | | |
 | --- | --- |
-| **Learning outcomes** | After this lecture you can (1) derive, by counting copies, why growing an array by a constant needs Θ(n²) copies for n appends and growing by a factor needs Θ(n); (2) prove that append is amortised O(1) with the aggregate, accounting and potential methods; (3) explain why shrinking at half-full thrashes and shrinking at one quarter does not, with a potential-function proof; (4) state what an amortised bound does and does not promise; (5) choose a growth factor from a memory and latency budget. |
-| **Prerequisites** | L01 (counting operations, Θ, geometric sums); B1-PROG (Java arrays) |
+| **What you can do afterwards** | (1) draw a dynamic array as cells before and after every append, including the moment it is copied; (2) derive, by counting copies, why growing by a constant needs Θ(n²) copies for n appends and growing by a factor needs Θ(n); (3) prove that append is amortised O(1) with the aggregate, accounting and potential methods, line by line; (4) explain why shrinking at half-full thrashes and shrinking at one quarter does not, with a potential-function proof; (5) say what an amortised bound does and does not promise; (6) choose a growth factor from a memory and latency budget |
+| **You need** | L01 (counting operations, Θ, geometric sums); B1-PROG (Java arrays) |
 | **Reading** | ODS Ch 2 *Array-Based Lists* |
-| **Time** | 2 hours lecture, 4 hours reading and lab |
-| **Verified on** | Windows 11, JDK 1.8.0_211, Python 3.13.14. Every number below was printed by [`GrowthMeasure.java`](../labs/lab1/GrowthMeasure.java), [`ShrinkMeasure.java`](../labs/lab1/ShrinkMeasure.java) or [`ListCapacity.java`](../labs/lab1/ListCapacity.java) in [`../labs/lab1/`](../labs/lab1/). |
+| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–7 (growing), Part 2 is sections 8–11 (amortised analysis), Part 3 is sections 12–18 (shrinking, limits, testing) |
+| **Verified on** | Windows 11, JDK 1.8.0_211, Python 3.13.14. Every table and number below is printed by [`ArrayTrace.java`](../labs/lab1/ArrayTrace.java), [`GrowthMeasure.java`](../labs/lab1/GrowthMeasure.java), [`ShrinkMeasure.java`](../labs/lab1/ShrinkMeasure.java), [`ListCapacity.java`](../labs/lab1/ListCapacity.java), [`shrink_threshold.py`](../labs/lab1/shrink_threshold.py) or [`l02_cpython_growth.py`](../labs/lab1/l02_cpython_growth.py) in [`../labs/lab1/`](../labs/lab1/). Compile once with `javac -d out *.java` from that folder and run with `java -cp out ArrayTrace cells` (the name of the command is given in each section). |
+
+**The whole lecture in a few sentences.** An array cannot grow, so a "growing array" allocates a bigger one and copies. That copy is expensive, but it happens rarely if the new array is a *multiple* of the old one, and then each append costs only a few steps on average. Amortised analysis turns "on average" into a proof about every sequence of operations, in three ways: add up the total, keep a savings account, or define a potential energy. Shrinking needs one more idea: the two thresholds for growing and for shrinking must be far apart, or the array copies itself on every operation.
 
 ---
 
-## 1. The problem: an array has a fixed size and your data does not
+# Part 1 — Growing an array
 
-A Java array is allocated with a length that can never change. Reading or writing `a[i]` is a single step (the RAM model of L01), and that is its great strength; its weakness is that you must say how many elements you want **before** you know. A program that reads records until the input ends, a log that keeps growing, a result list whose size depends on the data: all need a sequence that can *grow*.
+## 1. An array has a fixed size, and your data does not
 
-The only thing a fixed-size array permits is to **allocate a bigger one and copy the old elements into it**. A dynamic array (Java's `ArrayList`, C++'s `std::vector`, Python's `list`) hides exactly this behind an `append` operation. It stores three things: the array itself, its **capacity** (the length of the array), and its **size** (the number of slots in use). `append` writes into slot `size` when `size < capacity`; when the array is full it first allocates a new array, copies every element, and only then writes. The question this lecture answers is not *whether* that works but *how much it costs*, and the answer depends entirely on **how much bigger the new array is**.
+**The situation.** A program reads records until its input ends. It does not know in advance how many there will be. A Java array is created with a length that can never change: `new int[4]` has four slots, forever.
+
+**Before.** What a fixed array is good at: reading and writing `a[i]` is one step (the RAM model of L01). What it cannot do: take a fifth element.
+
+**The only way out.** Allocate a **bigger** array, copy the old elements into it, and carry on with the new one. A **dynamic array** (Java's `ArrayList`, C++'s `std::vector`, Python's `list`) hides exactly this behind an operation called `append`. It stores three things:
+
+| Field | Meaning |
+| --- | --- |
+| the array itself | the slots |
+| **capacity** | the length of the array: how many elements fit |
+| **size** | how many slots are in use |
+
+`append(x)` writes `x` into slot `size` when `size < capacity`. When the array is full, it first allocates a new array, copies every element, and only then writes.
 
 ```mermaid
 flowchart TD
@@ -29,49 +43,156 @@ flowchart TD
     W --> I["size = size + 1"]
 ```
 
-**How to read this diagram.** Follow the two paths from the top. The left path is the common one: a single write, one step. The right path is the rare one: allocate, copy all `size` elements, then write. The thing to notice is that the right path costs a number of steps equal to the **current size**, so a single `append` can be as slow as Θ(n), while most appends are Θ(1). What matters is how often the slow path is taken, which the capacity rule controls.
+**How to read this diagram.** Follow the two paths from the top. The left path is the common one: a single write. The right path is the rare one: allocate, copy all `size` elements, then write. The thing to notice is that the right path costs as many steps as the current size, so one `append` can cost Θ(n) while most cost 1. The question of this lecture is not *whether* this works, but **how much it costs**, and the answer depends on one choice: how much bigger the new array is.
 
-## 2. Measured: grow by a constant, or by a factor?
+## 2. One append at a time, drawn as cells
 
-The cost that matters is **element copies** (each is a read plus a write; allocation and the single write per append add a constant per operation). The script [`GrowthMeasure.java`](../labs/lab1/GrowthMeasure.java) counts copies for n appends into an array that starts with capacity 4, under six rules for the new capacity. **Predict before you read the table:** if a resize adds 16 slots each time, how many copies will 10,000 appends need? (Hint: how many resizes are there, and how large is the array at the k-th one?)
+**The situation.** An empty dynamic array with capacity 4. We append the numbers 1, 2, 3, … and watch the cells. An underscore marks a slot that is not in use.
+
+**Do it.** `java -cp out ArrayTrace cells` prints every step. The "copies" columns count element copies, the cost that matters here:
+
+| step | what happens | capacity | cells (_ = unused slot) | copies in this step | copies so far |
+| --- | --- | --- | --- | --- | --- |
+| start | empty array | 4 | [_ _ _ _] | 0 | 0 |
+| append(1) | write 1 into slot 0 | 4 | [1 _ _ _] | 0 | 0 |
+| append(2) | write 2 into slot 1 | 4 | [1 2 _ _] | 0 | 0 |
+| append(3) | write 3 into slot 2 | 4 | [1 2 3 _] | 0 | 0 |
+| append(4) | write 4 into slot 3 | 4 | [1 2 3 4] | 0 | 0 |
+| append(5) | the array is full (4 of 4): allocate a new array of capacity 8 | 8 | [_ _ _ _ _ _ _ _] | 0 | 0 |
+|  | copy the 4 old elements into it | 8 | [1 2 3 4 _ _ _ _] | 4 | 4 |
+|  | write 5 into slot 4 | 8 | [1 2 3 4 5 _ _ _] | 0 | 4 |
+| append(6) | write 6 into slot 5 | 8 | [1 2 3 4 5 6 _ _] | 0 | 4 |
+| append(7) | write 7 into slot 6 | 8 | [1 2 3 4 5 6 7 _] | 0 | 4 |
+| append(8) | write 8 into slot 7 | 8 | [1 2 3 4 5 6 7 8] | 0 | 4 |
+| append(9) | the array is full (8 of 8): allocate a new array of capacity 16 | 16 | [_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _] | 0 | 4 |
+|  | copy the 8 old elements into it | 16 | [1 2 3 4 5 6 7 8 _ _ _ _ _ _ _ _] | 8 | 12 |
+|  | write 9 into slot 8 | 16 | [1 2 3 4 5 6 7 8 9 _ _ _ _ _ _ _] | 0 | 12 |
+
+**What happened?** Appends 1 to 4 each cost one write. Append 5 found the array full, allocated 8 slots, copied 4 elements and then wrote. Appends 6 to 8 were cheap again. Append 9 found the array full again and copied 8. The expensive appends are the 5th and the 9th; the next would be the 17th.
+
+**What to notice.** After append 5 there are three free slots (5, 6 and 7), so three more appends are cheap. After append 9 there are seven free slots. The more you copy, the longer you can go without copying again. That is the idea of this lecture.
+
+## 3. Add a constant, or multiply?
+
+**The situation.** The array must pick a new capacity when it is full. Two natural rules:
+
+- **add a constant k** to the capacity, for example k = 2;
+- **multiply** the capacity by a factor g > 1, for example g = 2.
+
+**Predict.** Which rule copies less? Here are 20 appends from capacity 4. `java -cp out ArrayTrace resizes` lists every resize:
+
+| Rule | Resizes during 20 appends | Copies in total |
+| --- | --- | --- |
+| add 2 | at appends 5, 7, 9, 11, 13, 15, 17, 19 (copying 4, 6, 8, 10, 12, 14, 16, 18) | 88 |
+| multiply by 2 | at appends 5, 9, 17 (copying 4, 8, 16) | 28 |
+
+**What happened?** Adding 2 resizes at every second append once the array is full, and each copy is larger than the one before. Doubling resizes only three times in the same period. For 20 appends the difference is 88 against 28; the next section shows that for large n the difference becomes enormous.
+
+## 4. Measured: six rules, four sizes
+
+**The situation.** The script [`GrowthMeasure.java`](../labs/lab1/GrowthMeasure.java) counts copies for n appends into an array that starts with capacity 4, under six rules. **Predict first:** if a resize adds 16 slots each time, how many copies will 10,000 appends need? (Hint: how many resizes are there, and how large is the array at the k-th one?)
+
+`java -cp out GrowthMeasure` prints, for each rule, the total number of copies and (in brackets) the copies per append:
+
+| rule | n = 1000 | n = 10000 | n = 100000 | n = 1000000 |
+| --- | --- | --- | --- | --- |
+| +1 | 499494 (499.49/n) | 49994994 (4999.50/n) | 4999949994 (49999.50/n) | 499999499994 (499999.50/n) |
+| +16 | 31500 (31.50/n) | 3122500 (312.25/n) | 312475000 (3124.75/n) | 31249750000 (31249.75/n) |
+| +1024 | 4 (0.00/n) | 46120 (4.61/n) | 4867464 (48.67/n) | 488222532 (488.22/n) |
+| ×1.5 | 2131 (2.13/n) | 24278 (2.43/n) | 276515 (2.77/n) | 2099747 (2.10/n) |
+| ×2 | 1020 (1.02/n) | 16380 (1.64/n) | 131068 (1.31/n) | 1048572 (1.05/n) |
+| ×4 | 340 (0.34/n) | 5460 (0.55/n) | 87380 (0.87/n) | 349524 (0.35/n) |
+
+**Read the columns:** multiply n by 10 each time and look at the total.
+
+- **+1, +16, +1024 (add a constant):** the total grows by about 100 for every tenfold increase of n, and the copies per append grow by 10. That is **quadratic** growth. Every constant rule loses eventually: +1024 looks excellent at n = 1,000 (4 copies, because one resize covers everything) and bad at n = 10⁶ (488 copies per append).
+- **×1.5, ×2, ×4 (multiply by a factor):** the total grows by about 10 for a tenfold increase of n, and the copies per append stay between 0.3 and 3. That is **linear** growth: each append costs a constant number of copies *on average*.
+
+## 5. Why a constant increment is quadratic
+
+**The situation.** We want a formula for the "add k" rule, so that the table is not a mystery.
+
+**Do it for k = 2 and the numbers of section 3.** The resizes happen at sizes 4, 6, 8, 10, … and copy that many elements. For one resize per k appends, up to n, there are about n/k resizes, and the j-th resize copies about j · k elements.
+
+**The sum.** The total is k · (1 + 2 + … + n/k). Using the sum of 1 to m = m(m + 1)/2 from L01, with m = n/k, this is about k · (n/k)²/2 = **n²/(2k)**.
+
+**Check it against the table.**
+
+| Rule | n | formula n²/(2k) | measured |
+| --- | --- | --- | --- |
+| +16 | 10,000 | 10⁸/32 = 3,125,000 | 3,122,500 |
+| +1 | 1,000 | 10⁶/2 = 500,000 | 499,494 |
+
+**What happened?** A larger k divides the quadratic by k, but the exponent stays 2. The same sum 1 + 2 + … + m of L01 is now paid for in copies.
+
+**What people mix up.** "Add 1024 is a big step, so it is nearly as good as doubling." It is not: it has the same growth as add 1. Look at the +1024 row again: 4,867,464 copies for n = 100,000, which is 48.67 per append and rising ten times per tenfold of n.
+
+## 6. Why a factor is linear
+
+**The situation.** Doubling: the capacity goes 4, 8, 16, 32, …, and each resize copies as many elements as the old capacity.
+
+**Do it for n = 100,000.** The resizes copy 4, 8, 16, …, 65,536 elements. Since 2¹⁶ = 65,536 < 100,000 ≤ 131,072 = 2¹⁷, the last resize before append 100,000 happened at capacity 2¹⁶ (when the array was full at append 65,537). The total is
 
 ```text
-rule                      n=1000                 n=10000                n=100000               n=1000000
-+1              499494 (499.49/n)      49994994 (4999.50/n)    4999949994 (49999.50/n)  499999499994 (499999.50/n)
-+16              31500 ( 31.50/n)       3122500 (312.25/n)     312475000 (3124.75/n)   31249750000 (31249.75/n)
-+1024                4 (  0.00/n)         46120 (  4.61/n)       4867464 ( 48.67/n)     488222532 (488.22/n)
-x1.5              2131 (  2.13/n)         24278 (  2.43/n)        276515 (  2.77/n)       2099747 (  2.10/n)
-x2                1020 (  1.02/n)         16380 (  1.64/n)        131068 (  1.31/n)       1048572 (  1.05/n)
-x4                 340 (  0.34/n)          5460 (  0.55/n)         87380 (  0.87/n)        349524 (  0.35/n)
+4 + 8 + 16 + ... + 65,536  =  2^17 - 4  =  131,068
 ```
 
-Read the columns by multiplying n by 10 each time.
+which is exactly the entry in the ×2 row. (The sum of a doubling series is one less than the next term; here we start at 4 = 2², hence the "− 4".)
 
-- **`+1`, `+16`, `+1024` (add a constant):** the count grows by about **100** for every tenfold increase of n, and the copies per append (in brackets) grow by 10. That is quadratic growth. Every constant rule loses eventually: `+1024` looks excellent at n = 1,000 (4 copies, because one resize covers everything) and awful at n = 10⁶ (488 copies per append).
-- **`×1.5`, `×2`, `×4` (multiply by a factor):** the count grows by 10 for a tenfold increase, and the copies per append stay between 0.3 and 3. That is linear growth, so each append costs a constant number of copies *on average*.
+**The general statement.** If the last resize before append n happened at capacity 2ʲ (so 2ʲ < n ≤ 2ʲ⁺¹), then copies = 4 + 8 + … + 2ʲ = 2ʲ⁺¹ − 4 < 2n − 4. In a geometric series the last term is the biggest, and the last term is less than n. For n = 10⁶ the last resize copies 2¹⁹ = 524,288 elements and the total is 2²⁰ − 4 = 1,048,572, again exactly the table.
 
-**Derivation for a constant increment k.** Resizes happen when the array is full, at sizes 4, 4 + k, 4 + 2k, …, up to n. There are about n/k of them, and the j-th copies about jk elements, so the total is k(1 + 2 + … + n/k) ≈ k · (n/k)²/2 = **n²/(2k)**. For k = 16 and n = 10,000 that is 10⁸/32 = 3,125,000, and the table shows 3,122,500. For k = 1 and n = 1,000 it is 500,000 (table: 499,494). A constant increment divides the quadratic by k, but the exponent stays 2; this is the same Σ i = n(n+1)/2 as in L01, now paying for it in copies.
+**What the number in brackets does.** The copies per append wander between 1 and 2 (1.05 at 10⁶, 1.64 at 10⁴), depending on how far n is past a power of 2, but never exceed 2.
 
-**Derivation for doubling.** The capacity goes 4, 8, 16, …, and each resize copies as many elements as the old capacity. If the last resize before append n happened at capacity 2ʲ (so 2ʲ < n ≤ 2ʲ⁺¹), then
+**Any factor g > 1 works.** If the last resize copies s < n elements, the one before copied s/g, the one before that s/g², and so on. The total is at most s · (1 + 1/g + 1/g² + …) = s · g/(g − 1) < n · g/(g − 1) (ignoring rounding). That is a bound for each factor:
 
-```text
-copies = 4 + 8 + ... + 2^j = 2^(j+1) - 4 < 2n - 4.
-```
+| factor g | bound g/(g − 1) copies per append | measured at n = 100,000 | largest share of the array that can be unused right after a resize, 1 − 1/g |
+| --- | --- | --- | --- |
+| 1.5 | 3 | 2.77 | 1/3 |
+| 2 | 2 | 1.31 | 1/2 |
+| 4 | 1.33 | 0.87 | 3/4 |
 
-A geometric series is dominated by its last term, and the last term is less than n. For n = 100,000, 2¹⁶ = 65,536 < n ≤ 131,072 = 2¹⁷, so copies = 2¹⁷ − 4 = **131,068**, exactly the table's entry. For n = 10⁶ the last resize copies 2¹⁹ = 524,288 elements and the total is 2²⁰ − 4 = 1,048,572, also exactly the table. The copies per append wander between 1 and 2 (1.05 at 10⁶, 1.64 at 10⁴) depending on how far n is past a power of 2, but they never exceed 2.
+The factor trades **copies against wasted memory**: a larger factor copies less and wastes more.
 
-**Any factor g > 1 works.** If the last resize copies s < n elements, the one before copied s/g, the one before that s/g², and so on, so the total is at most s(1 + 1/g + 1/g² + …) = s · g/(g − 1) < n · g/(g − 1) (ignoring rounding). For g = 2 the bound is 2n, for g = 1.5 it is 3n (measured 2.77n at n = 10⁵), for g = 4 it is 1.33n (measured at most 0.87n). The factor trades **copies against wasted memory**: with factor g the array can be up to a fraction 1 − 1/g unused right after a resize, so g = 2 wastes up to half of the allocated space, g = 1.5 up to a third, g ≈ 1.125 an eighth (CPython's list grows by about this factor: capacity ratios of 1.126 to 1.129 between 1,000 and 3,000 elements were read from `sys.getsizeof` on Python 3.13), at the cost of a larger constant in front of n copies.
+## 7. What real libraries do
 
-What the JDK does can be read off the running system. [`ListCapacity.java`](../labs/lab1/ListCapacity.java) reads the real capacity of `ArrayList` and `Vector` through reflection on JDK 8:
+**The situation.** Which factor do Java and Python use? You can read it off the running system. `java -cp out ListCapacity` reads the real capacity of `ArrayList` and `Vector` through reflection (JDK 8 layout):
 
-```text
-ArrayList capacity after 0 appends: 0; changes at append #: 1->10  11->15  16->22  23->33  34->49  50->73  74->109  110->163  164->244  
-after removing 190 of 200 elements the capacity is still 244
-after trimToSize() it is 10
-Vector capacity at start: 10; changes at append #: 11->20  21->40  41->80  81->160  161->320
-```
+| Class | Capacity changes (append number → new capacity) |
+| --- | --- |
+| `ArrayList` | 1→10, 11→15, 16→22, 23→33, 34→49, 50→73, 74→109, 110→163, 164→244 |
+| `Vector` | starts at 10; 11→20, 21→40, 41→80, 81→160, 161→320 |
 
-`ArrayList` grows by a factor of 1.5 (10, 15, 22, 33, … each is the old capacity plus half of it, rounded down) and **never shrinks by itself**: after 190 removals the capacity is still 244 until `trimToSize()` is called. `Vector` doubles. Both are geometric, so both are amortised O(1) for append; a custom array that adds a constant is a bug, whatever the constant (the chapter's [Break 2 — resize cost amortization failure](../../../../02_Data_Structures/01b_Arrays/07_university_level_addendum_arrays_as_formal.md#break-2--resize-cost-amortization-failure) states the same rule: linear growth is a bug).
+The same program prints that after removing 190 of 200 elements the `ArrayList` capacity is still 244, and after `trimToSize()` it is 10.
+
+**What happened?** `ArrayList` grows by a factor of 1.5: each capacity is the old one plus half of it, rounded down (10 + 5 = 15, 15 + 7 = 22, 22 + 11 = 33, …). `Vector` doubles. Both are geometric, so both are amortised O(1) for append. And `ArrayList` **never shrinks by itself**.
+
+**CPython.** `python l02_cpython_growth.py` reads the capacity of a Python `list` from `sys.getsizeof`:
+
+| append number | new capacity | new capacity / previous capacity |
+| --- | --- | --- |
+| 1 | 4 | - |
+| 5 | 8 | 2.000 |
+| 9 | 16 | 2.000 |
+| 17 | 24 | 1.500 |
+| 521 | 592 | 1.138 |
+| 593 | 672 | 1.135 |
+| 673 | 760 | 1.131 |
+| 761 | 860 | 1.132 |
+| 861 | 972 | 1.130 |
+| 973 | 1100 | 1.132 |
+| 1101 | 1244 | 1.131 |
+| 1245 | 1404 | 1.129 |
+| 1405 | 1584 | 1.128 |
+| 1585 | 1788 | 1.129 |
+| 1789 | 2016 | 1.128 |
+| 2017 | 2272 | 1.127 |
+| 2273 | 2560 | 1.127 |
+| 2561 | 2884 | 1.127 |
+| 2885 | 3248 | 1.126 |
+
+(The program prints the first rows and then the rows from append 521 on.) The factor falls from 2 to about 1.13: CPython wastes little memory and accepts a larger constant in front of n copies (at most 1.13/0.13, about 9 copies per append by the bound of section 6). Rules are geometric in every case. A custom array that adds a constant is a bug, whatever the constant (the chapter's [Break 2 — resize cost amortization failure](../../../../02_Data_Structures/01b_Arrays/07_university_level_addendum_arrays_as_formal.md#break-2--resize-cost-amortization-failure) states the same rule).
+
+**In short:** copies are paid for by the appends since the last copy. A constant increment makes that number of appends small compared with the array (quadratic total); a factor makes it a fixed fraction of the array (linear total).
 
 ---
 
@@ -81,7 +202,7 @@ Vector capacity at start: 10; changes at append #: 11->20  21->40  41->80  81->1
 
 <details><summary>Answer</summary>
 
-Resizes happen at sizes 100, 200, …, 999,900 (the next would be at 1,000,000, which is only reached by append 1,000,001). That is 9,999 resizes copying 100 + 200 + … + 999,900 = 100 · (9,999 · 10,000/2) = **4,999,500,000** elements, matching n²/(2k) = 10¹²/200 = 5 × 10⁹. Doubling needs fewer than 2n = 2 × 10⁶. The constant increment makes the work at least 2,500 times larger at this n (5 × 10⁹ against the 2 × 10⁶ bound; doubling really needs 1,048,572), even though 100 looks like a "big" increment.
+Resizes happen at sizes 100, 200, …, 999,900 (the next would be at 1,000,000, which is only reached by append 1,000,001). That is 9,999 resizes copying 100 + 200 + … + 999,900 = 100 · (9,999 · 10,000/2) = **4,999,500,000** elements. `java -cp out ArrayTrace ch1` prints exactly that: 9,999 resizes, 4,999,500,000 copies, against the formula n²/(2k) = 5,000,000,000. Doubling needs fewer than 2n = 2 × 10⁶ (really 1,048,572). The constant increment makes the work at least 2,500 times larger at this n, even though 100 looks like a "big" increment.
 
 </details>
 
@@ -89,56 +210,200 @@ Resizes happen at sizes 100, 200, …, 999,900 (the next would be at 1,000,000, 
 
 <details><summary>Answer</summary>
 
-With g = 1.1 the bound is g/(g − 1) = 11 copies per append, against 2 for a factor of 2: still a constant, so appends are amortised O(1), but the guaranteed bound is 5.5 times larger. In return the unused part of the array is at most 1 − 1/1.1 ≈ 9% instead of 50%. They also do more resizes (about log₁.₁ n instead of log₂ n, i.e. about 7 times as many), each of which allocates a new array and leaves the old one for the garbage collector.
+With g = 1.1 the bound is g/(g − 1) = 11 copies per append, against 2 for a factor of 2: still a constant, so appends are amortised O(1), but the guaranteed bound is 5.5 times larger. In return the unused part of the array is at most 1 − 1/1.1 ≈ 9% instead of 50%. They also make more resizes (about log₁.₁ n instead of log₂ n, which is about 7 times as many), each of which allocates a new array and leaves the old one for the garbage collector.
 
 </details>
 
 ---
 
-## 3. Amortised analysis: three ways to prove append is O(1)
+# Part 2 — Amortised analysis: three ways to prove that append is O(1)
 
-L01 asked for the cost of **one run** of an algorithm on **one input**. A data structure is used through a **sequence of operations**, and the cost of one operation is a poor summary: `append` costs 1 most of the time and n sometimes. Reporting "O(n) per append" is true and useless, since no sequence of n appends costs n². The tool for this is **amortised analysis**.
+## 8. One operation, or a sequence? The definition, and the first method
 
-**Definition.** An operation has **amortised cost a** if for every sequence of m operations starting from the initial (empty) state, the total actual cost is at most **a · m + b** for a constant b. It is a *worst-case guarantee on sequences*; it involves no probability. The three methods below are three ways to prove such a bound; they always give the same bound (not always with the same ease), and you should be able to use each.
+**The situation.** L01 asked for the cost of **one run** of an algorithm on **one input**. A data structure is used through a **sequence of operations**, and the cost of one operation is a poor summary: `append` costs 1 most of the time and n sometimes. "Append is O(n)" is true, but useless: no sequence of n appends costs n².
 
-Let the actual cost of an append be 1 (the write) plus the number of copies, starting from an empty array with capacity 4.
+**The idea in everyday words.** A monthly gym fee is the same each month, though you paid a yearly fee once. To know the real price per month you divide the *total* by the number of months.
 
-**Method 1: the aggregate method.** Bound the total, divide by m. For m appends the copies are less than 2m − 4 (Section 2), and the writes cost m, so the total is less than **3m**. The amortised cost per append is at most 3. This is the shortest proof; it works when you can sum the whole sequence in closed form, as here. Its weakness is that it needs the sequence to be one kind of operation: with a mix of appends and removals the sum is no longer a clean series.
+**The name.** An operation has **amortised cost a** if, for every sequence of m operations starting from the empty structure, the total actual cost is at most **a · m + b** for a constant b. This is a **worst-case guarantee on sequences**. It has no probability in it.
 
-**Method 2: the accounting method.** Charge each operation a fixed number of *coins* that may exceed its actual cost; keep the surplus as credit on the data structure; prove the credit never goes negative. For append, **charge 3 coins**: 1 pays for the write; the other **2 are placed on the new element**.
+We take the actual cost of an append to be 1 (the write) plus the number of copies. The array starts empty with capacity 4.
 
-- *When a resize happens* at size c (the array is full), the c elements must be copied at a cost of c coins. Which elements hold coins? Those appended since the previous resize, which went from capacity c/2 to c: exactly **c/2 elements, each holding 2 coins = c coins**, enough to pay for the copy. (The older c/2 elements had their coins spent at the last resize.)
-- After the resize no element holds any coin, and the next c/2 appends restock the credit before the next resize.
-- The first resize (at size 4) has four elements with 2 coins each = 8 ≥ 4: fine.
+**Method 1: the aggregate method.** *Bound the total, then divide by m.* Look at the first 20 appends. `java -cp out ArrayTrace aggregate`:
 
-The credit is never negative, so the total actual cost never exceeds the total charge, 3m, and the amortised cost is 3. **Why not charge 2?** Then only 1 coin is stored per append, i.e. c/2 coins at a resize that costs c; the credit goes negative. The counts confirm the proof is tight: for n = 100,000 the actual cost is n + 131,068 = 231,068, which exceeds 2n = 200,000 and is below 3n = 300,000.
+| m | cost of append m (1 + copies) | copies so far | 2m | copies < 2m ? | total cost (m + copies) | 3m | total < 3m ? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 0 | 2 | yes | 1 | 3 | yes |
+| 2 | 1 | 0 | 4 | yes | 2 | 6 | yes |
+| 3 | 1 | 0 | 6 | yes | 3 | 9 | yes |
+| 4 | 1 | 0 | 8 | yes | 4 | 12 | yes |
+| 5 | 5 | 4 | 10 | yes | 9 | 15 | yes |
+| 6 | 1 | 4 | 12 | yes | 10 | 18 | yes |
+| 7 | 1 | 4 | 14 | yes | 11 | 21 | yes |
+| 8 | 1 | 4 | 16 | yes | 12 | 24 | yes |
+| 9 | 9 | 12 | 18 | yes | 21 | 27 | yes |
+| 10 | 1 | 12 | 20 | yes | 22 | 30 | yes |
+| 11 | 1 | 12 | 22 | yes | 23 | 33 | yes |
+| 12 | 1 | 12 | 24 | yes | 24 | 36 | yes |
+| 13 | 1 | 12 | 26 | yes | 25 | 39 | yes |
+| 14 | 1 | 12 | 28 | yes | 26 | 42 | yes |
+| 15 | 1 | 12 | 30 | yes | 27 | 45 | yes |
+| 16 | 1 | 12 | 32 | yes | 28 | 48 | yes |
+| 17 | 17 | 28 | 34 | yes | 45 | 51 | yes |
+| 18 | 1 | 28 | 36 | yes | 46 | 54 | yes |
+| 19 | 1 | 28 | 38 | yes | 47 | 57 | yes |
+| 20 | 1 | 28 | 40 | yes | 48 | 60 | yes |
 
-**Method 3: the potential method.** Instead of attaching coins to elements, define a **potential function Φ(state) ≥ 0**, a number measuring the "stored energy" of the structure's current state. The **amortised cost** of operation i is
+**What happened?** The total cost stays below 3m in every row. The proof for every m is the geometric sum of section 6: for m ≥ 5 the copies are 2ʲ⁺¹ − 4 < 2m − 4, and for m ≤ 4 there are no copies at all. In both cases the copies are below 2m, and the writes add m, so the total is below 3m. The program also checked "copies < 2m and total cost < 3m" for every m up to 10,000,000: true.
+
+**A small correction to a common way of writing it.** Many texts say "copies < 2m − 4". The second table of the same output shows that this is false for the first two appends:
+
+| m | copies | 2m − 4 | copies < 2m − 4 ? |
+| --- | --- | --- | --- |
+| 1 | 0 | -2 | no |
+| 2 | 0 | 0 | no |
+| 3 | 0 | 2 | yes |
+| 4 | 0 | 4 | yes |
+| 5 | 4 | 6 | yes |
+| 6 | 4 | 8 | yes |
+
+So we use the weaker statement "copies < 2m", which is true for every m.
+
+**Why it matters.** The amortised cost per append is at most 3. This is the shortest proof, and it works when you can add up the whole sequence in closed form. Its weakness: it needs one kind of operation. With a mix of appends and removals the total is no longer a clean series.
+
+## 9. Method 2: the accounting method, a savings account
+
+**The situation.** The aggregate method did not tell us *who pays* for the big copy at append 9. Think of the data structure as having a bank account. Each append **pays a fixed fee** into the account, and the account pays the real costs. If the balance never goes below zero, the fees are enough.
+
+**Do it with a fee of 3 coins.** One coin pays for the write, so 2 coins are saved per append. `java -cp out ArrayTrace savings 3`:
+
+| append m | paid in (charge) | actual cost | balance after |
+| --- | --- | --- | --- |
+| 1 | 3 | 1 | 2 |
+| 2 | 3 | 1 | 4 |
+| 3 | 3 | 1 | 6 |
+| 4 | 3 | 1 | 8 |
+| 5 | 3 | 5 (copy 4 + write 1) | 6 |
+| 6 | 3 | 1 | 8 |
+| 7 | 3 | 1 | 10 |
+| 8 | 3 | 1 | 12 |
+| 9 | 3 | 9 (copy 8 + write 1) | 6 |
+| 10 | 3 | 1 | 8 |
+| 11 | 3 | 1 | 10 |
+| 12 | 3 | 1 | 12 |
+| 13 | 3 | 1 | 14 |
+| 14 | 3 | 1 | 16 |
+| 15 | 3 | 1 | 18 |
+| 16 | 3 | 1 | 20 |
+| 17 | 3 | 17 (copy 16 + write 1) | 6 |
+
+**What happened?** The balance grows by 2 on every cheap append and drops at the copies, but each time it falls only to 6, not to zero or below. The program ran a million appends: the lowest balance is 2 (after the first append) and it is never negative.
+
+**Why it works: who holds the coins.** Put the 2 saved coins *on the new element*. When the array of capacity c is full and must be copied, c coins are needed. The elements added since the previous resize, which went from capacity c/2 to c, number c/2, and each holds 2 coins: c/2 · 2 = c coins, exactly enough. (The older c/2 elements spent their coins at the previous resize.) For the very first resize at size 4, the four elements hold 8 coins and 4 are needed, which is more than enough; this is why the balance is a little higher than the coins on the elements.
+
+**What if we charge only 2?** Try it: `java -cp out ArrayTrace savings 2`:
+
+| append m | paid in (charge) | actual cost | balance after |
+| --- | --- | --- | --- |
+| 1 | 2 | 1 | 1 |
+| 2 | 2 | 1 | 2 |
+| 3 | 2 | 1 | 3 |
+| 4 | 2 | 1 | 4 |
+| 5 | 2 | 5 (copy 4 + write 1) | 1 |
+| 6 | 2 | 1 | 2 |
+| 7 | 2 | 1 | 3 |
+| 8 | 2 | 1 | 4 |
+| 9 | 2 | 9 (copy 8 + write 1) | -3 |
+| 10 | 2 | 1 | -2 |
+| 11 | 2 | 1 | -1 |
+| 12 | 2 | 1 | 0 |
+| 13 | 2 | 1 | 1 |
+| 14 | 2 | 1 | 2 |
+| 15 | 2 | 1 | 3 |
+| 16 | 2 | 1 | 4 |
+| 17 | 2 | 17 (copy 16 + write 1) | -11 |
+
+The balance is already negative at append 9, and after a million appends its lowest value is −524,283. A fee of 2 saves only 1 coin per append, so there are c/2 coins when c are needed. **3 is the smallest whole fee that works** (the proof is tight).
+
+**The conclusion.** The credit never goes negative, so the total actual cost never exceeds the total fees, 3m, and the amortised cost is 3. For n = 100,000 the actual total is n + 131,068 = 231,068, which is above 2n = 200,000 and below 3n = 300,000.
+
+**What people mix up.** The coins are bookkeeping on paper; the program never stores them. They are a way of *proving* that the cheap operations have already paid in advance.
+
+## 10. Method 3: the potential method
+
+**The situation.** The accounting method asks you to say which element holds which coin. With mixed operations that gets messy. The potential method keeps one number for the whole structure instead.
+
+**The idea in everyday words.** A stretched spring stores energy. A cheap operation stretches the spring a little; an expensive one releases it. The energy is not cash, it is a property of the *state*.
+
+**The definition.** A **potential function** Φ(state) is a number that is never negative. The **amortised cost** of an operation is
 
 ```text
-amortised cost  =  actual cost  +  Φ(after) − Φ(before).
+amortised cost  =  actual cost  +  Φ(after) − Φ(before)
 ```
 
-Summing over m operations, the potential terms telescope: **Σ actual = Σ amortised − Φ(end) + Φ(start) ≤ Σ amortised + Φ(start)**. So if every operation has amortised cost at most a, the total is at most a·m + Φ(start): precisely the definition. The art is in choosing Φ, and the right Φ is the one that is **large just before an expensive operation and drops by about the cost of that operation**.
+**Why this proves the bound: the telescoping sum, one step per line.** Let the operations have actual costs c₁, c₂, …, c_m and let Φ₀ be the potential at the start and Φᵢ after operation i.
 
-For the dynamic array, the expensive operation is the resize at size = capacity, which copies `capacity` elements, and the array is "ready to resize" when it is nearly full. Use (with the minimum capacity 4):
+1. The amortised cost of operation i is aᵢ = cᵢ + Φᵢ − Φᵢ₋₁.
+2. Add all of them: Σaᵢ = Σcᵢ + (Φ₁ − Φ₀) + (Φ₂ − Φ₁) + … + (Φ_m − Φ_{m−1}).
+3. In the brackets every Φ appears once with a plus and once with a minus, except Φ_m and Φ₀: they collapse ("telescope") to Φ_m − Φ₀.
+4. So Σaᵢ = Σcᵢ + Φ_m − Φ₀, that is Σcᵢ = Σaᵢ − Φ_m + Φ₀.
+5. Φ_m ≥ 0, so Σcᵢ ≤ Σaᵢ + Φ₀.
+6. If every aᵢ ≤ a, then the total actual cost is at most a · m + Φ₀. That is the definition of amortised cost a (with b = Φ₀). ∎
+
+**The art is choosing Φ.** The right Φ is large just before an expensive operation, and drops by about the cost of that operation. For the dynamic array the expensive operation is the resize at size = capacity, and the array is ready for it when it is nearly full. With minimum capacity 4 use:
 
 ```text
-Φ(size, cap) = 2·size − cap          if size ≥ cap/2     (the array is at least half full)
-Φ(size, cap) = cap/2 − size          if size < cap/2     (below half full; matters for removals in Section 4)
+Φ(size, cap) = 2·size − cap        if size ≥ cap/2   (the array is at least half full)
+Φ(size, cap) = cap/2 − size        if size < cap/2   (below half full; used for removals in Part 3)
 ```
 
-This function is never negative, and it is 0 exactly when the array is half full. Φ(start) = Φ(0, 4) = 2. For **append**:
+It is never negative and is 0 exactly when the array is half full. At the start Φ(0, 4) = 4/2 − 0 = 2.
+
+**Look at it in numbers.** `java -cp out ArrayTrace potential`:
+
+| append m | actual cost | size, capacity before | Φ before | size, capacity after | Φ after | amortised = actual + Φ after − Φ before |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 0, 4 | 2 | 1, 4 | 1 | 0 |
+| 2 | 1 | 1, 4 | 1 | 2, 4 | 0 | 0 |
+| 3 | 1 | 2, 4 | 0 | 3, 4 | 2 | 3 |
+| 4 | 1 | 3, 4 | 2 | 4, 4 | 4 | 3 |
+| 5 | 5 | 4, 4 | 4 | 5, 8 | 2 | 3 |
+| 6 | 1 | 5, 8 | 2 | 6, 8 | 4 | 3 |
+| 7 | 1 | 6, 8 | 4 | 7, 8 | 6 | 3 |
+| 8 | 1 | 7, 8 | 6 | 8, 8 | 8 | 3 |
+| 9 | 9 | 8, 8 | 8 | 9, 16 | 2 | 3 |
+| 10 | 1 | 9, 16 | 2 | 10, 16 | 4 | 3 |
+| 11 | 1 | 10, 16 | 4 | 11, 16 | 6 | 3 |
+| 12 | 1 | 11, 16 | 6 | 12, 16 | 8 | 3 |
+| 13 | 1 | 12, 16 | 8 | 13, 16 | 10 | 3 |
+| 14 | 1 | 13, 16 | 10 | 14, 16 | 12 | 3 |
+| 15 | 1 | 14, 16 | 12 | 15, 16 | 14 | 3 |
+| 16 | 1 | 15, 16 | 14 | 16, 16 | 16 | 3 |
+| 17 | 17 | 16, 16 | 16 | 17, 32 | 2 | 3 |
+
+**What happened?** Φ rises by 2 on every cheap append and falls by about cap on the resize: from 16 to 2 at append 17, which pays for the copy of 16. The amortised cost is 0 or 3 in every row, and never more than 3.
+
+**The three cases, with letters.** For a general append:
 
 | Case | Actual cost | ΔΦ | Amortised cost |
 | --- | --- | --- | --- |
-| No resize, size ≥ cap/2 before | 1 | +2 (Φ rises by 2 per element in this band) | **3** |
-| No resize, size < cap/2 before | 1 | −1 (the array moves closer to half full) | **0** |
-| Resize: size = cap, copy cap elements, then write | cap + 1 | Φ before = 2·cap − cap = cap; after: size = cap + 1, cap' = 2cap, Φ = 2(cap+1) − 2cap = 2, so ΔΦ = 2 − cap | (cap + 1) + 2 − cap = **3** |
+| no resize, size ≥ cap/2 before | 1 | +2 (the band where Φ = 2·size − cap) | **3** |
+| no resize, size < cap/2 before | 1 | −1 (the array moves closer to half full) | **0** |
+| resize: size = cap, copy cap elements, then write | cap + 1 | Φ before = 2·cap − cap = cap; after: size = cap + 1 and capacity 2·cap, so Φ = 2(cap + 1) − 2·cap = 2; so ΔΦ = 2 − cap | (cap + 1) + 2 − cap = **3** |
 
-The resize case is the heart of the method: the potential **cap** stored by the cheap appends is released exactly when the copy of **cap** elements is paid. Every append has amortised cost at most 3. The script checks this for every one of three million random operations rather than only for the cases above: the largest amortised cost it ever sees is exactly 3.0 (the removal rows are in the next section).
+The third row is the heart of the method: the potential **cap** stored by the cheap appends is released exactly when a copy of **cap** elements has to be paid. The program also checked this for each of three million random operations (next part): the largest amortised cost it ever sees is exactly 3.0.
 
-The three methods agree: m appends cost at most 3m (+2). They differ in what they ask of you. **Aggregate** needs a clean total. **Accounting** needs you to say *who pays*, which is the right mindset for "this element pre-paid its own copy". **Potential** needs a function but handles mixed operation sequences mechanically, because each case is a local calculation; that is why it is the method of choice for the structure in the next section. For more worked amortised proofs see the chapter's [cost table of the foundation example](../../../../14_Mental_Models/09_Complexity_Intuition.md#dynamic-array--cost-table-the-foundation-example), which lists the cost of each of the first nine appends for the same idea with initial capacity 1.
+## 11. The three methods side by side
+
+| | Aggregate | Accounting | Potential |
+| --- | --- | --- | --- |
+| What you do | add up the whole sequence, divide by m | charge a fixed fee, keep credit on elements | define Φ, check each case locally |
+| Strength | shortest proof | says *who pays* | handles mixed operations mechanically |
+| Weakness | needs a clean total | messy with many kinds of operation | you must find a good Φ |
+| Result for append | total < 3m | fee 3, never negative | at most 3 per append |
+
+All three gave 3 for this array. That is not a law of nature: a different choice of fee or of Φ can give a different constant, and what the methods share is that each proves a bound on every sequence. For more worked amortised proofs see the chapter's [cost table of the foundation example](../../../../14_Mental_Models/09_Complexity_Intuition.md#dynamic-array--cost-table-the-foundation-example), which lists the cost of each of the first nine appends for the same idea with initial capacity 1.
+
+**In short:** *which* operation pays for the big copy? The cheap operations before it, which stored up exactly what is needed (coins on elements, or potential in the state).
 
 ---
 
@@ -148,7 +413,7 @@ The three methods agree: m appends cost at most 3m (+2). They differ in what the
 
 <details><summary>Answer</summary>
 
-The step "n appends each cost n" assumes **every** append is a full-array append. After a resize to capacity 2c, the next c − 1 appends are cheap, so full appends are rare: their sizes form 4, 8, 16, …, and their total is geometric (< 2n), not n · n. The amortised cost is O(1), not O(n). The student's bound is a valid upper bound on a *single* append and a very loose one on a sequence; amortised analysis exists to turn the first into the second.
+The step "n appends each cost n" assumes **every** append is a full-array append. After a resize to capacity 2c, the next c − 1 appends are cheap (section 2: after the copy at append 5 the next three are free), so full appends are rare: their sizes form 4, 8, 16, …, and their total is geometric (< 2n), not n · n. The amortised cost is O(1), not O(n). The student's bound is a valid upper bound on a *single* append and a very loose one on a sequence; amortised analysis exists to turn the first into the second.
 
 </details>
 
@@ -156,35 +421,71 @@ The step "n appends each cost n" assumes **every** append is a full-array append
 
 <details><summary>Answer</summary>
 
-Before: size = 8 = cap, so Φ = 2·8 − 8 = 8. The actual cost is 8 copies + 1 write = 9. After: cap' = 16, size = 9 ≥ 8 = cap'/2, so Φ = 2·9 − 16 = 2. Amortised cost = 9 + (2 − 8) = **3**. The potential 8 had been accumulated by the appends since the previous resize: right after it (size 5, capacity 8) Φ = 2·5 − 8 = 2, and each of the three cheap appends to sizes 6, 7 and 8 added 2, giving 2 + 6 = 8, which pays for the copy of 8 elements.
+Before: size = 8 = cap, so Φ = 2·8 − 8 = 8. The actual cost is 8 copies + 1 write = 9. After: cap′ = 16, size = 9 ≥ 8 = cap′/2, so Φ = 2·9 − 16 = 2. Amortised cost = 9 + (2 − 8) = **3**. This is row 9 of the table in section 10. The potential 8 had been accumulated by the appends since the previous resize: right after it (size 5, capacity 8) Φ = 2·5 − 8 = 2, and each of the three cheap appends to sizes 6, 7 and 8 added 2, giving 2 + 6 = 8, which pays for the copy of 8 elements.
 
 </details>
 
 ---
 
-## 4. Shrinking without thrashing
+# Part 3 — Shrinking, limits and testing
 
-Growth alone leaves a problem: a structure that held a million elements and now holds ten still owns a million slots. `ArrayList` accepts that (the capacity stayed at 244 after 190 removals above, until `trimToSize()`), because memory is usually cheaper than a rule that could cost time. If you do shrink, **the rule matters more than the idea.** The obvious rule mirrors the growth rule:
+## 12. Shrinking at half full: the array that copies itself forever
+
+**The situation.** A structure that held a million elements and now holds ten still owns a million slots. `ArrayList` accepts that (section 7: the capacity stayed at 244 after 190 removals) because memory is cheap. If you do want to give memory back, the rule you choose matters more than the idea. The obvious rule mirrors the growth rule:
 
 > **Naive rule:** after a removal, if the array is at most **half** full, allocate an array of half the capacity and copy the elements.
 
-Run an adversary against it. Fill the array to 4,096 elements (capacity 4,096), remove down to 2,048, then alternate `append` and `removeLast` 10,000 times each. The moment the size reaches 2,048 the naive rule shrinks to capacity 2,048: the array is now **exactly full**. The next `append` must grow it back to 4,096 (copy 2,048), the next `removeLast` shrinks it again (copy 2,048), and so on forever: **every single operation copies about 2,048 elements**. [`ShrinkMeasure.java`](../labs/lab1/ShrinkMeasure.java) counts it:
+**Before.** A small array of capacity 16 that was filled up and then emptied down to 8 elements. Under the naive rule the removal that leaves 8 elements shrinks it: capacity 8, size 8, **exactly full**.
 
-```text
-shrink at size <= cap/2: 20000 alternating operations cost 40960000 copies (2048.00 per op), cap=2048
-shrink at size <= cap/4: 20000 alternating operations cost 0 copies (0.00 per op), cap=4096
-random walk, cap/2: 1,000,000 operations cost 4032512 copies (4.033 per op)
-random walk, cap/4: 1,000,000 operations cost 0 copies (0.000 per op)
-```
+**Do it.** Now alternate `append` and `removeLast`. `java -cp out ArrayTrace thrash` prints the first table:
 
-The first two lines are the adversary: 2,048 copies per operation under the naive rule against none under the quarter rule. The last two lines show that it is not only an adversary's trick: a **random walk** that starts at the half-full boundary (append or remove with equal probability) copies about 4 elements per operation under the naive rule and nothing under the quarter rule. The naive rule leaves **no room between "just grown" and "about to shrink"**: right after a resize the array sits at a threshold for the opposite resize. This failure is called **thrashing**.
+| operation | size after | capacity after | copies in this operation | copies so far in the test |
+| --- | --- | --- | --- | --- |
+| append #1 | 9 | 16 | 8 | 8 |
+| removeLast #1 | 8 | 8 | 8 | 16 |
+| append #2 | 9 | 16 | 8 | 24 |
+| removeLast #2 | 8 | 8 | 8 | 32 |
+| append #3 | 9 | 16 | 8 | 40 |
+| removeLast #3 | 8 | 8 | 8 | 48 |
 
-**The fix is a gap.** Use two thresholds that are far apart: **grow by a factor of 2 when full; shrink to half the capacity when the size falls to a quarter of the capacity** (never below the minimum capacity of 4). Now look at what each resize leaves behind:
+**What happened?** The append finds the array full and doubles it (copy 8). The removal brings it to 8 elements in capacity 16, which is half full, so it shrinks it again (copy 8). Every single operation copies 8 elements, forever. In an array of capacity 4,096 filled down to 2,048, every operation copies 2,048.
 
-- After a **grow** from c to 2c the array holds c + 1 elements, a little over half of 2c. To trigger a shrink it must lose c/2 + 1 elements, to trigger another grow it must gain c − 1.
-- After a **shrink** from C to C/2 the array holds C/4 elements, **exactly half** of the new capacity C/2. To trigger a grow it must gain C/4, to trigger another shrink it must lose C/8.
+**The name.** This is **thrashing**: the structure spends all its time resizing.
 
-Either way, at least about **a quarter of the structure's size in cheap operations must happen between two resizes**, and each resize costs at most the current size. That is the intuition for O(1) amortised; the proof is the potential function of Section 3, whose second branch (`cap/2 − size` below half full) exists for exactly this purpose.
+**It is not only an adversary's trick.** `java -cp out ShrinkMeasure` prints four lines about this (the adversary: fill to 4,096, remove to 2,048, then alternate 10,000 times; and a random walk of one million operations that starts at the half-full boundary):
+
+| experiment | shrink at size ≤ cap/2 | shrink at size ≤ cap/4 |
+| --- | --- | --- |
+| 20,000 alternating operations | 40,960,000 copies (2,048 per operation) | 0 copies |
+| random walk, 1,000,000 operations | 4,032,512 copies (4.033 per operation) | 0 copies |
+
+**Why it happens.** The naive rule leaves **no room between "just grown" and "about to shrink"**: right after a resize the array sits exactly at a threshold for the opposite resize.
+
+## 13. The fix: a gap between the two thresholds
+
+**The idea.** Use two thresholds that are far apart: **grow by a factor of 2 when full; shrink to half the capacity when the size falls to a quarter of the capacity** (never below the minimum capacity 4).
+
+**Repeat the same experiment with the fix.** Same start (size 8, capacity 16), same alternation. The second table of `java -cp out ArrayTrace thrash`:
+
+| operation | size after | capacity after | copies in this operation | copies so far in the test |
+| --- | --- | --- | --- | --- |
+| append #1 | 9 | 16 | 0 | 0 |
+| removeLast #1 | 8 | 16 | 0 | 0 |
+| append #2 | 9 | 16 | 0 | 0 |
+| removeLast #2 | 8 | 16 | 0 | 0 |
+| append #3 | 9 | 16 | 0 | 0 |
+| removeLast #3 | 8 | 16 | 0 | 0 |
+
+No copy at all: the array of 16 would shrink only when the size falls to 4.
+
+**What each resize leaves behind.**
+
+| After… | The array holds | That is | To trigger the next grow it needs | To trigger the next shrink it needs |
+| --- | --- | --- | --- | --- |
+| a **grow** from c to 2c | c + 1 elements | a little over half of 2c | c − 1 more appends | to lose c/2 + 1 elements |
+| a **shrink** from C to C/2 | C/4 elements | exactly half of C/2 | C/4 more appends | to lose C/8 elements |
+
+Either way, about a quarter of the structure's size in cheap operations must happen between two resizes, and each resize costs at most the current size. That is the intuition for O(1) amortised.
 
 ```mermaid
 flowchart LR
@@ -195,24 +496,47 @@ flowchart LR
     S --> Mid
 ```
 
-**How to read this diagram.** The box on the left is the normal state; the two boxes on the right are the states **right after** a resize. Follow either arrow out of the normal state: it leads to a state that is about half full, which is **far from both thresholds** (full on one side, a quarter on the other). The thing to notice is the return arrow: from a half-full array the structure must absorb many operations before it can reach a threshold again, and that distance, about a quarter of the size, is what pays for the next copy.
+**How to read this diagram.** The box on the left is the normal state; the two boxes on the right are the states **right after** a resize. Follow either arrow out of the normal state: it leads to a state that is about half full, which is far from both thresholds (full on one side, a quarter on the other). The return arrows show that the structure must absorb many operations before it reaches a threshold again.
 
-**Potential function for removals.** With Φ as defined in Section 3, the remaining cases are:
+## 14. The proof for removals: the other half of the potential
+
+**The situation.** The potential Φ of section 10 has a second line for arrays below half full, and until now nothing used it. Here it is used.
+
+**Do it.** A full array of capacity 16, then 12 removals with the quarter rule. `java -cp out ArrayTrace removal`:
+
+| operation | actual cost | size, capacity before | Φ before | size, capacity after | Φ after | amortised |
+| --- | --- | --- | --- | --- | --- | --- |
+| removeLast #1 | 1 | 16, 16 | 16 | 15, 16 | 14 | -1 |
+| removeLast #2 | 1 | 15, 16 | 14 | 14, 16 | 12 | -1 |
+| removeLast #3 | 1 | 14, 16 | 12 | 13, 16 | 10 | -1 |
+| removeLast #4 | 1 | 13, 16 | 10 | 12, 16 | 8 | -1 |
+| removeLast #5 | 1 | 12, 16 | 8 | 11, 16 | 6 | -1 |
+| removeLast #6 | 1 | 11, 16 | 6 | 10, 16 | 4 | -1 |
+| removeLast #7 | 1 | 10, 16 | 4 | 9, 16 | 2 | -1 |
+| removeLast #8 | 1 | 9, 16 | 2 | 8, 16 | 0 | -1 |
+| removeLast #9 | 1 | 8, 16 | 0 | 7, 16 | 1 | 2 |
+| removeLast #10 | 1 | 7, 16 | 1 | 6, 16 | 2 | 2 |
+| removeLast #11 | 1 | 6, 16 | 2 | 5, 16 | 3 | 2 |
+| removeLast #12 | 5 (shrink: copy 4) | 5, 16 | 3 | 4, 8 | 0 | 2 |
+
+**What happened?** While the array is at least half full each removal lowers Φ by 2 (amortised −1). Below half full Φ = cap/2 − size, so each removal *raises* Φ by 1 and the amortised cost is 2. The shrink at size 4 costs 5 (copy 4, plus 1) and Φ falls from 3 to 0, so the amortised cost is 2 again.
+
+**The three removal cases, with letters.**
 
 | Case | Actual cost | ΔΦ | Amortised cost |
 | --- | --- | --- | --- |
 | `removeLast`, no shrink, size stays ≥ cap/2 | 1 | −2 | **−1** |
-| `removeLast`, no shrink, size drops below cap/2 (low band) | 1 | +1 | **2** |
-| `removeLast` with shrink: size before = cap/4 + 1, copy cap/4 elements | cap/4 + 1 | Φ before = cap/2 − (cap/4 + 1) = cap/4 − 1; after: cap' = cap/2, size = cap/4 = cap'/2, so Φ = 0; ΔΦ = −(cap/4 − 1) | (cap/4 + 1) − (cap/4 − 1) = **2** |
+| `removeLast`, no shrink, size drops below cap/2 | 1 | +1 | **2** |
+| `removeLast` with shrink: size before = cap/4 + 1, copy cap/4 | cap/4 + 1 | Φ before = cap/2 − (cap/4 + 1) = cap/4 − 1; after: cap′ = cap/2 and size = cap/4 = cap′/2, so Φ = 0; ΔΦ = −(cap/4 − 1) | (cap/4 + 1) − (cap/4 − 1) = **2** |
 
-With the three append rows from Section 3, **every operation has amortised cost at most 3**, Φ ≥ 0 always, and Φ(start) = 2, so m operations cost at most 3m + 2 in total, i.e. at most **2m + 2 element copies**. The script checks the table against every operation of a three-million-step sequence made of waves of growth and shrinking (so that each resize and each shrink occurs many times):
+Together with the three append rows of section 10, **every operation has amortised cost at most 3**, Φ is never negative, and Φ(start) = 2. By the telescoping sum m operations cost at most 3m + 2, that is at most **2m + 2 element copies**. `java -cp out ShrinkMeasure` checks the table for each operation of a three-million-step sequence of waves of growth and shrinking:
 
 ```text
 potential check over 3000000 operations: largest amortised cost 3.0, smallest -1.0, smallest phi 0.0
   actual total 4976608 <= 3*ops + phi(start) = 9000002, phi(start) = 2
 ```
 
-The largest amortised cost is exactly 3 and the smallest is exactly −1, as the table says, and Φ never goes below 0. The measured total, 4,976,608, is far below the bound 9,000,002, because the bound must hold for the worst sequence and a random one is kind. **This bound, copies ≤ 2 per operation, is the one the Lab 1 grader enforces.** The chapter [01b Arrays](../../../../02_Data_Structures/01b_Arrays/01_5w1h_why_this_chapter.md#why-halving-on-delete-needs-a-threshold) has a short statement of the same idea ("why halving on delete needs a threshold").
+The largest amortised cost is exactly 3, the smallest exactly −1, and Φ never goes below 0. The measured total is far below the bound because the bound must hold for the worst sequence and a random one is kind. **This bound, at most 2 copies per operation, is the one the Lab 1 grader enforces.** The chapter [01b Arrays](../../../../02_Data_Structures/01b_Arrays/01_5w1h_why_this_chapter.md#why-halving-on-delete-needs-a-threshold) has a short statement of the same idea ("why halving on delete needs a threshold").
 
 ---
 
@@ -222,7 +546,17 @@ The largest amortised cost is exactly 3 and the smallest is exactly −1, as the
 
 <details><summary>Answer</summary>
 
-The shrink copies t·C elements. Afterwards the array has capacity C/2 and holds t·C elements, so it takes C/2 − t·C = C(½ − t) appends to fill it; the grow then copies C/2 elements. To bring the size from C/2 + 1 back down to t·C the cycle needs C(½ − t) removals again. One cycle therefore copies (t + ½)·C elements in about 2C(½ − t) operations: **(t + ½) / (2(½ − t)) copies per operation**. For t = ¼ that is 0.75/0.5 = **1.5**; for t = 0.49 it is 0.99/0.02 = **49.5**; for t = ½ (the naive rule) the denominator is 0 and the cost per operation is unbounded in the model, and in the measurement of this section it was 2,048. The script [`shrink_threshold.py`](../labs/lab1/shrink_threshold.py) simulates the cycle and prints 1.54 and 49.48, in agreement. The lesson is quantitative: the **gap between the threshold and one half** is the denominator of the cost; a gap of 0.01 is a 49-fold penalty and a gap of ¼ costs only 1.5.
+The shrink copies t·C elements. Afterwards the array has capacity C/2 and holds t·C elements, so it takes C/2 − t·C = C(½ − t) appends to fill it; the grow then copies C/2 elements. To bring the size from C/2 + 1 back down to t·C the cycle needs C(½ − t) removals again. One cycle therefore copies (t + ½)·C elements in about 2C(½ − t) operations: **(t + ½) / (2(½ − t)) copies per operation**. For t = ¼ that is 0.75/0.5 = **1.5**; for t = 0.49 it is 0.99/0.02 = **49.5**; for t = ½ (the naive rule) the denominator is 0. `python shrink_threshold.py` simulates the cycle:
+
+| threshold t | copies per operation (simulated) | predicted (t + ½)/(2(½ − t)) |
+| --- | --- | --- |
+| 0.125 | 0.85 | 0.83 |
+| 0.250 | 1.54 | 1.50 |
+| 0.400 | 4.60 | 4.50 |
+| 0.450 | 9.69 | 9.50 |
+| 0.490 | 49.48 | 49.50 |
+
+The lesson is quantitative: the **gap between the threshold and one half** is the denominator of the cost; a gap of 0.01 is a 49-fold penalty and a gap of ¼ costs only 1.5.
 
 </details>
 
@@ -238,59 +572,74 @@ The shrink condition is size ≤ cap/4 = 16, so **one removal** (size 17 → 16)
 
 <details><summary>Answer</summary>
 
-On the way down the structure halves its capacity each time the size reaches a quarter of it, from about 2²⁰ slots to 256 through 12 shrinks, copying at most 2²⁰/4 + 2²⁰/8 + … < 2²⁰/2 ≈ 524,000 elements in total, once per hour; on the way up it doubles 12 times for about 10⁶ copies (less than 2 × 10⁶). Both are negligible per job over an hour and the amortised bound guarantees it. Whether to shrink is a **memory** decision, not a time decision: holding a million slots through the quiet hour costs 4 MB for an `int[]` (about 4 to 8 MB of references for an object array, depending on the JVM) for nothing. If the memory is wanted elsewhere, shrink; if the pattern repeats and memory is plentiful, never shrinking saves the copies and the garbage-collection work of reallocation. A middle course is to shrink only when the size has stayed low for some time.
+On the way down the structure halves its capacity each time the size reaches a quarter of it, from about 2²⁰ slots to 256 through 12 shrinks, copying at most 2²⁰/4 + 2²⁰/8 + … < 2²⁰/2 ≈ 524,000 elements in total, once per hour; on the way up it doubles 12 times for about 10⁶ copies (less than 2 × 10⁶). Both are negligible per job over an hour, and the amortised bound guarantees it. (These figures are derived by hand and **not run here**.) Whether to shrink is a **memory** decision, not a time decision: holding a million slots through the quiet hour costs 4 MB for an `int[]` (4 to 8 MB of references for an object array, depending on the JVM) for nothing. If the memory is wanted elsewhere, shrink; if the pattern repeats and memory is plentiful, never shrinking saves the copies and the garbage-collection work of reallocation. A middle course is to shrink only when the size has stayed low for some time.
 
 </details>
 
 ---
 
-## 5. What an amortised bound promises, and what it does not
+## 15. What an amortised bound promises, and what it does not
 
-**It is a guarantee about sequences.** For every sequence of m operations from the empty structure the total cost is O(m). That is stronger than an average-case claim, which would need a probability distribution over the inputs: *amortised analysis has no probability in it.* An adversary who picks the worst possible sequence still gets only the bound (the grader's thrash test is an adversary of exactly this kind). In L04 you will meet **expected** cost, which does rest on randomness, and it is important not to confuse the two.
+**It is a guarantee about sequences.** For every sequence of m operations from the empty structure the total cost is O(m). That is stronger than an average-case claim, which needs a probability distribution over the inputs: *amortised analysis has no probability in it.* An adversary who picks the worst sequence still only gets the bound (the grader's thrash test is an adversary of this kind). In L04 you meet **expected** cost, which does rest on randomness; do not confuse the two.
 
-**It is not a guarantee about a single operation.** One `append` into a full array of size n still copies n elements. With a factor of 2 and n = 10⁶ the biggest single append in the experiment of Section 2 copied 524,288 elements (for `+1` the worst was 999,999, for `×1.5` 699,913). For a batch job that cost vanishes in the total. For a service with a latency budget, such as a trading system or the frame loop of a game, one append that stalls for half a million copies is a **latency spike**, and a mean-latency chart will hide it. Three remedies, in order of use:
+**It is not a guarantee about a single operation.** One `append` into a full array of size n still copies n elements. `java -cp out GrowthMeasure` prints, after the table of section 4, the largest single append for n = 1,000,000:
 
-1. **Pre-size when you know n:** `new ArrayList<>(n)` or `ensureCapacity(n)` allocates once, and no append triggers a copy while the size stays within the reservation. This is the most common fix and costs nothing.
-2. **Do not expect the factor to remove the spike.** The largest single copy is about the size at the last resize whatever the rule: 524,288 for a factor of 2, 699,913 for 1.5 and 999,999 for `+1` in the experiment above. What helps is **chunked storage**, an array of fixed-size blocks, where growing copies only the small array of block references and never the elements, at the price of two memory lookups per index (this layout is **not verified here**).
-3. **De-amortise:** allocate the new array early and copy a few elements with *every* append, so that no single operation copies more than a constant number of elements. The structure becomes worst-case O(1) per append at the price of more complicated code; this technique is used in real-time systems and is **not verified here**.
+| rule | copies in the worst single append |
+| --- | --- |
+| +1 | 999,999 |
+| +16 | 999,988 |
+| +1024 | 999,428 |
+| ×1.5 | 699,913 |
+| ×2 | 524,288 |
+| ×4 | 262,144 |
 
-**It assumes the structure is used sequentially from a known state.** If the same expensive state can be *reused* (a persistent structure, or a snapshot that is resized again and again from the same full array), the adversary can repeat the expensive operation as often as they like without paying for the cheap ones that built the credit, and the amortised bound no longer applies. This is why persistent structures need different techniques.
+For a batch job that cost vanishes in the total. For a service with a latency budget, such as a trading system or the frame loop of a game, one append that stalls for half a million copies is a **latency spike**, and a chart of the mean latency hides it. Three remedies, in order of use:
 
-The same style of argument returns later: L04 uses it for hash tables that double when the load grows, and wherever "usually cheap, sometimes expensive" occurs. When you meet it, ask the three questions of this lecture: **what is the expensive event, how often can it occur, and what did the cheap operations store up that pays for it?**
+1. **Pre-size when you know n:** `new ArrayList<>(n)` or `ensureCapacity(n)` allocates once, and no append copies while the size stays within the reservation. It costs nothing.
+2. **Do not expect the factor to remove the spike.** The largest single copy is about the size at the last resize, whatever the rule (table above). What helps is **chunked storage**, an array of fixed-size blocks, where growing copies only the small array of block references and never the elements, at the price of two memory lookups per index (this layout is **not verified here**).
+3. **De-amortise:** allocate the new array early and copy a few elements with *every* append, so that no single operation copies more than a constant number. The structure becomes worst-case O(1) per append with more complicated code; used in real-time systems and **not verified here**.
 
-## 6. Invariants, and how to test a dynamic array
+**It assumes the structure is used sequentially from a known state.** If the same expensive state can be *reused* (a persistent structure, or a snapshot resized again and again from the same full array), an adversary can repeat the expensive operation as often as they like without paying for the cheap ones that built the credit, and the amortised bound no longer applies. This is why persistent structures need different techniques.
 
-Write the facts that must hold whenever an operation is **not** in the middle of running; each operation may break them inside its body but must restore them before it returns. For the array of Lab 1:
+The same argument returns later: L04 uses it for hash tables that double when the load grows. When you meet it, ask the three questions of this lecture: **what is the expensive event, how often can it occur, and what did the cheap operations store up that pays for it?**
+
+## 16. Invariants, and how to test a dynamic array
+
+**The situation.** You have to write the array of Lab 1, and you want to know when it is correct. Write the facts that must hold whenever an operation is **not** in the middle of running; each operation may break them inside its body but must restore them before it returns. For the array of Lab 1:
 
 1. `capacity` is at least 4 and equals 4 times a power of two (the array starts at 4 and only doubles or halves);
 2. `0 ≤ size ≤ capacity`;
 3. `capacity == 4` or `size > capacity / 4` (the quarter rule has had its chance to run);
-4. the slots `0 … size − 1` hold the elements in order; slots from `size` upward have no meaning.
+4. slots `0 … size − 1` hold the elements in order; slots from `size` upward have no meaning.
 
-A resize preserves (4) because it copies **exactly `size` elements** into the first slots of the new array, and it re-establishes (3) because after a grow the array is a little over half full and after a shrink exactly half full (the diagram of Section 4). The proof of the amortised bound used (1) to (3): the potential Φ is non-negative only because the size stays between a quarter and the whole of the capacity.
+**Why a resize keeps them.** A resize preserves (4) because it copies **exactly `size` elements** into the first slots of the new array, and it re-establishes (3) because after a grow the array is a little over half full and after a shrink exactly half full (the table of section 13). The proof of the amortised bound used (1) to (3): Φ is non-negative only because the size stays between a quarter and the whole of the capacity.
 
-The lecture's measurements are *models*: the counting classes in `GrowthMeasure` and `ShrinkMeasure` track only capacity, size and a copy counter. The Lab 1 grader checks the real implementation with the same two ingredients: it asserts the invariants (2) and (3) after **every** step of a 200,000-operation random run (so the first violation is reported with its step number) and compares the contents with `java.util.ArrayList`; and it reads the copy count from the counting class `Mem`, which is how the bound "at most 2 copies per operation" is enforced without any clock. The random run is shaped in **waves** of mostly-appends and mostly-removals, because a plain 50/50 random sequence is a random walk that never leaves the neighbourhood of its start, never reaches a threshold and so never executes the resize code (the 0 copies of the random walk in Section 4 show this). Directed tests cover the rest: the exact capacity sequence 4, 8, 16, …, a removal from an empty array, an index of −1 and of `size`, and the alternation at the shrink boundaries.
+**How the lab checks it.** The models in `GrowthMeasure` and `ShrinkMeasure` track only capacity, size and a copy counter. The Lab 1 grader checks the real implementation with the same two ingredients: it asserts invariants (2) and (3) after **every** step of a 200,000-operation random run (the first violation is reported with its step number) and compares the contents with `java.util.ArrayList`; and it reads the copy count from the counting class `Mem`, which is how "at most 2 copies per operation" is enforced without a clock.
 
-## 7. What goes wrong in practice
+**Why the random run comes in waves.** A plain 50/50 random sequence is a random walk that never leaves the neighbourhood of its start, never reaches a threshold and so never executes the resize code (the 0 copies of the random walk in section 12 show this). So the run is shaped in **waves** of mostly-appends and mostly-removals. Directed tests cover the rest: the exact capacity sequence 4, 8, 16, …, a removal from an empty array, an index of −1 and of `size`, and the alternation at the shrink boundaries.
+
+## 17. What goes wrong in practice
 
 | Symptom | Cause | How to find it | Fix |
 | --- | --- | --- | --- |
-| Appending n items takes quadratic time | The capacity grows by a constant (`+1`, `+1024`) | Count copies for n and 10n: a factor of 100 means quadratic | Multiply the capacity by a factor g > 1 |
+| Appending n items takes quadratic time | The capacity grows by a constant (+1, +1024) | Count copies for n and 10n: a factor of 100 means quadratic | Multiply the capacity by a factor g > 1 |
 | Memory use never goes down after a spike | No shrink rule (the `ArrayList` default) | Compare capacity with size after the load drops | `trimToSize()`, or a shrink rule with a gap |
 | CPU spikes in a loop of appends and removals near one size | Grow and shrink thresholds adjacent (shrink at half) | Count copies per operation on an alternating sequence | Shrink to half at a quarter |
 | A latency spike once in a while on an otherwise fast path | One resize of a large array | Plot the maximum, not the mean, latency per call | Pre-size, chunk the storage, or de-amortise |
 | Stale data after an append | Code kept a reference to the old backing array, which was replaced when the array grew | Check whether any code keeps the backing array | Never hold the backing array; go through the container |
 | An amortised bound "proved" by showing one cheap case | Only the cheap path was analysed | Check that every case of the potential table is present | Do all cases: no resize, resize, shrink, no shrink |
 
-## 8. Summary
+## 18. The lecture on one page
 
-- A dynamic array owns a **capacity** and a **size**; `append` is a write unless the array is full, when it allocates a bigger array and **copies every element**.
-- Growing by a **constant** k costs about n²/(2k) copies for n appends; growing by a **factor g > 1** costs less than n · g/(g − 1) copies, so append is amortised O(1). Doubling costs less than 2n. The factor trades copies against unused memory.
-- **Amortised cost** is a worst-case bound on sequences, with no probability in it. Prove it with the **aggregate** method (sum the sequence), the **accounting** method (every append pays 3: 1 for itself and 2 stored for a future copy) or the **potential** method (amortised = actual + ΔΦ; the Φ of this lecture gives at most 3 for append and at most 2 for removal).
-- **Shrinking** must leave a gap between the thresholds: halve the capacity when the size reaches a **quarter**, so that the array is left half full. Shrinking at half full thrashes: 2,048 copies per operation against 0 in the measurement.
-- An amortised bound says nothing about **one** operation: pre-size, chunk the storage or de-amortise if a single resize is too slow.
+- **The array.** A dynamic array owns a **capacity** and a **size**; `append` is a write unless the array is full, when it allocates a bigger array and **copies every element**.
+- **Growth.** Growing by a constant k costs about n²/(2k) copies for n appends. Growing by a factor g > 1 costs less than n · g/(g − 1). Doubling costs less than 2n. The factor trades copies against unused memory.
+- **Amortised cost** is a worst-case bound on sequences, with no probability in it. Aggregate: sum the sequence (total < 3m). Accounting: fee 3, two coins stored on the new element, the balance never negative. Potential: amortised = actual + ΔΦ, at most 3 for append and at most 2 for removal.
+- **Shrinking** needs a gap: halve the capacity when the size reaches a **quarter**, so the array is left half full. Shrinking at half full thrashes: 2,048 copies per operation against 0 in the measurement.
+- **One operation** can still be slow: pre-size, chunk the storage or de-amortise if a single resize is too slow.
 
-**Next:** L03 takes the other end of the design space: structures where inserting or removing at the **front** is as cheap as at the back. You will compare the circular buffer, which is the dynamic array of this lecture with wrap-around indices (Lab 1's graded task), against linked lists, with counted costs.
+**Can you explain it?** Close the page and tell somebody, or the wall: (1) draw an array of capacity 4 after each of the first six appends, and say when it is copied; (2) why does adding 100 slots each time give a quadratic total? (3) what does the savings account hold right after a resize, and why does a fee of 2 fail? (4) why does shrinking at half full copy on every operation, and what does the quarter rule change? (5) what does "amortised O(1)" not tell you? If you get stuck on one, go back to that section. If not, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the array part.
+
+**Next:** [L03](L03_Linked_Lists_Stacks_Queues_Deques.md) takes the other end of the design space: structures where inserting or removing at the **front** is as cheap as at the back. You compare the circular buffer, which is the dynamic array of this lecture with wrap-around indices (Lab 1's graded task), against linked lists, with counted costs.
 
 ## Reading
 

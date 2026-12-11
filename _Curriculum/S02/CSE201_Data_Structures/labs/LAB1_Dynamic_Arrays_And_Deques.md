@@ -27,7 +27,7 @@ javac -encoding UTF-8 *.java                  # compiles the starter too (its me
 
 ## Step 1 — Predict, then run: what does a growth rule cost?
 
-Before running anything, write down on paper your prediction for these three numbers, using the derivations of L02 Section 2:
+Before running anything, write down on paper your prediction for these three numbers, using the derivations of L02 sections 5 and 6:
 
 1. The number of element copies for **1,000 appends** when the capacity starts at 4 and **doubles** when full.
 2. The same for a rule that **adds 16** slots when full, at **10,000** appends.
@@ -346,8 +346,8 @@ class CircularDeque {
 1. In Step 1, `x1.5` has fewer copies per append at n = 10⁶ (2.10) than at n = 10⁵ (2.77). Is that a contradiction of "amortised O(1)"? What does the position of n relative to the last resize do?
 2. The grader's random run uses *waves* of mostly-appends and mostly-removals. Describe in two sentences what would be missed by a run in which each operation is an append or a removal with probability ½.
 3. Your `CircularDeque` needs `+ capacity` in `addFirst`. Name one way to avoid it without changing the capacity rule (hint: L03, Challenge 5).
-4. Both structures can still have a **single slow operation**. How many elements does the worst single `append` copy after 100,000 appends in the reference solution (use `Mem.copies()` before and after one call), and what are two ways to avoid the spike (L02, Section 5)?
-5. A linked queue allocates one node per element and the circular buffer does not. In what workload would you still choose the linked queue? (L03, Section 7.)
+4. Both structures can still have a **single slow operation**. How many elements does the worst single `append` copy after 100,000 appends in the reference solution (use `Mem.copies()` before and after one call), and what are two ways to avoid the spike (L02, Section 15)?
+5. A linked queue allocates one node per element and the circular buffer does not. In what workload would you still choose the linked queue? (L03, Section 15.)
 
 ## Clean-up
 

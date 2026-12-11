@@ -1,100 +1,208 @@
-> **Navigation**: [← B2-ADS syllabus](../README.md) · Week 1 · Exercises: [Sheet 1](../exercises/SHEET1_Analysis_And_Sequences.md) · Scripts: [`../labs/lab1/`](../labs/lab1/)
+> **Navigation**: [← B2-ADS syllabus](../README.md) · Week 1 · Exercises: [Sheet 1](../exercises/SHEET1_Analysis_And_Sequences.md) · Scripts: [`../labs/lab1/`](../labs/lab1/) · Next: [L02](L02_Dynamic_Arrays_And_Amortised_Analysis.md)
 
 # L01 — Analysing Algorithms: the RAM Model, Landau Notation, Recurrences
 
 | | |
 | --- | --- |
-| **Learning outcomes** | After this lecture you can (1) count the operations an algorithm performs and state the count as a function of the input size; (2) say what best, worst and average case mean and compute all three for linear search and insertion sort; (3) state the definitions of O, Ω, Θ, o and ω and prove simple claims directly from them; (4) write the recurrence of a divide-and-conquer algorithm, draw its recursion tree and derive the master theorem from the tree; (5) solve a recurrence by unrolling or by substitution and check the answer by induction. |
-| **Prerequisites** | B1-PROG (you can write and run a loop and a recursive function); B1-DISC (sums, logarithms, proof by induction) |
+| **What you can do afterwards** | (1) count the steps of a loop by writing down the value of every variable after each line, and state the count as a function of the input size n; (2) say what best, worst and average case mean, and compute all three for linear search and insertion sort; (3) read the definitions of O, Ω, Θ, o and ω aloud in plain words, and prove simple claims directly from them; (4) write the recurrence of a divide-and-conquer algorithm, unroll it with real numbers, draw its recursion tree and derive the master theorem from the tree; (5) solve a recurrence by unrolling or by substitution and check the answer by induction |
+| **You need** | B1-PROG (you can write and run a loop and a recursive function); B1-DISC (sums, logarithms, proof by induction) |
 | **Reading** | algs4 §1.4 *Analysis of Algorithms*; Erickson Ch 1 *Recursion* |
-| **Time** | 2 hours lecture, 4 hours reading and exercises |
-| **Verified on** | Windows 11, JDK 1.8.0_211, Python 3.13.14. Every output below was produced by the scripts in [`../labs/lab1/`](../labs/lab1/) (`l01_count_ops.py`, `l01_recurrences.py`). |
+| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–8 (counting), Part 2 is sections 9–16 (growth and notation), Part 3 is sections 17–22 (recurrences) |
+| **Verified on** | Windows 11, JDK 1.8.0_211, Python 3.13.14. Every table and number below is printed by [`l01_count_ops.py`](../labs/lab1/l01_count_ops.py) or [`l01_recurrences.py`](../labs/lab1/l01_recurrences.py) in [`../labs/lab1/`](../labs/lab1/); the command to repeat it is named in each section. Run the commands from inside that folder. |
+
+**The whole lecture in a few sentences.** You cannot compare two programs by timing them, because the time depends on the machine. So you count steps instead: a count belongs to the algorithm and not to the laptop. The count depends on the input, which gives three questions (best, worst, average). To talk about how a count grows without drowning in details, you use O, Ω and Θ, which are three ways of saying "at most", "at least" and "about the same as". For recursive algorithms the count is a recurrence, and the recursion tree turns every recurrence into a sum you can read off, level by level.
 
 ---
 
-## 1. The problem: how do you compare two algorithms without a stopwatch?
+# Part 1 — Counting steps
 
-Two people write a program that finds a value in a list. One of them runs it on a laptop and gets 3 milliseconds; the other runs it on a server and gets 1 millisecond. Which program is better? The measurement cannot say. It depends on the processor, on what else was running, on whether the Java virtual machine had warmed up, on the particular list that was used, and on the list's size. You would need to repeat the experiment for every machine and every input, and the answer would still say nothing about what happens when the list is ten times longer.
+## 1. Two stopwatches
 
-What an algorithm designer needs is a statement that is **independent of the machine** and that **predicts how the cost grows with the input size**. The way to get it is to stop measuring time and start counting a quantity the algorithm itself determines: the number of basic steps it performs. A count does not change when you change the laptop. It can be derived on paper before the program exists, it can be checked by running the program with a counter, and it can be compared across algorithms.
+**The situation.** Two people each write a program that finds a value in a list. One runs hers on a laptop and gets 3 milliseconds. The other runs his on a server and gets 1 millisecond. (These two numbers are made up; they stand for any two timings.) Which program is better?
 
-This course uses that approach for the whole term. In every lab the grader counts element copies, comparisons, probes or rotations and never reads a clock; every claim in this lecture is backed by a count printed by a script. To make counting precise you need three things: an agreed definition of "one basic step" (Section 2), a way to talk about the count while ignoring details that do not matter (Sections 4 and 5), and tools for the counts of recursive algorithms (Sections 6 to 8).
+**Before.** You have two numbers and you want an answer. The numbers cannot give it, and here is why. Each time depends on:
+
+| What the time depends on | Why it spoils the comparison |
+| --- | --- |
+| the machine | a server and a laptop run at different speeds |
+| what else was running | another program may have used the processor |
+| warm-up (in Java) | the first run is slower than later runs |
+| the particular list | one list may have the value at the front, another at the back |
+| the length of the list | nobody measured what happens with ten times as many values |
+
+**What to do instead.** Do not measure time. Count a quantity that the *algorithm* decides, namely how many basic steps it performs. A count has three properties a stopwatch lacks:
+
+1. It does not change when you change the laptop.
+2. You can work it out on paper before the program exists.
+3. You can check it by running the program with a counter in it.
+
+**The name.** What you get is the **cost** of an algorithm as a function of the **input size n**.
+
+**What people mix up.** A count does not say how many seconds the program takes. It says *how the work grows* when n grows. To get seconds you still measure once on your machine; that gives the size of one step, and the count says how many steps there will be. The rest of the course follows this rule: in every lab the grader counts copies, comparisons, probes or rotations and never reads a clock.
+
+To make counting exact we need an agreed meaning of "one step" (section 2), practice in counting (sections 3 to 8), a way to talk about growth (sections 9 to 16) and a way to count recursive algorithms (sections 17 to 22).
 
 ## 2. The RAM model: what counts as one step
 
-The standard abstract machine is the **RAM** (random-access machine). Its rules are deliberately simple:
+**The situation.** Look at one line of a program: `total = total + a[i]`. How many steps is that: one? Three (read `total`, read `a[i]`, write `total`)? It depends on whom you ask, and that is the problem.
 
-- Memory is an array of cells; **reading or writing one cell takes one step**, wherever the cell is.
-- Each cell holds one **word** (think 64 bits). Arithmetic and comparison on words, assignment, and a jump or branch each take **one step**.
-- A word is large enough to hold the input size and an index into the input (about log₂ n bits), so indexing `a[i]` is one step. Numbers that do *not* fit in a word, such as a 10,000-digit integer, are not covered by the one-step rule.
-- Instructions run one after another; there is no parallelism.
+**The agreement.** Computer scientists use an imaginary machine, the **RAM** (random-access machine), with simple rules:
 
-The **running time** of an algorithm on an input is the number of steps the RAM takes. Counting every machine instruction is tedious, and different compilers produce different instruction counts for the same source, so we count **a representative operation**: usually comparisons between elements, or array reads and writes, or element copies. That is legitimate whenever the total number of steps is at most a constant times the number of representative operations, which is true for every algorithm in this course.
+- Memory is a long row of cells. **Reading or writing one cell takes one step**, wherever the cell is.
+- Each cell holds one **word** (think of 64 bits). One arithmetic operation, one comparison, one assignment and one jump each take one step.
+- A word is big enough to hold the input size n and an index into the input. Therefore `a[i]` is one step. (Numbers that do not fit in a word, such as an integer with 10,000 digits, are not covered by this rule.)
+- Instructions run one after another. Nothing runs in parallel.
 
-The model is a lie in three useful ways, and you should know which:
+**Counting a representative operation.** Counting every instruction is tedious, and two compilers give two different instruction counts for the same program. So we count **one kind of operation that the algorithm cannot do without**: usually comparisons of elements, or reads and writes of array cells, or copies of elements. This is fair whenever the total number of steps is at most a fixed multiple of the count of that operation. That holds for every algorithm in this course.
 
-| What the RAM says | What real machines do | When it matters |
+**Where the model is wrong.** The RAM is a simplification, and you should know in which three ways:
+
+| What the RAM says | What a real machine does | When it matters |
 | --- | --- | --- |
-| Every memory access costs one step | A cache hit costs about a nanosecond, a main-memory access about a hundred times more | Scanning an array is much faster than chasing pointers through a linked list, although both are "O(n)". L03 returns to this. |
-| Arithmetic on words costs one step | True for 64-bit values; false for big numbers | Cryptography, factorial tables, anything with huge integers |
-| One processor | Many cores, vector units | Parallel algorithms are outside this course |
+| every memory access costs one step | a value that is already in the processor's cache is much faster to read than one in main memory | scanning an array is faster than following pointers through a linked list, although both take the same number of steps (L03 returns to this) |
+| arithmetic on words costs one step | true for 64-bit values, false for very large numbers | cryptography, anything with huge integers |
+| one processor | many cores | parallel algorithms are outside this course |
 
-Despite this, the RAM predicts the *shape* of real running times well, which is why every algorithms course uses it. The way to keep yourself honest is the rule from the course introduction: **the count tells you how the cost grows; a measurement on the real machine tells you the constant.** Use the first to choose an algorithm and the second to tune it.
+The size of the cache effect depends on the machine and is **not measured here**.
 
-## 3. Counting operations
+**In short:** the RAM gives every basic operation the price 1; the count tells you how the cost grows, and a measurement on your machine tells you the size of one step.
 
-Start with the smallest nontrivial case and count by running code. [`l01_count_ops.py`](../labs/lab1/l01_count_ops.py) counts the innermost statement of three loop shapes:
+## 3. Counting a loop: write down every variable
 
-```text
-1. innermost-statement counts
-     n one loop    pairs i<j  n loops x log
-     8        8           28             24
-    64       64         2016            384
-   512      512       130816           4608
+**The situation.** You have a loop and you want to know how many times its body runs. The safe way is to do what the computer does: go line by line and write down the value of every variable after each line. We take the smallest loop first and n = 4.
+
+```python
+count = 0
+for i in range(n):
+    count += 1        # this stands for work()
 ```
 
-The three shapes are a single loop `for i in range(n)`; a double loop over pairs `i < j`; and a loop over `i` containing a loop whose index doubles (`j = 1, 2, 4, ...` until `j >= n`). Read the table by multiplying n by 8 each time:
+**Do it.** `python l01_count_ops.py loop1` prints what the computer does:
 
-- **One loop:** 8, 64, 512. The count is exactly n. Multiplying n by 8 multiplies the count by 8.
-- **Pairs:** 28, 2016, 130816. The count is n(n−1)/2: for n = 8, 8·7/2 = 28. Multiplying n by 8 multiplies the count by about 64. The reason is a sum, not a guess: the outer index `i` has n−1−i partners, so the total is (n−1) + (n−2) + … + 0. Pair the first term with the last, the second with the second to last, and each pair sums to n−1; there are n/2 pairs; hence n(n−1)/2. The count is *not* n², and it is also not "about n" — it is a quadratic with a leading coefficient of ½.
-- **Doubling loop:** 24, 384, 4608. The inner loop runs ⌈log₂ n⌉ times (for n = 8 it sees `j` = 1, 2, 4, so 3 rounds; 8 · 3 = 24), and it is executed n times. The count is n⌈log₂ n⌉.
+| after line | i | count |
+| --- | --- | --- |
+| count = 0 | - | 0 |
+| for i in range(4): work()  (round 1) | 0 | 1 |
+| for i in range(4): work()  (round 2) | 1 | 2 |
+| for i in range(4): work()  (round 3) | 2 | 3 |
+| for i in range(4): work()  (round 4) | 3 | 4 |
 
-The general method is the one in the chapter [14_Mental_Models/09 — "How many times does each line run?"](../../../../14_Mental_Models/09_Complexity_Intuition.md#the-how-many-times-does-each-line-run-method): label each line with the number of times it executes, multiply the counts of nested loops, add the counts of consecutive blocks, and watch for inner loops whose range depends on the outer variable (the pairs loop above), which turn a product into a sum. Read that section after this lecture; its three worked loop examples match what you just counted.
+**What happened?** The body ran once for each value of `i`, which are 0, 1, 2, 3. That is four rounds, and so the count is exactly n. If n were 8 the count would be 8; the count is a function of n, and here the function is `f(n) = n`.
 
-## 4. Best, worst and average case
+**Why it matters.** This tiny table is the method for everything that follows. Whenever a loop confuses you, make a table with one row per round and one column per variable, for a small n such as 4. A pattern appears in the table before you need any formula.
 
-The count of an algorithm usually depends on **which input** of size n it receives, not only on n. Three functions of n summarise this, and mixing them up is the most common mistake in the topic.
+## 4. Counting two nested loops: the pairs
 
-- The **worst case** T_worst(n) is the largest count over all inputs of size n. It is a guarantee: no input is slower.
-- The **best case** T_best(n) is the smallest count over all inputs of size n. It is rarely useful as a promise, but it shows what the algorithm is capable of.
-- The **average case** T_avg(n) is the expected count when the input is drawn from a stated probability distribution. Without a distribution the phrase has no meaning.
+**The situation.** Now a loop inside a loop, where the inner loop starts after the outer index:
 
-Take **linear search**, which scans a list from the left until it finds the key. Count comparisons of the key with an element, in the script's run:
-
-```text
-2. linear search over all n possible positions (key present at each position once)
-n=10    best=1 worst=10  average over positions=5.5  (formula (n+1)/2 = 5.5)  miss=10
-n=100   best=1 worst=100  average over positions=50.5  (formula (n+1)/2 = 50.5)  miss=100
-n=1000  best=1 worst=1000  average over positions=500.5  (formula (n+1)/2 = 500.5)  miss=1000
+```python
+for i in range(n):
+    for j in range(i + 1, n):
+        work()
 ```
 
-The best case is 1 (the key is first). The worst case is n, reached both when the key is last and when it is absent (`miss=n`). For the average, the distribution is part of the claim: **assuming the key is present and every position is equally likely**, the expected number of comparisons is (1 + 2 + … + n)/n = (n+1)/2. If the key is usually absent, the average is close to n instead. The formula is only as good as the assumption.
+For each `i` the inner loop looks at the partners `j` that come after it. We trace n = 4. `python l01_count_ops.py pairs`:
 
-Take **insertion sort**, which keeps a sorted prefix and inserts each next element by moving larger elements one place right. The number of comparisons depends strongly on the input:
+| i | j | count after work() |
+| --- | --- | --- |
+| 0 | 1 | 1 |
+| 0 | 2 | 2 |
+| 0 | 3 | 3 |
+| 1 | 2 | 4 |
+| 1 | 3 | 5 |
+| 2 | 3 | 6 |
+| 3 | (none: range(4, 4) is empty) | 6 |
 
-```text
-3. insertion sort comparisons for three kinds of input
-     n       sorted     reversed random avg(20)       n(n-1)/2        n^2/4
-   100           99         4950           2569           4950         2500
-   400          399        79800          40404          79800        40000
-  1600         1599      1279200         638769        1279200       640000
+**What happened?** For `i = 0` there are three partners, for `i = 1` two, for `i = 2` one, for `i = 3` none. The count is 3 + 2 + 1 + 0 = 6.
+
+**Why there is a formula.** The same sum for any n is (n − 1) + (n − 2) + … + 1 + 0. Write it twice, once forwards and once backwards, and add the columns:
+
+| | first | second | … | last |
+| --- | --- | --- | --- | --- |
+| forwards | n − 1 | n − 2 | … | 0 |
+| backwards | 0 | 1 | … | n − 1 |
+| sum of the column | n − 1 | n − 1 | … | n − 1 |
+
+There are n columns, each with the sum n − 1, so twice the count is n(n − 1), and the count is **n(n − 1)/2**. For n = 4 that is 4 · 3/2 = 6, as the table says.
+
+**What people mix up.** The count is not "about n" and not "n²". It is n(n − 1)/2, which is half of n² minus half of n. When n doubles, the count roughly quadruples (section 9 shows this in numbers).
+
+**Two more loops that look alike.** If the inner loop starts at `i` instead of `i + 1`, the pair (i, i) is also counted, which adds n. `python l01_count_ops.py nested` prints `36` for n = 8, against `28` for the pairs loop; the formula is n(n + 1)/2 = 36.
+
+## 5. Counting a loop that doubles
+
+**The situation.** An inner loop where the index doubles every round:
+
+```python
+for i in range(n):
+    j = 1
+    while j < n:
+        work()
+        j = j * 2
 ```
 
-- **Best case (already sorted): n − 1 comparisons.** Each new element is compared once with its left neighbour and stays.
-- **Worst case (reverse sorted): n(n−1)/2 comparisons.** Each element is compared with, and moved past, every element before it. 99 versus 4,950 for n = 100 is the whole difference between a linear and a quadratic algorithm, on inputs of the same size.
-- **Average case, random order: about n²/4.** The derivation: a pair of positions (i, j) with i < j is an *inversion* if the larger value comes first. For a uniformly random permutation each of the n(n−1)/2 pairs is an inversion with probability ½ (swap the two values and you get another equally likely permutation in which the pair is the other way round), so the expected number of inversions is n(n−1)/4. Insertion sort moves an element past exactly the elements that form an inversion with it, so the expected number of moves is n(n−1)/4 and the number of comparisons is that plus at most n − 1. The measured column (2,569 for n = 100; 638,769 for n = 1,600) sits just above n²/4, as predicted.
+We trace n = 8. For the first two values of `i` and the last one, `python l01_count_ops.py doubling` writes down `j` before every test:
 
-Insertion sort is therefore *linear* on sorted input and *quadratic* on average and in the worst case. Neither "insertion sort is O(n)" nor "insertion sort is O(n²)" is a complete statement; a complete statement names the case. When someone says "the complexity of an algorithm" without a case they mean the worst case, and this course follows that convention: **unless a case is named, a bound is a worst-case bound.**
+| i | j before the test j < 8 | j < 8 ? | count after work() | j after j = j * 2 |
+| --- | --- | --- | --- | --- |
+| 0 | 1 | yes | 1 | 2 |
+| 0 | 2 | yes | 2 | 4 |
+| 0 | 4 | yes | 3 | 8 |
+| 0 | 8 | no: leave the loop | 3 | - |
+| 1 | 1 | yes | 4 | 2 |
+| 1 | 2 | yes | 5 | 4 |
+| 1 | 4 | yes | 6 | 8 |
+| 1 | 8 | no: leave the loop | 6 | - |
+| ... |  |  | (rounds 2 to 6 behave the same) |  |
+| 7 | 1 | yes | 22 | 2 |
+| 7 | 2 | yes | 23 | 4 |
+| 7 | 4 | yes | 24 | 8 |
+| 7 | 8 | no: leave the loop | 24 | - |
+
+**What happened?** For each `i` the inner loop sees `j` = 1, 2, 4 and stops at 8. That is 3 rounds, and 3 is the number of times you can double 1 before reaching 8, which is log₂ 8. The outer loop runs 8 times, so the total is 8 · 3 = 24. For an n that is not a power of 2 the inner loop runs ⌈log₂ n⌉ times (the logarithm rounded up), so the count is n⌈log₂ n⌉.
+
+**The name.** log₂ n is the number of times you must double 1 to reach n, or equivalently the number of times you can halve n before you are down to 1. Logarithms appear whenever something doubles or halves.
+
+**All three loops side by side** (this is the output of `python l01_count_ops.py` without argument, first block; each row multiplies n by 8):
+
+| n | one loop | pairs i < j | n loops × doubling |
+| --- | --- | --- | --- |
+| 8 | 8 | 28 | 24 |
+| 64 | 64 | 2016 | 384 |
+| 512 | 512 | 130816 | 4608 |
+
+Check one number: for n = 64 the pairs loop gives 64 · 63/2 = 2016. When n is multiplied by 8, the first count is multiplied by 8, the second by about 64 (28 → 2016 is 72 times, 2016 → 130816 is 65 times; the factor tends to 64) and the third by 16 and then by 12 (24 → 384 → 4608).
+
+**The general method** is in the chapter [14_Mental_Models/09 — "How many times does each line run?"](../../../../14_Mental_Models/09_Complexity_Intuition.md#the-how-many-times-does-each-line-run-method): label each line with the number of times it runs, multiply the counts of nested loops, add the counts of loops one after the other, and be careful when an inner range depends on the outer variable (as in the pairs loop, where a product turns into a sum). Read that section after this lecture.
+
+**In short:** for each loop, make a table of its variables for a small n; the number of rows is the count; then find the formula that gives that number for every n.
+
+## 6. The same algorithm on different inputs: linear search
+
+**The situation.** The count of a loop above depended only on n. Many algorithms do not work like that. Take **linear search**: look at the list from the left until you find the key. Here the list is `[7, 3, 9, 5, 1]`, and we count comparisons "is this element equal to the key?". `python l01_count_ops.py linear`:
+
+| key | comparisons a[i] == key | where it stops |
+| --- | --- | --- |
+| 7 | 1 | index 0 |
+| 3 | 2 | index 1 |
+| 9 | 3 | index 2 |
+| 5 | 4 | index 3 |
+| 1 | 5 | index 4 |
+| 4 (absent) | 5 | end of list |
+
+**What happened?** The same list, the same n = 5, but the count is anything from 1 to 5, depending on the key. So "the cost of linear search for n = 5" is not one number. We need to say which input we mean. Three answers are standard.
+
+| Name | Definition | Here |
+| --- | --- | --- |
+| **best case** | the smallest count over all inputs of size n | 1 (the key is first) |
+| **worst case** | the largest count over all inputs of size n | 5 (the key is last, or absent) |
+| **average case** | the expected count when the input is drawn from a stated probability distribution | 3.0, **if** the key is present and each of the five positions is equally likely |
+
+The program prints "average over the five present keys: 3.0". The general formula is (1 + 2 + … + n)/n = (n + 1)/2, which for n = 5 is 3. The second block of `python l01_count_ops.py` (no argument) checks it on larger lists: the average over all positions is 5.5, 50.5 and 500.5 for n = 10, 100 and 1000, equal to (n + 1)/2 each time, and a missing key always costs n comparisons (10, 100, 1000).
+
+**Why the last sentence of the table matters.** The average has no meaning without the distribution. If the key is usually absent, the average is close to n instead. "The average is small because the key is usually near the front" is a claim about a *workload*, not about linear search.
+
+**What people mix up.** Best, worst and average are three different functions of n. Only the **worst case is a guarantee about every input**: no input of size n is slower. The best case shows what the algorithm can do; the average case predicts, but only for the distribution you wrote next to it. In this course, **unless a case is named, a bound is a worst-case bound.**
 
 ```mermaid
 flowchart TD
@@ -108,17 +216,80 @@ flowchart TD
     Avg --> Needs["Only meaningful together with the distribution"]
 ```
 
-**How to read this diagram.** Start at the top: for a fixed input size there are many inputs, and the algorithm has a cost on each. The three boxes in the middle are three ways to collapse that set of costs into one number. The left box is a capability, the middle box is a promise, and the right box is a prediction that is valid only for the distribution you assumed. The thing to notice is the last two boxes: **only the worst case is a guarantee about every input**, so it is the default; the average case needs its distribution written next to it.
+**How to read this diagram.** Start at the top: for one input size there are many inputs, and A has a cost on each. The three boxes in the middle are three ways to turn that set of costs into one number. The thing to notice is the last two boxes: only the worst case is a guarantee, and the average case always travels with its distribution.
+
+## 7. Insertion sort, step by step: best and worst case
+
+**The situation.** **Insertion sort** keeps the left part of the list sorted. For each next element (the *key*) it compares the key with the elements on its left, one by one, moves every larger element one place to the right, and puts the key into the gap. We count comparisons between two elements.
+
+**Before.** The list `[4, 3, 1, 2]`. `python l01_count_ops.py insertion` prints every comparison. A line that says "move it right" shows the list while the larger element has been copied one step to the right and the key is still held in a variable, so one value appears twice for a moment:
+
+| round | key | comparison | list after | comparisons so far |
+| --- | --- | --- | --- | --- |
+| 1 | 3 | 4 > 3: yes, move it right | [4, 4, 1, 2] | 1 |
+| 1 | 3 | put the key into slot 0 | [3, 4, 1, 2] | 1 |
+| 2 | 1 | 4 > 1: yes, move it right | [3, 4, 4, 2] | 2 |
+| 2 | 1 | 3 > 1: yes, move it right | [3, 3, 4, 2] | 3 |
+| 2 | 1 | put the key into slot 0 | [1, 3, 4, 2] | 3 |
+| 3 | 2 | 4 > 2: yes, move it right | [1, 3, 4, 4] | 4 |
+| 3 | 2 | 3 > 2: yes, move it right | [1, 3, 3, 4] | 5 |
+| 3 | 2 | 1 > 2: no, stop | [1, 3, 3, 4] | 6 |
+| 3 | 2 | put the key into slot 1 | [1, 2, 3, 4] | 6 |
+
+**What happened?** Round 1 inserted 3 (one comparison), round 2 inserted 1 (two comparisons, it went all the way to the front, so it stopped because there was no element left to compare), round 3 inserted 2 (three comparisons: the last one, 1 > 2, said "no"). The total is 6 comparisons and 5 moves.
+
+**Now two extreme inputs of the same size.** The program also prints:
+
+| input | comparisons | moves |
+| --- | --- | --- |
+| sorted `[1, 2, 3, 4]` | 3 | 0 |
+| reversed `[4, 3, 2, 1]` | 6 | 6 |
+| the example `[4, 3, 1, 2]` | 6 | 5 |
+
+**Why.** On a sorted list each key is compared once with its left neighbour, the answer is "no", and it stays: n − 1 comparisons. On a reversed list each key is compared with every element on its left, and moves past all of them: 1 + 2 + … + (n − 1) = n(n − 1)/2 comparisons, which for n = 4 is 6.
+
+**Larger n** (the first table of the output of `python l01_count_ops.py` without argument, third block):
+
+| n | sorted | reversed | random, average of 20 | n(n − 1)/2 | n²/4 |
+| --- | --- | --- | --- | --- | --- |
+| 100 | 99 | 4950 | 2569 | 4950 | 2500 |
+| 400 | 399 | 79800 | 40404 | 79800 | 40000 |
+| 1600 | 1599 | 1279200 | 638769 | 1279200 | 640000 |
+
+For n = 100 the same algorithm needs 99 steps on one input and 4,950 on another. That is the difference between a linear and a quadratic algorithm, on inputs of the same size. The third column, the random inputs, sits just above n²/4; the next section explains why.
+
+## 8. The average case of insertion sort: counting inversions
+
+**The situation.** What does a "typical" list cost? Say that every order of the values is equally likely. For n = 3 there are only six orders, so we can look at all of them. An **inversion** is a pair of positions where the larger value stands first. `python l01_count_ops.py perms`:
+
+| order of 1,2,3 | inversions | insertion-sort comparisons | moves |
+| --- | --- | --- | --- |
+| [1, 2, 3] | 0 | 2 | 0 |
+| [1, 3, 2] | 1 | 3 | 1 |
+| [2, 1, 3] | 1 | 2 | 1 |
+| [2, 3, 1] | 2 | 3 | 2 |
+| [3, 1, 2] | 2 | 3 | 2 |
+| [3, 2, 1] | 3 | 3 | 3 |
+
+**What do you see?** Look at the columns "inversions" and "moves": they are equal in every row. Every move of insertion sort carries a larger element past a smaller one, so it removes exactly one inversion. The comparisons are the moves plus at most one extra comparison per round (the one that says "no"); for n = 3 that means at most 2 extra, and the table agrees.
+
+**The average.** The program prints: average inversions 1.5 (formula n(n − 1)/4 = 1.5) and average comparisons 2.67 (the column sums to 16 over 6 orders). It also prints the n = 4 case: all 24 orders, average inversions 3.0 (formula 3.0), average comparisons 4.917.
+
+**Why n(n − 1)/4 in general.** Take any two positions i < j. Of two values, one is larger. In half of all orders the larger stands first (an inversion), in the other half the smaller does. To see that the halves are equal, swap the two values in any list: this turns a list in which the pair is an inversion into an equally likely list in which it is not, and the other way round. So each of the n(n − 1)/2 pairs is an inversion with probability ½, and the expected number of inversions is n(n − 1)/2 · ½ = n(n − 1)/4. The expected comparisons are that plus at most n − 1, so for large n about n²/4. The measured column of the last table (2,569 for n = 100, 638,769 for n = 1,600) is just above n²/4, as predicted.
+
+**What this says about "the complexity of insertion sort".** It is linear on sorted input, and quadratic on average and in the worst case. "Insertion sort is O(n)" and "insertion sort is O(n²)" are both incomplete. A complete statement names the case.
+
+**In short:** the count depends on the input; the worst case is a guarantee, the best case a capability, and the average case a prediction that needs its distribution.
 
 ---
 
 🔬 **Section Challenge — Counting and cases**
 
-**Challenge 1 (Calculation):** Count how many times `work()` runs in `for i in range(n): for j in range(i, n): work()`, and compare it with the pairs loop of Section 3.
+**Challenge 1 (Calculation):** Count how many times `work()` runs in `for i in range(n): for j in range(i, n): work()`, and compare it with the pairs loop of section 4.
 
 <details><summary>Answer</summary>
 
-For `i = 0` the inner loop runs n times, for `i = 1` it runs n − 1 times, and so on down to 1 time for `i = n − 1`. The total is n + (n−1) + … + 1 = **n(n+1)/2**. The pairs loop of Section 3 starts the inner loop at `i + 1`, so it counts n(n−1)/2; this one includes the pair (i, i), which adds n more. For n = 8 the two counts are 36 and 28. Both are quadratic with leading coefficient ½.
+For `i = 0` the inner loop runs n times, for `i = 1` it runs n − 1 times, and so on down to 1 time for `i = n − 1`. The total is n + (n − 1) + … + 1 = **n(n + 1)/2**. The pairs loop starts the inner loop at `i + 1`, so it counts n(n − 1)/2; this one includes the pair (i, i), which adds n more. For n = 8 the two counts are 36 and 28, which is what `python l01_count_ops.py nested` printed. Both are quadratic with leading coefficient ½.
 
 </details>
 
@@ -126,7 +297,17 @@ For `i = 0` the inner loop runs n times, for `i = 1` it runs n − 1 times, and 
 
 <details><summary>Answer</summary>
 
-P is faster exactly when 5n < n²/10, i.e. when n > 50. For n < 50, Q is faster; at n = 50 they tie at 250. This is the point of counting: the *growth* (linear versus quadratic) decides who wins for large n, while the constants (5 versus 1/10) decide where the crossover is. A statement such as "P is faster" without the range of n is incomplete, which is why Section 5 gives notation that keeps the growth and drops the constants only after you have decided that the range of n is large.
+`python l01_count_ops.py crossover` prints the table:
+
+| n | P: 5n | Q: n²/10 | faster |
+| --- | --- | --- | --- |
+| 10 | 50 | 10 | Q |
+| 40 | 200 | 160 | Q |
+| 50 | 250 | 250 | tie |
+| 60 | 300 | 360 | P |
+| 100 | 500 | 1000 | P |
+
+P is faster exactly when 5n < n²/10, that is when n > 50. For n < 50, Q is faster; at n = 50 they tie at 250. The growth (linear against quadratic) decides who wins for large n, and the constants (5 against 1/10) decide where the crossover is. A statement such as "P is faster" without a range of n is incomplete.
 
 </details>
 
@@ -134,60 +315,248 @@ P is faster exactly when 5n < n²/10, i.e. when n > 50. For n < 50, Q is faster;
 
 <details><summary>Answer</summary>
 
-"Near the front" is not a distribution: the average has to be taken over a stated probability distribution of inputs. If the position of the key is uniform, the expected number of comparisons is (n+1)/2, which grows linearly with n. A key that is *usually* in the first few positions makes the average small for that workload, but the claim then belongs to that workload (and should be named as such), not to linear search.
+"Near the front" is not a distribution: an average has to be taken over a stated probability distribution of inputs. If the position of the key is uniform, the expected number of comparisons is (n + 1)/2, which grows linearly with n (section 6: 3.0 for n = 5). A key that is *usually* in the first few positions makes the average small for that workload, but then the claim belongs to the workload, not to linear search.
 
 </details>
 
 ---
 
-## 5. Landau notation: O, Ω, Θ, o, ω
+# Part 2 — Growth and Landau notation
 
-Counts such as n(n−1)/2 and n(n+1)/2 are different functions, but for the question "how does the cost grow?" they are the same: both are quadratic with leading coefficient ½, and the lower-order terms and constant factors will be dwarfed by the leading term once n is large. **Landau notation** states exactly this. It compares the growth of functions from the natural numbers to the non-negative reals.
+## 9. How does the count change when n doubles?
 
-**Definitions.** Let f and g be such functions.
+**The situation.** You have counted three loops and one formula for each. Which of them is "bad"? You answer that by looking at what happens to the count when the input grows. We use n = 10, 20 and 40, each double the one before, and we also include a fourth count, 2ⁿ, which you will meet in recursion. `python l01_count_ops.py growth` computes each count and checks the first three against the loops themselves:
 
-- **f = O(g)** ("f grows at most as fast as g") if there are a constant c > 0 and a threshold n₀ such that f(n) ≤ c · g(n) for all n ≥ n₀.
-- **f = Ω(g)** ("at least as fast") if there are c > 0 and n₀ such that f(n) ≥ c · g(n) for all n ≥ n₀.
-- **f = Θ(g)** ("the same growth") if f = O(g) **and** f = Ω(g). Equivalently, there are c₁, c₂ > 0 and n₀ with c₁ · g(n) ≤ f(n) ≤ c₂ · g(n) for all n ≥ n₀.
-- **f = o(g)** ("strictly slower") if for **every** c > 0 there is an n₀ with f(n) ≤ c · g(n) for all n ≥ n₀; when g(n) > 0 this is the same as f(n)/g(n) → 0.
-- **f = ω(g)** ("strictly faster") if g = o(f).
+| n | one loop: n | ratio | pairs: n(n−1)/2 | ratio | doubling: n⌈log₂ n⌉ | ratio | 2 to the n | ratio |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 10 | 10 | - | 45 | - | 40 | - | 1024 | - |
+| 20 | 20 | 2.00 | 190 | 4.22 | 100 | 2.50 | 1048576 | 1024 |
+| 40 | 40 | 2.00 | 780 | 4.11 | 240 | 2.40 | 1099511627776 | 1048576 |
 
-The existential quantifiers are the whole content: to prove f = O(g) you *produce* c and n₀ and check the inequality; to disprove it you show that no c and n₀ work. The chapter [03_Algorithms/A2 — Proving Big-O From the Definition](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#proving-big-o-from-the-definition) has the standard worked example, 3n² + 5n + 2 = O(n²) with c = 10, n₀ = 1; read it now. The rest of this section proves five further facts the way an exam expects them proved.
+(A "ratio" is this row's count divided by the count one row above.)
 
-**Claim 1: n²/2 − 3n = Θ(n²).** *Upper bound:* for n ≥ 0, n²/2 − 3n ≤ n²/2, so c = ½, n₀ = 0. *Lower bound:* we want n²/2 − 3n ≥ c n². Take c = ¼. The inequality n²/2 − 3n ≥ n²/4 is equivalent to n²/4 ≥ 3n, i.e. n ≥ 12. So c = ¼ and n₀ = 12 work. Both bounds hold, so f = Θ(n²). The lesson is that the threshold n₀ is real: for n < 12 the inequality fails, and the expression n²/2 − 3n is even negative at n = 5 (12.5 − 15 = −2.5), which is why the definitions only speak about n ≥ n₀ (and are applied to functions that are non-negative from some point on). The notation says nothing about small n.
+**What do you see?**
 
-**Claim 2: n² is not O(n).** Suppose c and n₀ existed with n² ≤ c · n for all n ≥ n₀. Dividing by n > 0 gives n ≤ c for all n ≥ n₀. But the integer n = max(n₀, ⌈c⌉ + 1) is at least n₀ and greater than c, a contradiction. This is the template for every "is not O" proof: assume the constants exist and pick an n that defeats them.
+- The first count doubles when n doubles: ratio 2.
+- The second count roughly quadruples: 4.22, then 4.11, getting closer to 4.
+- The third count grows a little more than double: 2.50, then 2.40, getting closer to 2.
+- The fourth count is multiplied by 1,024, then by 1,048,576. It is not even the same kind of growth: doubling n *squares* the count.
 
-**Claim 3: the base of a logarithm does not matter.** log₂ n = log₂(10) · log₁₀ n, so log₂ n = Θ(log₁₀ n) with c₁ = c₂ = log₂ 10 ≈ 3.32. Hence we write O(log n) without a base. **The base of an exponent does matter:** 2^(n+1) = 2 · 2ⁿ = Θ(2ⁿ), but 4ⁿ = (2ⁿ)² is not O(2ⁿ): if 4ⁿ ≤ c · 2ⁿ then 2ⁿ ≤ c for all large n, which is false. Constants in the *exponent* change the growth class.
+**The names.** These four behaviours have names, and now you can see where each name comes from:
 
-**Claim 4: sums and products.** If f₁ = O(g₁) and f₂ = O(g₂) then f₁ + f₂ = O(max(g₁, g₂)) and f₁ · f₂ = O(g₁ · g₂). *Proof of the sum rule:* take the constants c₁, n₁ and c₂, n₂ from the two hypotheses; for n ≥ max(n₁, n₂), f₁(n) + f₂(n) ≤ c₁ g₁(n) + c₂ g₂(n) ≤ (c₁ + c₂) · max(g₁(n), g₂(n)). The sum rule is why "do the O(n) part, then the O(n²) part" is O(n²), and the product rule is why a loop of n rounds around an O(log n) body is O(n log n).
+| Behaviour | Name | The ratio when n doubles |
+| --- | --- | --- |
+| count ≈ n | **linear** | 2 |
+| count ≈ n² | **quadratic** | 4 |
+| count ≈ n log n | **"n log n"** | slightly more than 2 |
+| count ≈ 2ⁿ | **exponential** | the count is squared |
 
-**Claim 5: a polynomial of degree k is Θ(nᵏ).** Write p(n) = a_k nᵏ + … + a₀ with a_k > 0. For n ≥ 1, p(n) ≤ (|a_k| + … + |a₀|) nᵏ, which gives the upper bound. For the lower bound, the terms of lower degree are o(nᵏ), so for n large enough their sum is at most (a_k/2) nᵏ, leaving p(n) ≥ (a_k/2) nᵏ. The exact threshold depends on the coefficients (Claim 1 computed one by hand).
+**Why this is the right question.** The quadratic count is 190/20 = 9.5 times the linear count at n = 20, and 780/40 = 19.5 times at n = 40: the gap widens by about a factor of 2 each time n doubles, and it never stops widening. The *ratio when n doubles* does not depend on constants: multiply a count by 7 and the ratio is still 4.
 
-**A practical test.** When the limit of f(n)/g(n) exists, it settles the question: a limit of 0 means f = o(g) (so f = O(g) but not Ω(g)); a finite positive limit means f = Θ(g); a limit of ∞ means f = ω(g). The recurrence table in Section 7 uses this test numerically: if f/g settles at a constant as n grows, the ratio is evidence for Θ(g), and the proofs give the certainty.
+## 10. Dropping what does not matter
 
-The common growth classes, from slow to fast, are **1, log n, √n, n, n log n, n², n³, 2ⁿ, n!**, each strictly inside the next ([the chapter's hierarchy section](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#the-hierarchy-you-must-know) proves log n = o(√n) by L'Hôpital's rule). Binary search shows the first of them in action:
+**The situation.** In section 4 the pairs loop counted n(n − 1)/2. A loop that starts the inner index at `i` counts n(n + 1)/2. Insertion sort on average counts about n²/4 plus lower terms. Three different formulas. For the question "how does the cost grow?" are they different?
 
-```text
-4. binary search rounds on sorted [0..n-1], worst over all keys and misses
-n=2^4  - 1 = 15       worst rounds = 4    floor(log2 n) + 1 = 4
-n=2^10 - 1 = 1023     worst rounds = 10   floor(log2 n) + 1 = 10
-n=2^16 - 1 = 65535    worst rounds = 16   floor(log2 n) + 1 = 16
-n=2^20 - 1 = 1048575  worst rounds = 20   floor(log2 n) + 1 = 20
-```
+**Before.** `python l01_count_ops.py ratio` divides each count by n²:
 
-Each round halves the part of the array that can still contain the key, so after r rounds at most n/2^r positions remain; the search stops when none remain, after at most ⌊log₂ n⌋ + 1 rounds. A million sorted elements are searched in 20 comparisons, which is why O(log n) is so valuable.
+| n | n(n−1)/2 | n(n+1)/2 | n²/2 − 3n | (n(n−1)/2) / n² | (n(n+1)/2) / n² | (n²/2 − 3n) / n² |
+| --- | --- | --- | --- | --- | --- | --- |
+| 10 | 45 | 55 | 20 | 0.4500 | 0.5500 | 0.2000 |
+| 100 | 4950 | 5050 | 4700 | 0.4950 | 0.5050 | 0.4700 |
+| 1000 | 499500 | 500500 | 497000 | 0.4995 | 0.5005 | 0.4970 |
+| 1000000 | 499999500000 | 500000500000 | 4.99997e+11 | 0.5000 | 0.5000 | 0.5000 |
 
-**How O relates to worst case.** The two ideas are independent and are constantly confused. "Worst case" selects *which function* you analyse (the maximum over inputs); "O" is a *bound on that function*. You can say "insertion sort's worst-case time is Θ(n²)", "its best-case time is Θ(n)", and "its time is Ω(n) in every case" — all true, all different. "At least O(n²)" is meaningless, because O is an upper bound; use Ω for lower bounds. And write "T(n) = O(n²)" only as an abbreviation for "T(n) is in the set of functions that are O(n²)": the equals sign is not symmetric, and `O(n) = O(n²)` is true as a statement about sets read left to right while `O(n²) = O(n)` is false.
+**What happened?** All three right-hand columns settle on ½. The part "−n", "+n" or "−3n" is a smaller and smaller share of the whole as n grows. So for large n each of the three counts is "about n²/2", and the part that decides the growth is the **leading term**.
 
-**Where constants still matter.** Notation drops constants, and the constants can be enormous. An algorithm with 1000n operations beats one with n²/1000 only beyond n = 10⁶ ([the chapter's constant-factor example](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#why-the-constant-factor-matters-and-when-it-doesnt) works this out); Challenge 2 above is the same effect with smaller numbers. Landau notation answers "how does it scale?", never "which is faster for my n?".
+**The idea in everyday words.** If you are asked how much a house costs, "a few hundred thousand" is the useful answer, and the 37 euros for the doorbell does not matter.
+
+**The name.** **Landau notation** (also *asymptotic notation*) states exactly this: it compares the growth of functions from the natural numbers to the non-negative real numbers, and it ignores constant factors and lower-order terms. It comes in five flavours, one per relation between two functions. The next sections build them one at a time, always in the same order: first the idea, then the definition read aloud in words, then a worked proof.
+
+## 11. O: "grows at most as fast as"
+
+**The situation.** You have a count f(n) = n²/2 − 3n and you want to say "it is not worse than quadratic". How can that be made precise, so that it is a claim that can be wrong?
+
+**The definition.** f = O(g) means:
+
+> There is a constant c > 0 and a threshold n₀ such that f(n) ≤ c · g(n) for every n ≥ n₀.
+
+**Read aloud, word by word.**
+
+| Written | In words |
+| --- | --- |
+| there is a constant c > 0 | you may choose one fixed positive number, as large as you like, in advance |
+| a threshold n₀ | and a starting point, as late as you like |
+| f(n) ≤ c · g(n) | such that from the starting point on, f is below c copies of g |
+| for every n ≥ n₀ | **every** n from there on, not just most of them |
+
+The important words are "there is": **to prove f = O(g) you produce c and n₀ and check the inequality; to disprove it you show that no c and n₀ work.**
+
+**Worked example.** Claim: n²/2 − 3n = O(n²). Choose c = ½ and n₀ = 0. For n ≥ 0 the term 3n is not negative, so n²/2 − 3n ≤ n²/2 = ½ · n². Done: the inequality holds for every n ≥ 0.
+
+A second example, with different constants. Claim: 3n² + 5n + 2 = O(n²). Take c = 10 and n₀ = 1. `python l01_count_ops.py poly` checks some values:
+
+| n | 3n² + 5n + 2 | 10 n² | 3n² + 5n + 2 ≤ 10 n² ? |
+| --- | --- | --- | --- |
+| 0 | 2 | 0 | no |
+| 1 | 10 | 10 | yes |
+| 2 | 24 | 40 | yes |
+| 5 | 102 | 250 | yes |
+| 10 | 352 | 1000 | yes |
+| 100 | 30502 | 100000 | yes |
+
+The row n = 0 says "no", and this is exactly why n₀ exists: the claim is only about n ≥ n₀ = 1. Why does it hold for every n ≥ 1, not only for the six rows? Because for n ≥ 1 we have 5n ≤ 5n² and 2 ≤ 2n², so 3n² + 5n + 2 ≤ 3n² + 5n² + 2n² = 10n². The chapter [03_Algorithms/A2 — Proving Big-O From the Definition](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#proving-big-o-from-the-definition) works the same example in another style; read it now.
+
+**What people mix up.** "f = O(g)" is not a statement about a particular n. It says nothing about f(10). The constant c may be 1,000, and n₀ may be a million: the claim is still true. That is why O alone never tells you which of two algorithms to run on your data.
+
+## 12. Ω and Θ: "at least" and "the same growth as"
+
+**The situation.** O only gives a ceiling. "n²/2 − 3n = O(n³)" is also true, and tells you nothing. You need the floor as well.
+
+**Definitions.**
+
+- f = Ω(g) ("at least as fast as"): there are c > 0 and n₀ such that f(n) ≥ c · g(n) for every n ≥ n₀. It is O with the inequality turned round.
+- f = Θ(g) ("the same growth"): f = O(g) **and** f = Ω(g). Equivalently, there are c₁, c₂ > 0 and n₀ with c₁ · g(n) ≤ f(n) ≤ c₂ · g(n) for every n ≥ n₀. In words: from n₀ on, f is squeezed between two copies of g.
+
+**Worked example: n²/2 − 3n = Θ(n²).** The upper bound is section 11. For the lower bound we need a c with n²/2 − 3n ≥ c · n² from some point on. Try c = ¼. Then the claim n²/2 − 3n ≥ n²/4 is the same as n²/4 ≥ 3n, which is the same as n ≥ 12 (divide by n > 0 and multiply by 4). So **c = ¼ and n₀ = 12** work.
+
+Check it with numbers (`python l01_count_ops.py claim1`):
+
+| n | n²/2 − 3n | n²/4 | n²/2 − 3n ≥ n²/4 ? |
+| --- | --- | --- | --- |
+| 0 | 0 | 0 | yes |
+| 1 | -2.5 | 0.25 | no |
+| 2 | -4 | 1 | no |
+| 3 | -4.5 | 2.25 | no |
+| 4 | -4 | 4 | no |
+| 5 | -2.5 | 6.25 | no |
+| 6 | 0 | 9 | no |
+| 7 | 3.5 | 12.25 | no |
+| 8 | 8 | 16 | no |
+| 9 | 13.5 | 20.25 | no |
+| 10 | 20 | 25 | no |
+| 11 | 27.5 | 30.25 | no |
+| 12 | 36 | 36 | yes |
+| 13 | 45.5 | 42.25 | yes |
+| 14 | 56 | 49 | yes |
+| 15 | 67.5 | 56.25 | yes |
+| 16 | 80 | 64 | yes |
+
+**What happened?** The last "no" is at n = 11 and the first "yes" of the unbroken run is at n = 12, where the two sides are equal (36 = 36). So the threshold n₀ = 12 is real: below it the inequality fails, and the expression is even negative for n = 1 to 5 (at n = 5: 12.5 − 15 = −2.5). The notation says nothing about small n, which is why the definitions only speak about n ≥ n₀. Both bounds hold, hence n²/2 − 3n = Θ(n²).
+
+**In short:** O is a ceiling, Ω is a floor, Θ is both at once; each is proved by naming constants and a threshold.
+
+## 13. "Not O": proving that no constants exist, and o and ω
+
+**The situation.** How do you show that n² is **not** O(n)? You cannot try all constants. You do what a lawyer does: assume the opposite and let the other side choose c and n₀, then pick an n that defeats them.
+
+**Do it.** Suppose n² ≤ c · n for every n ≥ n₀. The opponent picks c. `python l01_count_ops.py noto` shows what happens for three choices:
+
+| c | n² ≤ c·n holds up to n = | first n where it fails | check |
+| --- | --- | --- | --- |
+| 10 | 10 | 11 | 11² = 121 > 10 × 11 = 110 |
+| 100 | 100 | 101 | 101² = 10201 > 100 × 101 = 10100 |
+| 1000 | 1000 | 1001 | 1001² = 1002001 > 1000 × 1001 = 1001000 |
+
+**What happened?** For each c the inequality dies at n = c + 1. Dividing n² ≤ c · n by n > 0 gives n ≤ c, which is false as soon as n > c. So whichever c the opponent chooses, the integer n = max(n₀, ⌈c⌉ + 1) is at least n₀ and larger than c. That is a contradiction, and so **n² is not O(n)**. This is the template for every "is not O" proof.
+
+**The strict versions.**
+
+- f = o(g) ("grows strictly slower"): for **every** c > 0 there is an n₀ with f(n) ≤ c · g(n) for all n ≥ n₀. Where O says "some c", o says "every c, however small".
+- f = ω(g) ("grows strictly faster"): g = o(f).
+
+**A practical test.** If the ratio f(n)/g(n) has a limit when n grows, the limit settles the question:
+
+| The limit of f(n)/g(n) | What it means |
+| --- | --- |
+| 0 | f = o(g): f is O(g) but not Ω(g) |
+| a finite number greater than 0 | f = Θ(g) |
+| infinity | f = ω(g) |
+
+The table of section 10 is this test applied by hand: the ratio to n² tends to ½, so all three counts are Θ(n²). A ratio table is evidence; the proofs above give certainty.
+
+## 14. Logarithms and exponents: what can be dropped
+
+**The situation.** You have seen log₂ n in the doubling loop. A friend uses log₁₀ n. Are these different growth classes?
+
+**Do it.** `python l01_count_ops.py bases`:
+
+| n | log₂ n | log₁₀ n | log₂ n / log₁₀ n |
+| --- | --- | --- | --- |
+| 10 | 3.322 | 1.000 | 3.322 |
+| 1000 | 9.966 | 3.000 | 3.322 |
+| 1000000 | 19.932 | 6.000 | 3.322 |
+
+**What happened?** The ratio is the same constant, 3.322, for every n. That is the rule log₂ n = log₂(10) · log₁₀ n. So log₂ n = Θ(log₁₀ n) with c₁ = c₂ = log₂ 10 ≈ 3.32, and we write O(log n) **without a base**.
+
+**The exponent is different.** Look at the second table of the same command:
+
+| n | 2^(n+1) / 2^n | 4^n / 2^n |
+| --- | --- | --- |
+| 5 | 2 | 32 |
+| 10 | 2 | 1024 |
+| 20 | 2 | 1048576 |
+| 30 | 2 | 1073741824 |
+
+The left column is constant: 2^(n+1) = 2 · 2ⁿ, so 2^(n+1) = Θ(2ⁿ). The right column explodes: 4ⁿ/2ⁿ = 2ⁿ, which is not bounded by any constant. So 4ⁿ is **not** O(2ⁿ): if 4ⁿ ≤ c · 2ⁿ then 2ⁿ ≤ c for all large n, which is false.
+
+**In short:** a constant factor in front can be dropped, and the base of a logarithm is such a factor. A constant in the *exponent* or in the *base of a power* changes the growth class.
+
+## 15. Sums, products and polynomials
+
+**The situation.** Your algorithm does an O(n) part and then an O(n²) part. Another does an O(log n) body inside a loop of n rounds. You want the total without re-deriving constants each time.
+
+**Sum rule.** If f₁ = O(g₁) and f₂ = O(g₂), then f₁ + f₂ = O(max(g₁, g₂)). *Proof, one step per line.*
+
+1. From the first hypothesis take c₁ and n₁, from the second c₂ and n₂.
+2. For n ≥ max(n₁, n₂) both inequalities hold at once: f₁(n) ≤ c₁ g₁(n) and f₂(n) ≤ c₂ g₂(n).
+3. Each of g₁(n) and g₂(n) is at most max(g₁(n), g₂(n)).
+4. So f₁(n) + f₂(n) ≤ (c₁ + c₂) · max(g₁(n), g₂(n)).
+5. That is the definition with c = c₁ + c₂ and n₀ = max(n₁, n₂). ∎
+
+This is why "do the O(n) part, then the O(n²) part" costs O(n²).
+
+**Product rule.** In the same way f₁ · f₂ = O(g₁ · g₂), with constant c₁ · c₂. This is why a loop of n rounds around a body of O(log n) is O(n log n).
+
+**Polynomials.** A polynomial p(n) = a_k nᵏ + … + a₀ with a_k > 0 is Θ(nᵏ). The upper bound: for n ≥ 1, p(n) ≤ (|a_k| + … + |a₀|) · nᵏ, because every nʲ with j ≤ k is at most nᵏ (the same trick as in the example 3n² + 5n + 2 ≤ 10n²). The lower bound: the terms of lower degree are o(nᵏ), so from some point on their sum is at most (a_k/2) · nᵏ, and p(n) ≥ (a_k/2) · nᵏ. How late "some point" is depends on the coefficients; section 12 found it by hand for one case (n₀ = 12).
+
+**What people mix up.** The sum rule is for a *fixed number* of parts. "n parts of size O(n) each" is not O(n); it is a product, O(n²).
+
+## 16. The ladder of growth classes, and what O does not say
+
+**The situation.** A million sorted numbers, and you look for one. How many comparisons does it need? The best-known O(log n) algorithm is **binary search**: look at the middle element and throw away the half in which the key cannot be.
+
+**Do it.** The sorted list 0, 1, …, 14 (n = 15), the key 14. `python l01_count_ops.py binary`:
+
+| round | lo | hi | mid | a[mid] | decision for key 14 (in the list) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0 | 14 | 7 | 7 | 7 < 14: look right, lo = 8 |
+| 2 | 8 | 14 | 11 | 11 | 11 < 14: look right, lo = 12 |
+| 3 | 12 | 14 | 13 | 13 | 13 < 14: look right, lo = 14 |
+| 4 | 14 | 14 | 14 | 14 | found |
+
+**What happened?** Before round 1, 15 positions could hold the key. Each round looks at the middle position and keeps one half: 7 positions after round 1, 3 after round 2, 1 after round 3, and round 4 checks the last one. In general after r rounds at most n/2ʳ positions remain, and the search stops when none remain, after at most ⌊log₂ n⌋ + 1 rounds. The program checks this for the worst keys at four sizes:
+
+| n | worst number of rounds | ⌊log₂ n⌋ + 1 |
+| --- | --- | --- |
+| 15 | 4 | 4 |
+| 1023 | 10 | 10 |
+| 65535 | 16 | 16 |
+| 1048575 | 20 | 20 |
+
+A million sorted elements are searched in 20 comparisons.
+
+**The ladder.** The common growth classes, from slow to fast, are 1, log n, √n, n, n log n, n², n³, 2ⁿ, n!. Each is strictly inside the next, in the sense of o.
 
 ```mermaid
 flowchart LR
     C["1"] --> L["log n"] --> S["sqrt n"] --> N["n"] --> NL["n log n"] --> Q["n squared"] --> Cu["n cubed"] --> E["2 to the n"] --> F["n factorial"]
 ```
 
-**How to read this diagram.** Read left to right: each box grows strictly slower than the box to its right, in the sense of the o relation (the ratio of left to right tends to 0). The thing to notice is the size of the gap between *polynomial* boxes (everything up to n cubed) and the two on the far right: algorithms in the polynomial region are feasible at n = 10⁶ on current machines when the exponent is small, while 2ⁿ is hopeless beyond n of about 60 no matter how fast the machine is.
+**How to read this diagram.** Read left to right: each box grows strictly slower than the box on its right (the ratio of left to right tends to 0). The thing to notice is the gap between the polynomial boxes (up to n cubed) and the two on the right: with a small exponent a polynomial algorithm is feasible at n = 10⁶, while 2ⁿ is hopeless beyond n of about 60 however fast the machine is. The chapter's [hierarchy section](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#the-hierarchy-you-must-know) proves log n = o(√n) with L'Hôpital's rule.
+
+**O and "worst case" are two different ideas.** "Worst case" chooses *which function* you analyse (the maximum over inputs). O is a *bound on a function*. So you may say all of: insertion sort's worst-case time is Θ(n²); its best-case time is Θ(n); its time is Ω(n) in every case. All true, all different. "At least O(n²)" is meaningless, because O is an upper bound; use Ω for a lower bound. Write "T(n) = O(n²)" only as shorthand for "T(n) is in the set of functions that are O(n²)": the equals sign is not symmetric.
+
+**Where constants still matter.** An algorithm with 1000n operations beats one with n²/1000 only beyond n = 10⁶ ([the chapter's constant-factor example](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#why-the-constant-factor-matters-and-when-it-doesnt) works this out). Challenge 2 was the same effect with smaller numbers. Landau notation answers "how does it scale?", never "which is faster for my n?".
 
 ---
 
@@ -197,7 +566,7 @@ flowchart LR
 
 <details><summary>Answer</summary>
 
-(a) **True.** For n ≥ 1, log₂ n ≤ n (induction: 0 ≤ 1 at n = 1, and doubling n adds 1 to the logarithm and at least 1 to n), so n log₂ n ≤ n · n = n² and c = 1, n₀ = 1 work. (b) **False.** Suppose n² ≤ c · n log₂ n for all n ≥ n₀. Dividing by n gives n ≤ c · log₂ n. Since log₂ n ≤ √n for all n ≥ 16 (at n = 16: 4 ≤ 4, and from there on √n has the larger derivative, 1/(2√n) against 1/(n ln 2)), we get n ≤ c√n, i.e. √n ≤ c for all large n, which fails for n > c². So n log n = o(n²) strictly: they are different classes.
+(a) **True.** For n ≥ 1, log₂ n ≤ n (induction: 0 ≤ 1 at n = 1, and doubling n adds 1 to the logarithm and at least 1 to n), so n log₂ n ≤ n · n = n², and c = 1, n₀ = 1 work. (b) **False.** Suppose n² ≤ c · n log₂ n for all n ≥ n₀. Dividing by n gives n ≤ c · log₂ n. Since log₂ n ≤ √n for all n ≥ 16 (at n = 16: 4 ≤ 4, and from there on √n has the larger derivative, 1/(2√n) against 1/(n ln 2)), we get n ≤ c√n, that is √n ≤ c, which fails for n > c². So n log n = o(n²): they are different classes.
 
 </details>
 
@@ -205,52 +574,74 @@ flowchart LR
 
 <details><summary>Answer</summary>
 
-First, O is only an **upper bound** with unspecified constants, so it predicts nothing about a particular n: the algorithm may take 3 steps or 3,000 for n = 10 and still be O(n²). Second, the sentence uses O where it needs Θ: an algorithm that takes n steps is also O(n²), so the statement does not even say the algorithm is quadratic. To claim "about n² steps" you need a Θ bound with the constants named (for example "between n²/4 and n² steps"), and to predict a particular n you need to count, as in Section 3.
+First, O is only an **upper bound** with unspecified constants, so it predicts nothing about a particular n: the algorithm may take 3 steps or 3,000 for n = 10 and still be O(n²) (section 11: "not a statement about a particular n"). Second, the sentence uses O where it needs Θ: an algorithm that takes n steps is also O(n²), so the statement does not even say the algorithm is quadratic. To claim "about n² steps" you need a Θ bound with the constants named (for example "between n²/4 and n² steps"), and to predict a particular n you count, as in sections 3 to 5.
 
 </details>
 
 ---
 
-## 6. Recursion produces recurrences
+# Part 3 — Recursion and recurrences
 
-Counting a loop gives a sum. Counting a recursive algorithm gives an equation in which the unknown function appears on both sides, a **recurrence**. Take merge sort on n elements: sort the left half, sort the right half, then merge the two sorted halves with one pass that makes at most n − 1 comparisons. Let T(n) be the number of steps. Then
+## 17. A recursive algorithm gives an equation
 
-```text
-T(n) = 2 T(n/2) + c·n        for n > 1          (two half-size problems + linear merge work)
-T(1) = c'                                      (a single element needs constant work)
-```
+**The situation.** **Merge sort** sorts a list by splitting it in two halves, sorting each half by calling itself, and then **merging** the two sorted halves: walk along both, always taking the smaller front element. We want the cost T(n) for a list of n elements. A loop gave us a sum. What does a recursive call give us?
 
-Every divide-and-conquer algorithm has this shape: **a** subproblems, each of size **n/b**, plus **f(n)** work to divide and combine. The recurrence is correct only if you account for all the work, including the work that is easy to forget (copying into a temporary array, building the sublists). The closed form is what you want, because T(n) = 2T(n/2) + n does not tell you whether the algorithm is usable for n = 10⁶.
+**Before.** Let us write down what happens for n = 8:
 
-There are three standard ways to solve a recurrence; Erickson Ch 1 *Recursion* is the reading for the first. We use all three because each catches what the others miss.
+| Step | Who does it | Work, counted as steps |
+| --- | --- | --- |
+| 1 | sort the left half (4 elements) | T(4) |
+| 2 | sort the right half (4 elements) | T(4) |
+| 3 | merge the two halves into one list of 8 | one pass over 8 elements, which we count as 8 (it needs at most 7 comparisons; we round up so that the numbers are simple) |
 
-**Method 1: unrolling.** Substitute the recurrence into itself until a pattern appears. For T(n) = T(n−1) + n with T(0) = 0:
-
-T(n) = n + T(n−1) = n + (n−1) + T(n−2) = … = n + (n−1) + … + 1 = n(n+1)/2 = Θ(n²).
-
-The recurrence has the same shape as insertion sort's worst case, in which inserting the k-th element costs up to k − 1 steps, and so does its closed form. A second subtractive recurrence is the Tower of Hanoi, T(n) = 2T(n−1) + 1: unrolling gives 1 + 2 + 4 + … + 2ⁿ⁻¹ = 2ⁿ − 1. Both closed forms were checked numerically:
+So T(8) = 2 · T(4) + 8. The same sentence for any n is
 
 ```text
-subtractive recurrences (not covered by the master theorem)
-  T(n) = 2T(n-1) + 1, T(0) = 0:  T(10) = 1023, T(20) = 1048575   (2^n - 1 = 1023, 1048575)
-  T(n) = T(n-1) + n,  T(0) = 0:  T(10) = 55, T(20) = 210   (n(n+1)/2 = 55, 210)
+T(n) = 2 T(n/2) + n        for n > 1      (two half-size problems + one pass to merge)
+T(1) = 1                                  (one element: nothing to do but look at it)
 ```
 
-The first recurrence is exponential because the problem size shrinks by **one** while the number of subproblems doubles; the second is quadratic because it shrinks by one with a single subproblem. Shrinking by a *factor* (halving) is what makes divide-and-conquer fast, as the next method shows.
+**The name.** An equation in which the unknown function T appears on both sides is a **recurrence**. Every divide-and-conquer algorithm has the shape **a** subproblems of size **n/b** each, plus **f(n)** work to split and to combine. Here a = 2, b = 2, f(n) = n.
 
-**Method 2: the recursion tree.** Draw one node per recursive call, label each with the work it does *excluding* its recursive calls, and sum the labels level by level. For merge sort with n = 16 the script prints the tree:
+**What people mix up.** The recurrence is only as correct as your accounting. It must include *all* the work, including work that is easy to forget: copying into a temporary array, building the sublists.
 
-```text
-recursion tree of T(n) = 2T(n/2) + n for n = 16 (work per level = nodes x f(size); leaves cost 1 each)
-  level 0:  1 subproblems of size 16, work 16
-  level 1:  2 subproblems of size  8, work 16
-  level 2:  4 subproblems of size  4, work 16
-  level 3:  8 subproblems of size  2, work 16
-  level 4: 16 subproblems of size  1, work 16
-  total = 80   T(16) = 80
-```
+**Why we want a closed form.** "T(n) = 2T(n/2) + n" does not tell you whether the algorithm is usable for n = 10⁶. We want a formula in n alone. There are three standard ways to get it, and we use all three because each catches what the others miss: unrolling (section 18), the recursion tree (section 19) and substitution (section 20).
 
-Each level does the same total work, n, because halving the size doubles the number of nodes. There are log₂ n + 1 levels, so the total is n log₂ n + n. The answer is read off the picture before any algebra, which is the strength of the method.
+## 18. Method 1, unrolling: compute the first values, then see the pattern
+
+**The situation.** Two simpler recurrences, where the problem shrinks by *one* instead of by half.
+
+- T(n) = T(n − 1) + n, with T(0) = 0. (This is the shape of insertion sort's worst case: inserting the k-th element costs up to k − 1 steps.)
+- T(n) = 2T(n − 1) + 1, with T(0) = 0. (The Tower of Hanoi: move n − 1 discs away, move the big one, move n − 1 discs back on it.)
+
+**Do it.** Start at T(0) and compute upward. `python l01_recurrences.py unroll`:
+
+| n | T(n) = T(n−1) + n | how it was computed | T(n) = 2T(n−1) + 1 | how it was computed | 2ⁿ − 1 |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | given | 0 | given | 0 |
+| 1 | 1 | 0 + 1 | 1 | 2 × 0 + 1 | 1 |
+| 2 | 3 | 1 + 2 | 3 | 2 × 1 + 1 | 3 |
+| 3 | 6 | 3 + 3 | 7 | 2 × 3 + 1 | 7 |
+| 4 | 10 | 6 + 4 | 15 | 2 × 7 + 1 | 15 |
+| 5 | 15 | 10 + 5 | 31 | 2 × 15 + 1 | 31 |
+| 6 | 21 | 15 + 6 | 63 | 2 × 31 + 1 | 63 |
+| 7 | 28 | 21 + 7 | 127 | 2 × 63 + 1 | 127 |
+
+**What do you see?** In the right-hand half, T(n) equals 2ⁿ − 1 in every row. In the left-hand half, T(1) = 1, T(2) = 1 + 2, T(3) = 1 + 2 + 3: each value is the sum of the numbers 1 to n.
+
+**The same thing with letters.** Substitute the recurrence into itself:
+
+T(n) = n + T(n − 1) = n + (n − 1) + T(n − 2) = … = n + (n − 1) + … + 1 = n(n + 1)/2 = Θ(n²).
+
+The program prints n(n + 1)/2 for n = 0 to 7 as a second table: 0, 1, 3, 6, 10, 15, 21, 28, the same numbers as the first column. For the Hanoi recurrence: 1 + 2 + 4 + … + 2ⁿ⁻¹ = 2ⁿ − 1, and that is the right column.
+
+**Why one is quadratic and the other exponential.** In both the problem shrinks by one. But in the first there is *one* subproblem, so you add up n numbers. In the second there are *two*, so the work doubles at every step. Shrinking by a **factor** (halving) is what makes divide and conquer fast, as the next method shows.
+
+## 19. Method 2, the recursion tree: draw the calls and add up each level
+
+**The situation.** For T(n) = 2T(n/2) + n there is no "minus one" to unroll. Instead we draw one box per recursive call and write in it the work that call does *itself*, not counting its own calls.
+
+**Before.** n = 8. The top call has size 8 and does the merge of 8. It makes two calls of size 4, each does a merge of 4. Each of those makes two calls of size 2, and so on, down to calls of size 1.
 
 ```mermaid
 flowchart TD
@@ -261,31 +652,123 @@ flowchart TD
     A --> A2["size 2, work 2"]
     B --> B1["size 2, work 2"]
     B --> B2["size 2, work 2"]
-    A1 --> L1["size 1"]
-    A1 --> L2["size 1"]
-    A2 --> L3["size 1"]
-    A2 --> L4["size 1"]
-    B1 --> L5["size 1"]
-    B1 --> L6["size 1"]
-    B2 --> L7["size 1"]
-    B2 --> L8["size 1"]
+    A1 --> L1["size 1, work 1"]
+    A1 --> L2["size 1, work 1"]
+    A2 --> L3["size 1, work 1"]
+    A2 --> L4["size 1, work 1"]
+    B1 --> L5["size 1, work 1"]
+    B1 --> L6["size 1, work 1"]
+    B2 --> L7["size 1, work 1"]
+    B2 --> L8["size 1, work 1"]
 ```
 
-**How to read this diagram.** This is the recursion tree of merge sort on 8 elements. Each box is one recursive call, labelled with the size of its subproblem and the work it does itself (the merge); the leaves do constant work. Read one level at a time: level 0 has one box of work 8, level 1 has two boxes of work 4, level 2 has four boxes of work 2, so every level adds up to 8 = n. The thing to notice is that the tree has log₂ 8 = 3 levels of merging above the leaves, and each level costs the same: that is where "n log n" comes from.
+**How to read this diagram.** Each box is one recursive call, labelled with the size of its subproblem and the work it does itself. Read one level at a time: the top box has work 8; the two boxes below have 4 each, together 8; the four boxes below have 2 each, together 8; the eight leaves have 1 each, together 8. The thing to notice is that every level adds up to the same number, n = 8.
 
-**Method 3: substitution (guess and verify).** If you have a guess for the closed form, you can *prove* it by induction on n, which turns the recursion tree's evidence into a proof. Claim: for n a power of 2, T(n) = n log₂ n + n for T(n) = 2T(n/2) + n, T(1) = 1.
+**Add the levels.** `python l01_recurrences.py tree8` prints the table, first for n = 8 and then for n = 16:
 
-- *Base:* n = 1: T(1) = 1 = 1 · 0 + 1. ✓
-- *Step:* assume the claim for n/2. Then T(n) = 2T(n/2) + n = 2[(n/2)(log₂ n − 1) + n/2] + n = n(log₂ n − 1) + n + n = n log₂ n + n. ✓
+n = 8:
 
-The proof used the induction hypothesis in exactly one place, and the guess was exact. Be careful with *inequality* guesses: if you guess T(n) ≤ c · n log n, the base case n = 1 gives c · 1 · 0 = 0 < T(1), so the induction has to start at n₀ = 2 with a constant large enough for the base cases. The chapter [A2 — Method 1: the substitution method](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#method-1-the-substitution-method-guess-and-verify) works this guess as an inequality, with the constants c = 2 and n₀ = 2 (c = 1 from n₀ = 1 fails the base case, as the paragraph above explains).
+| level | subproblems | size of each | work of each | work of the level | level / previous level |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 1 | 8 | 8 | 8 | - |
+| 1 | 2 | 4 | 4 | 8 | 1.000 |
+| 2 | 4 | 2 | 2 | 8 | 1.000 |
+| 3 | 8 | 1 | 1 | 8 | 1.000 |
 
-## 7. The master theorem, derived from the recursion tree
+total = 32
 
-The three examples so far were solved one at a time. Most divide-and-conquer recurrences have the form **T(n) = a·T(n/b) + c·nᵈ** with constants a ≥ 1, b > 1 and d ≥ 0, and a single computation solves them all. Take n = bᵏ (so k = log_b n) and draw the tree.
+n = 16:
 
-- **Level i** (for i = 0, 1, …, k − 1) has **aⁱ** nodes, each of size n/bⁱ. Each does c(n/bⁱ)ᵈ work, so the level's total is c · nᵈ · (a/bᵈ)ⁱ. Write **r = a / bᵈ**; the level totals form a geometric sequence c·nᵈ, c·nᵈ·r, c·nᵈ·r², …
-- **The leaves** (level k) are aᵏ = a^(log_b n) = **n^(log_b a)** nodes of constant work each.
+| level | subproblems | size of each | work of each | work of the level | level / previous level |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 1 | 16 | 16 | 16 | - |
+| 1 | 2 | 8 | 8 | 16 | 1.000 |
+| 2 | 4 | 4 | 4 | 16 | 1.000 |
+| 3 | 8 | 2 | 2 | 16 | 1.000 |
+| 4 | 16 | 1 | 1 | 16 | 1.000 |
+
+total = 80
+
+**What happened?** Halving the size doubles the number of calls, so the work per level stays n. There are log₂ n + 1 levels (4 for n = 8, 5 for n = 16), so the total is n(log₂ n + 1) = n log₂ n + n. Check: 16 · 4 + 16 = 80 and 8 · 3 + 8 = 32, as in the tables. The answer is read off the picture before any algebra, and that is the strength of this method.
+
+## 20. Method 3, substitution: prove the guess by induction
+
+**The situation.** The tree gave us a guess: T(n) = n log₂ n + n for n a power of 2. A guess based on a picture is not a proof. Induction turns it into one.
+
+**Evidence first.** `python l01_recurrences.py induct` computes T(n) from the recurrence and compares it with the guess:
+
+| n | T(n) computed from the recurrence | n log₂ n + n | equal? |
+| --- | --- | --- | --- |
+| 1 | 1 | 1 | yes |
+| 2 | 4 | 4 | yes |
+| 4 | 12 | 12 | yes |
+| 8 | 32 | 32 | yes |
+| 16 | 80 | 80 | yes |
+| 32 | 192 | 192 | yes |
+| 64 | 448 | 448 | yes |
+| 128 | 1024 | 1024 | yes |
+| 256 | 2304 | 2304 | yes |
+
+**The proof, line by line.** Claim: for n a power of 2, T(n) = n log₂ n + n.
+
+1. *Base case n = 1.* T(1) = 1, and 1 · log₂ 1 + 1 = 1 · 0 + 1 = 1. ✓
+2. *Induction hypothesis.* Assume the claim for n/2: T(n/2) = (n/2) log₂(n/2) + n/2.
+3. Use the recurrence: T(n) = 2T(n/2) + n.
+4. Insert the hypothesis: T(n) = 2 · [(n/2) log₂(n/2) + n/2] + n.
+5. Multiply out the 2: T(n) = n log₂(n/2) + n + n.
+6. Use log₂(n/2) = log₂ n − 1: T(n) = n(log₂ n − 1) + n + n = n log₂ n − n + 2n = n log₂ n + n. ✓ ∎
+
+The hypothesis was used in exactly one place (line 4), and the guess was exact, so the induction closes without any slack.
+
+**A warning for inequality guesses.** If you guess T(n) ≤ c · n log₂ n, the base case n = 1 gives c · 1 · 0 = 0, which is less than T(1) = 1, so the induction must start at n₀ = 2 with a constant large enough for the base cases. The chapter [A2 — Method 1: the substitution method](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#method-1-the-substitution-method-guess-and-verify) works this guess as an inequality with c = 2 and n₀ = 2.
+
+**In short:** unrolling finds a pattern, the tree shows where the work is, induction proves the answer.
+
+## 21. The master theorem, derived from the tree
+
+**The situation.** You solved three recurrences one by one. Most divide-and-conquer recurrences have the form **T(n) = a · T(n/b) + c · nᵈ** with constants a ≥ 1, b > 1, d ≥ 0. One computation solves them all, and it is the recursion tree with letters in it. First we draw three trees with real numbers and see what they have in common.
+
+**Three trees for n = 16.** `python l01_recurrences.py levels`:
+
+T(n) = 2T(n/2) + n  (a = 2, bᵈ = 2):
+
+| level | subproblems | size of each | work of each | work of the level | level / previous level |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 1 | 16 | 16 | 16 | - |
+| 1 | 2 | 8 | 8 | 16 | 1.000 |
+| 2 | 4 | 4 | 4 | 16 | 1.000 |
+| 3 | 8 | 2 | 2 | 16 | 1.000 |
+| 4 | 16 | 1 | 1 | 16 | 1.000 |
+
+total = 80
+
+T(n) = 3T(n/2) + n  (a = 3, bᵈ = 2):
+
+| level | subproblems | size of each | work of each | work of the level | level / previous level |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 1 | 16 | 16 | 16 | - |
+| 1 | 3 | 8 | 8 | 24 | 1.500 |
+| 2 | 9 | 4 | 4 | 36 | 1.500 |
+| 3 | 27 | 2 | 2 | 54 | 1.500 |
+| 4 | 81 | 1 | 1 | 81 | 1.500 |
+
+total = 211
+
+T(n) = 2T(n/2) + n²  (a = 2, bᵈ = 4):
+
+| level | subproblems | size of each | work of each | work of the level | level / previous level |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 1 | 16 | 256 | 256 | - |
+| 1 | 2 | 8 | 64 | 128 | 0.500 |
+| 2 | 4 | 4 | 16 | 64 | 0.500 |
+| 3 | 8 | 2 | 4 | 32 | 0.500 |
+| 4 | 16 | 1 | 1 | 16 | 0.500 |
+
+total = 496
+
+**What do you see?** In every tree the work per level is multiplied by the same number from one level to the next: 1 in the first, 1.5 in the second, 0.5 in the third. A sequence where each term is the previous one times a fixed number r is a **geometric sequence**, and r is here the ratio a / bᵈ: 2/2, 3/2 and 2/4.
+
+**Where the ratio comes from.** On level i there are aⁱ calls, each of size n/bⁱ, each doing c · (n/bⁱ)ᵈ work. The level's total is aⁱ · c · nᵈ / bᵈⁱ = c · nᵈ · (a/bᵈ)ⁱ. So with **r = a / bᵈ** the level totals are c·nᵈ, c·nᵈ·r, c·nᵈ·r², …. The tree has k = log_b n levels above the leaves, and the **leaves** are aᵏ = a^(log_b n) = **n^(log_b a)** calls with constant work each. (Check with the second tree: 3⁴ = 81 leaves, and 16^(log₂ 3) = 3⁴ = 81.)
 
 The total is therefore
 
@@ -293,62 +776,63 @@ The total is therefore
 T(n) = c·nᵈ · (1 + r + r² + ... + r^(k-1))  +  Θ(n^(log_b a))
 ```
 
-and the behaviour of the geometric sum depends only on r:
+**Three cases**, because the sum behaves differently depending on r:
 
-| r = a/bᵈ | The level totals… | The sum 1 + r + … + r^(k−1) is | T(n) | Who dominates |
-| --- | --- | --- | --- | --- |
-| r < 1 (a < bᵈ) | shrink geometrically | at most 1/(1 − r), a constant | **Θ(nᵈ)** | the root |
-| r = 1 (a = bᵈ) | are all equal | exactly k = log_b n | **Θ(nᵈ log n)** | every level equally |
-| r > 1 (a > bᵈ) | grow geometrically | (r^k − 1)/(r − 1) = Θ(r^k) | **Θ(n^(log_b a))** | the leaves |
+| r = a/bᵈ | The level totals… | The sum 1 + r + … + r^(k−1) is | T(n) | Who dominates | Seen above |
+| --- | --- | --- | --- | --- | --- |
+| r < 1 (a < bᵈ) | shrink geometrically | at most 1/(1 − r), a constant | **Θ(nᵈ)** | the root | third tree: top level 256 of total 496 |
+| r = 1 (a = bᵈ) | are all equal | exactly k = log_b n | **Θ(nᵈ log n)** | every level equally | first tree: five levels of 16 |
+| r > 1 (a > bᵈ) | grow geometrically | (rᵏ − 1)/(r − 1) = Θ(rᵏ) | **Θ(n^(log_b a))** | the leaves | second tree: last level 81 of total 211 |
 
-The last row needs one more line: for r > 1, c·nᵈ · r^k = c·nᵈ · aᵏ / b^(dk) = c·nᵈ · aᵏ / nᵈ = c·aᵏ = c · n^(log_b a) (using b^k = n, so b^(dk) = nᵈ). The leaves and the upper levels are then of the same order, and the sum is Θ(n^(log_b a)). In the first row the leaves cost n^(log_b a), which is o(nᵈ) because a < bᵈ means log_b a < d, so they do not change the answer.
+**One more line for the last row.** For r > 1: c·nᵈ · rᵏ = c·nᵈ · aᵏ / b^(dk) = c·nᵈ · aᵏ / nᵈ = c · aᵏ = c · n^(log_b a), using bᵏ = n, so b^(dk) = nᵈ. The upper levels and the leaves are then of the same order. In the first row the leaves cost n^(log_b a), which is o(nᵈ) because a < bᵈ means log_b a < d, so the leaves do not change the answer.
 
-This is the **master theorem** for recurrences with f(n) = Θ(nᵈ): compare **a with bᵈ**. It is a proof for n a power of b; the same results hold for general n when the subproblem sizes are ⌊n/b⌋ and ⌈n/b⌉, and the more general statement with an arbitrary f(n) (three cases, plus a regularity condition for the third) is in the chapter [A2 — The Master Theorem: complete with all cases](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#3-the-master-theorem--complete-with-all-cases); the same chapter lists the cases where the theorem does *not* apply (a gap between cases, `n/log n`, non-monotone f). The classical D&C chapter has a short [recursion-tree derivation of the merge sort case](../../../../03_Algorithms/02c_Divide_And_Conquer.md#complexity-from-first-principles-recursion-tree-for-tn--2tn2--n) if you want a second view.
+**The name.** This is the **master theorem** for f(n) = c · nᵈ: **compare a with bᵈ**. It is proved here for n a power of b; the same results hold for other n when the subproblem sizes are ⌊n/b⌋ and ⌈n/b⌉. The general statement with any f(n) (three cases and a regularity condition) is in the chapter [A2 — The Master Theorem: complete with all cases](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#3-the-master-theorem--complete-with-all-cases), which also lists where the theorem does *not* apply. The chapter on divide and conquer has a short [recursion-tree derivation of the merge sort case](../../../../03_Algorithms/02c_Divide_And_Conquer.md#complexity-from-first-principles-recursion-tree-for-tn--2tn2--n) as a second view.
 
-Check the theorem against exact values. The script evaluates each recurrence exactly (with T(1) = 1) and prints T(n)/g(n) for the Θ(g) the theorem predicts; a ratio that settles on a constant confirms the prediction:
+**Check the theorem against exact values.** `python l01_recurrences.py` (no argument) evaluates each recurrence exactly with T(1) = 1 and prints T(n)/g(n), where g is the Θ the theorem predicts. A ratio that settles on a constant is evidence for Θ(g):
 
-```text
-T(n)/g(n) for n = 2^k; a ratio that settles on a constant confirms Theta(g)
-recurrence                 master theorem says              n=2^4     n=2^8    n=2^12    n=2^16
-T(n) = 2T(n/2) + n         all levels equal: n log n        1.250     1.125     1.083     1.062
-T(n) = 2T(n/2) + 1         leaves dominate: n               1.938     1.996     2.000     2.000
-T(n) = 4T(n/2) + n         leaves dominate: n^2             1.938     1.996     2.000     2.000
-T(n) = 3T(n/2) + n         leaves dominate: n^1.585         2.605     2.922     2.985     2.997
-T(n) = 2T(n/2) + n^2       root dominates: n^2              1.938     1.996     2.000     2.000
-T(n) = T(n/2) + 1          all levels equal: log n          1.250     1.125     1.083     1.062
-```
+| recurrence | master theorem says | n = 2⁴ | n = 2⁸ | n = 2¹² | n = 2¹⁶ |
+| --- | --- | --- | --- | --- | --- |
+| T(n) = 2T(n/2) + n | all levels equal: n log n | 1.250 | 1.125 | 1.083 | 1.062 |
+| T(n) = 2T(n/2) + 1 | leaves dominate: n | 1.938 | 1.996 | 2.000 | 2.000 |
+| T(n) = 4T(n/2) + n | leaves dominate: n² | 1.938 | 1.996 | 2.000 | 2.000 |
+| T(n) = 3T(n/2) + n | leaves dominate: n^1.585 | 2.605 | 2.922 | 2.985 | 2.997 |
+| T(n) = 2T(n/2) + n² | root dominates: n² | 1.938 | 1.996 | 2.000 | 2.000 |
+| T(n) = T(n/2) + 1 | all levels equal: log n | 1.250 | 1.125 | 1.083 | 1.062 |
 
-Every row settles on a constant, which is the numerical evidence for the prediction (the proof is the geometric sum above). Merge sort's ratio to n log₂ n is 1.06 at 65,536 and still falling, because the exact value is n log₂ n + n and the extra n becomes negligible. Work three rows by the table. For T(n) = 4T(n/2) + n we have a = 4 and bᵈ = 2¹ = 2, so r = 2 > 1 and the leaves dominate: Θ(n^(log₂ 4)) = Θ(n²), matching the ratio 2.000. For T(n) = 3T(n/2) + n, r = 3/2 > 1 and the exponent is log₂ 3 ≈ 1.585. For T(n) = 2T(n/2) + n², a = 2 < bᵈ = 4, so r = ½ < 1 and the root dominates: Θ(n²). Compare the second and third rows of the table: the same ratio 2.000 comes from different mechanisms, the first from many cheap leaves and the second from one expensive root, which is why you identify the case before quoting the result.
+**Work three rows with the case table.**
 
-The tree for the third row shows what "the leaves dominate" looks like. In T(n) = 3T(n/2) + n with n = 16 the work per level grows by a factor of 3/2:
+- T(n) = 4T(n/2) + n: a = 4 and bᵈ = 2¹ = 2, so r = 2 > 1 and the leaves dominate: Θ(n^(log₂ 4)) = Θ(n²). The ratio 2.000 agrees.
+- T(n) = 3T(n/2) + n: r = 3/2 > 1, the leaves dominate, and the exponent is log₂ 3 ≈ 1.585.
+- T(n) = 2T(n/2) + n²: a = 2 < bᵈ = 4, so r = ½ < 1 and the root dominates: Θ(n²).
 
-```text
-recursion tree of T(n) = 3T(n/2) + n for n = 16: work grows by 3/2 per level, the leaves dominate
-  level 0:   1 subproblems of size 16, work 16
-  level 1:   3 subproblems of size  8, work 24
-  level 2:   9 subproblems of size  4, work 36
-  level 3:  27 subproblems of size  2, work 54
-  level 4:  81 subproblems of size  1, work 81
-  total = 211   T(16) = 211   (closed form 3n^1.585 - 2n = 211)
-```
+**What people mix up.** The rows T(n) = 4T(n/2) + n and T(n) = 2T(n/2) + n² give the same ratio 2.000 for different reasons: the first from many cheap leaves, the second from one expensive root (compare the third tree above with the second). So identify the case before quoting the result. Merge sort's ratio to n log₂ n is 1.06 at 65,536 and still falling, because the exact value is n log₂ n + n and the extra n becomes negligible.
 
-The last level alone (81) is more than a third of the total. Compare this with the merge sort tree above where every level cost 16.
+## 22. Saving one call, and the recurrences the theorem does not cover
 
-**Why this matters: saving one recursive call.** Suppose a multiplication-like algorithm splits a problem into 4 half-size problems and combines in linear time. Then T(n) = 4T(n/2) + n = Θ(n²). If an algebraic trick reduces the 4 calls to 3 (this is what Karatsuba's integer multiplication does), the recurrence becomes T(n) = 3T(n/2) + n = Θ(n^1.585). The script computes the exact values for n = 2¹⁶:
+**Saving one recursive call.** Suppose a multiplication-like algorithm splits a problem into 4 half-size problems and combines in linear time: T(n) = 4T(n/2) + n = Θ(n²). If an algebraic trick reduces the 4 calls to 3 (this is what Karatsuba's integer multiplication does) the recurrence becomes T(n) = 3T(n/2) + n = Θ(n^1.585). `python l01_recurrences.py saving`:
 
-```text
-saving one recursive call (4 calls -> 3 calls on halves, linear combine), n = 2^16:
-  T4(n) = 8589869056   T3(n) = 129009091   ratio 66.6
-```
+| n | T4(n) = 4T(n/2) + n | T3(n) = 3T(n/2) + n | T4 / T3 |
+| --- | --- | --- | --- |
+| 16 | 496 | 211 | 2.4 |
+| 256 | 130816 | 19171 | 6.8 |
+| 4096 | 33550336 | 1586131 | 21.2 |
+| 65536 | 8589869056 | 129009091 | 66.6 |
 
-Removing one of four subproblems makes the algorithm about 67 times cheaper at n = 65,536, and the gap keeps growing with n, because it is a difference in the *exponent*. This is why the number of recursive calls and the shrink factor, a and b, are the quantities to optimise first.
+Removing one of four subproblems makes the algorithm 67 times cheaper at n = 65,536, and the gap keeps growing, because it is a difference in the **exponent**. This is why a and b, the number of calls and the shrink factor, are the quantities to improve first.
 
-A last warning: the master theorem needs the subproblem sizes to be a *constant fraction* of n. Subtractive recurrences like T(n) = T(n−1) + n and T(n) = 2T(n−1) + 1 (Section 6) must be unrolled. And when f(n) is not a power of n, as in T(n) = 2T(n/2) + n log₂ n, build the tree: level i has 2ⁱ nodes of size n/2ⁱ and total work n · log₂(n/2ⁱ), so the sum over the k levels is n · (k + (k−1) + … + 1) ≈ n k²/2, which is **Θ(n log² n)**. The script confirms it: T(n)/(n log₂² n) settles near 0.5.
+**Subtractive recurrences.** The master theorem needs the subproblems to be a constant *fraction* of n. T(n) = T(n − 1) + n and T(n) = 2T(n − 1) + 1 (section 18) must be unrolled.
 
-```text
-T(n) = 2T(n/2) + n log2 n (not of the form n^d): T(n)/(n log2(n)^2)
-  2^4: 0.688  2^8: 0.578  2^12: 0.549  2^16: 0.535  2^20: 0.527
-```
+**A combine cost that is not a power of n.** Take T(n) = 2T(n/2) + n log₂ n. Draw the tree for n = 16: level i has 2ⁱ calls of size n/2ⁱ, each doing (n/2ⁱ) · log₂(n/2ⁱ) work. `python l01_recurrences.py nlogn`:
+
+| level | nodes | size | work of the level |
+| --- | --- | --- | --- |
+| 0 | 1 | 16 | 64 |
+| 1 | 2 | 8 | 48 |
+| 2 | 4 | 4 | 32 |
+| 3 | 8 | 2 | 16 |
+| 4 | 16 | 1 | 16 |
+
+total = 176 and T(16) = 176. In general the level totals are n·k, n·(k − 1), …, n·1 for k = log₂ n, so the sum is n · (k + (k − 1) + … + 1) ≈ n k²/2, which is **Θ(n log² n)**. (The bottom row is 16, not 0, because a leaf costs 1 and not log₂ 1 = 0.) The script confirms the constant: T(n)/(n log₂² n) is 0.688, 0.578, 0.549, 0.535, 0.527 for n = 2⁴, 2⁸, 2¹², 2¹⁶, 2²⁰, settling near ½ (it is the block before the last one in the output of `python l01_recurrences.py`).
 
 ```mermaid
 flowchart TD
@@ -363,7 +847,7 @@ flowchart TD
     Cmp -->|"a greater than b^d"| Leaves["Theta of n to the log base b of a (leaves dominate)"]
 ```
 
-**How to read this diagram.** Start at the top with the recurrence and follow the questions. The first question separates divide-and-conquer (shrink by a factor) from subtractive recurrences, which must be unrolled. The second question checks that the combine cost is a power of n; if it is not, fall back on the recursion tree, which always works. The last question is the master theorem itself, a single comparison of a with bᵈ. The thing to notice is that **every branch ends in a sum over the tree's levels**; the theorem is a shortcut for that sum, not a different idea.
+**How to read this diagram.** Start at the top with the recurrence and follow the questions. The first question separates divide and conquer (shrink by a factor) from subtractive recurrences, which must be unrolled. The second checks that the combine cost is a power of n; if not, fall back on the recursion tree, which always works. The last question is the master theorem itself. The thing to notice is that every branch ends in a sum over the levels of a tree: the theorem is a shortcut for that sum, not a different idea.
 
 ---
 
@@ -373,7 +857,15 @@ flowchart TD
 
 <details><summary>Answer</summary>
 
-For 7T(n/2) + n²: a = 7, b = 2, d = 2, so bᵈ = 4 and a = 7 > 4, the leaves dominate: **T(n) = Θ(n^(log₂ 7)) = Θ(n^2.807)**. (This is the recurrence of Strassen's matrix multiplication, where seven half-size products replace the obvious eight.) For 4T(n/2) + n²: a = 4 = bᵈ, so every level does equal work and T(n) = Θ(n² log n). The script evaluates both exactly at n = 1,024 (with T(1) = 1): 4T(n/2) + n² costs 11,534,336 steps and 7T(n/2) + n² costs 657,710,813, a factor of 57 more. Seven calls are the better recursion only if they replace *eight* (Strassen's situation, Θ(n³) down to Θ(n^2.807)); next to a four-call recurrence with the same combine cost they are worse. Compare recurrences for the same problem, never across problems.
+For 7T(n/2) + n²: a = 7, b = 2, d = 2, so bᵈ = 4 and a = 7 > 4: the leaves dominate and **T(n) = Θ(n^(log₂ 7)) = Θ(n^2.807)**. (This is the recurrence of Strassen's matrix multiplication, where seven half-size products replace the obvious eight.) For 4T(n/2) + n²: a = 4 = bᵈ, so every level does equal work and T(n) = Θ(n² log n). `python l01_recurrences.py compare7` evaluates both exactly with T(1) = 1:
+
+| n | T7 = 7T(n/2) + n² | T4 = 4T(n/2) + n² | T7 / T4 |
+| --- | --- | --- | --- |
+| 16 | 5261 | 1280 | 4.1 |
+| 256 | 13363821 | 589824 | 22.7 |
+| 1024 | 657710813 | 11534336 | 57.0 |
+
+Seven calls are better only if they replace *eight* (Strassen's situation, Θ(n³) down to Θ(n^2.807)); next to a four-call recurrence with the same combine cost they are worse. Compare recurrences for the same problem, never across problems.
 
 </details>
 
@@ -381,7 +873,7 @@ For 7T(n/2) + n²: a = 7, b = 2, d = 2, so bᵈ = 4 and a = 7 > 4, the leaves do
 
 <details><summary>Answer</summary>
 
-Draw the tree. Level i has 2ⁱ nodes of size n/2ⁱ, so the level's work is 2ⁱ · (n/2ⁱ)/log₂(n/2ⁱ) = n/(k − i) where k = log₂ n. Summing over i = 0 … k−1 gives n · (1/k + 1/(k−1) + … + 1/1) = n · H_k, the harmonic number H_k ≈ ln k. So T(n) = Θ(n log log n). (The chapter [A2 — when the master theorem does not apply](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#when-the-master-theorem-does-not-apply) quotes the same result.) The recursion tree is the general tool; the master theorem is its special case where the level sums are geometric.
+Draw the tree. Level i has 2ⁱ calls of size n/2ⁱ, so the level's work is 2ⁱ · (n/2ⁱ)/log₂(n/2ⁱ) = n/(k − i), where k = log₂ n. Summing over i = 0 … k − 1 gives n · (1/k + 1/(k − 1) + … + 1/1) = n · H_k, the harmonic number H_k ≈ ln k. So T(n) = Θ(n log log n). (The chapter [A2 — when the master theorem does not apply](../../../../03_Algorithms/A2_Complexity_FirstPrinciples.md#when-the-master-theorem-does-not-apply) quotes the same result.) The recursion tree is the general tool; the master theorem is its special case in which the level sums are geometric. This result was derived by hand and is **not run here**.
 
 </details>
 
@@ -389,33 +881,35 @@ Draw the tree. Level i has 2ⁱ nodes of size n/2ⁱ, so the level's work is 2�
 
 <details><summary>Answer</summary>
 
-T(n) = 3T(n/2) + n has a = 3, bᵈ = 2, so it is Θ(n^1.585), asymptotically better than n². At n = 2¹⁶ the script shows how much: 3T(n/2) + n costs 129,009,091 steps against 8,589,869,056 for the 4-call version, whose growth equals brute force's. What would change the decision: (1) the constants (a combine step of 50n instead of n moves the crossover to larger n; compute T for your n rather than trusting the exponent), (2) the recursion overhead (function calls, extra memory), and (3) a cutoff: practical implementations switch to the simple method below some size, as hybrid sorts do. The theory says which wins as n grows; the counts say where.
+T(n) = 3T(n/2) + n has a = 3, bᵈ = 2, so it is Θ(n^1.585), asymptotically better than n². At n = 2¹⁶ the table of section 22 shows how much: 3T(n/2) + n costs 129,009,091 steps against 8,589,869,056 for the 4-call version, whose growth equals brute force's. What would change the decision: (1) the constants (a combine step of 50n instead of n moves the crossover to larger n; compute T for your n rather than trusting the exponent), (2) the recursion overhead (function calls, extra memory), and (3) a cutoff: practical implementations switch to the simple method below some size, as hybrid sorts do. The theory says which wins as n grows; the counts say where.
 
 </details>
 
 ---
 
-## 8. What goes wrong in practice
+## 23. What goes wrong in practice
 
 | Symptom | Cause | How to find it | Fix |
 | --- | --- | --- | --- |
-| "My O(n log n) code is slower than the O(n²) code on my test" | The test is small, or the constants differ | Count operations for the real n; compare the formulas, not the labels | Choose by the count at the n you will see; keep the simple algorithm for small n |
+| "My O(n log n) code is slower than the O(n²) code on my test" | The test is small, or the constants differ | Count operations for the real n; compare the formulas, not the labels (Challenge 2) | Choose by the count at the n you will see; keep the simple algorithm for small n |
 | A bound is quoted without a case | Best, worst and average are mixed up | Ask "worst case over what, average over which distribution?" | Name the case: Θ(n) best, Θ(n²) worst and average for insertion sort |
 | Claiming Θ where only O is proved | An upper bound was shown, the lower bound was not | Check that both inequalities have constants | Prove Ω as well, or write O |
-| Dropping a term that is not lower-order | A product was treated as a sum (an inner loop that scales with n) | Count the loop nest line by line (Section 3) | Multiply nested counts, add sequential counts |
-| A recurrence solved with the wrong case | a was compared with b instead of bᵈ; or the combine cost was forgotten | Evaluate the recurrence numerically for n = 2⁴ … 2¹⁶ and look at T(n)/g(n) | Draw the tree for one small n and add the levels |
-| A solution "proved" by induction that has the wrong constant in the base case | The hypothesis was not checked at the smallest n | Test the claim at n₀ and at n₀ + 1 | Start the induction at a larger n₀, or enlarge the constant |
+| Dropping a term that is not lower-order | A product was treated as a sum (an inner loop that scales with n) | Make the table of variables for n = 4 (sections 3 to 5) | Multiply nested counts, add sequential counts |
+| A recurrence solved with the wrong case | a was compared with b instead of bᵈ; or the combine cost was forgotten | Evaluate the recurrence for n = 2⁴ … 2¹⁶ and look at T(n)/g(n) | Draw the tree for one small n and add the levels |
+| A solution "proved" by induction has the wrong constant in the base case | The hypothesis was not checked at the smallest n | Test the claim at n₀ and at n₀ + 1 | Start the induction at a larger n₀, or enlarge the constant |
 | Exponential time from a recurrence that looks harmless | The problem shrinks by one, not by a factor | The recurrence has T(n−1) or T(n−2) | Look for overlapping subproblems or a way to halve the size (Week 13 returns to this) |
 
-## 9. Summary
+## 24. The lecture on one page
 
-- Compare algorithms by **counting operations in the RAM model**, never by timing; the count is machine-independent and can be derived on paper.
-- The count depends on the input: **worst case** (a guarantee), **best case** (a capability), **average case** (valid only for a stated distribution). Insertion sort is Θ(n) best, Θ(n²) worst, about n²/4 comparisons on average; linear search averages (n+1)/2 on a uniform present key.
-- **O** is an upper bound, **Ω** a lower bound, **Θ** both; to prove one, produce c and n₀; to refute one, show that no constants work. Drop constants and lower-order terms, never exponents.
-- A recursive algorithm gives a **recurrence**; solve it by **unrolling**, by **drawing the recursion tree**, or by **substitution** (induction). The master theorem is the tree's geometric sum: compare **a with bᵈ** and the root, all levels, or the leaves dominate.
-- Constants decide where two bounds cross; use counts for your actual n.
+- **Counting.** Compare algorithms by counting steps in the RAM model, never by timing. To count a loop, write the variables for n = 4 after each line, then find the formula. Single loop: n. Pairs: n(n − 1)/2. Doubling inner loop: n⌈log₂ n⌉.
+- **Cases.** The count depends on the input. Worst case: a guarantee. Best case: a capability. Average case: only with its distribution. Insertion sort: n − 1 comparisons best, n(n − 1)/2 worst, about n²/4 on average (the expected number of inversions is n(n − 1)/4).
+- **Growth.** Look at the ratio when n doubles. O is a ceiling, Ω a floor, Θ both; to prove one, name c and n₀; to refute one, show that every c fails. Drop constants and the base of a logarithm, never an exponent.
+- **Recurrences.** Unroll with real numbers, draw the tree and add each level, prove by induction. The master theorem is the tree's geometric sum: compare a with bᵈ, and the root, all levels or the leaves dominate.
+- **Constants** decide where two bounds cross; use counts for your actual n.
 
-**Next:** L02 applies this machinery to the first data structure with a *non-obvious* cost: the dynamic array, whose single operations are sometimes linear but whose sequences are not. You will need the idea of a *sum of costs over a sequence* rather than the cost of one call.
+**Can you explain it?** Close the page and tell somebody, or the wall: (1) why is a stopwatch no way to compare two algorithms? (2) trace the pairs loop for n = 5 and give the count with the formula; (3) say the definition of f = O(g) in words, and how you would show that n² is not O(n); (4) draw the recursion tree of T(n) = 2T(n/2) + n for n = 8 and add the levels; (5) for a = 3, b = 2, d = 1, which case is it and why do the leaves win? If you get stuck on one, go back to that section. If not, do Sheet 1, exercises 1 to 3.
+
+**Next:** [L02](L02_Dynamic_Arrays_And_Amortised_Analysis.md) applies this machinery to the first data structure with a non-obvious cost, the dynamic array, whose single operations are sometimes linear but whose sequences are not. You will need the idea of a sum of costs over a *sequence* instead of the cost of one call.
 
 ## Reading
 

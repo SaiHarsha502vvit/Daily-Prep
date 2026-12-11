@@ -103,7 +103,7 @@ A circular buffer of capacity 16 has `head = 13` and `size = 7`. (a) In which sl
 
 ## Exercise 8 ★★ — A queue from two stacks (outcome 2)
 
-A queue is built from two stacks `in` and `out` as in L03, Section 5. Perform: enqueue 1, 2, 3; dequeue; dequeue; enqueue 4, 5; dequeue; dequeue; dequeue. (a) What do the five dequeues return? (b) How many moves (a pop plus a push counts as one) are made in total, and which dequeues pour? (c) Using the potential Φ = |in|, give the amortised cost of enqueue and of dequeue (counting an ordinary push or pop as 1 and a move as 1), and conclude a bound for m operations.
+A queue is built from two stacks `in` and `out` as in L03, Section 13. Perform: enqueue 1, 2, 3; dequeue; dequeue; enqueue 4, 5; dequeue; dequeue; dequeue. (a) What do the five dequeues return? (b) How many moves (a pop plus a push counts as one) are made in total, and which dequeues pour? (c) Using the potential Φ = |in|, give the amortised cost of enqueue and of dequeue (counting an ordinary push or pop as 1 and a move as 1), and conclude a bound for m operations.
 
 <details><summary>Solution</summary>
 
