@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Demo for lecture L02 (SQL queries, joins, grouping and NULL).  Usage:  python demo_l02.py <command>
 
-Commands: order  joins  natural  tvl  nulls  fanout  setops  ties  paging
+Commands: order  joins  natural  tvl  nulls  fanout  setops  ties  paging          (the first demos of the lecture)
+          stages  jointables  naturalsteps  onwhere  countjoin  worlds  nullsteps  fanoutsteps  setcounts  tiesteps  pagesteps
+          (the step-by-step demos: they print every intermediate table of the lecture as a Markdown table)
 Every command rebuilds database `l02` from data/university.sql.
 """
 import os
@@ -247,6 +249,344 @@ def cmd_paging():
         nodes = pg.plan_nodes(pg.explain(sql, DB))
         scan = [n for n in nodes if "Scan" in n["Node Type"]][0]
         print("  %-18s %-22s rows produced by the scan: %d" % (label, scan["Node Type"], scan["Actual Rows"]))
+
+
+# ---------------------------------------------------------------- step-by-step demos (every table of the lecture)
+def md_rows(label, caption, header, rows):
+    """Print one Markdown table.  The line [label] caption names it; the lecture copies these tables."""
+    print("[%s] %s" % (label, caption))
+    print("| " + " | ".join(header) + " |")
+    print("| " + " | ".join("---" for _ in header) + " |")
+    for r in rows:
+        print("| " + " | ".join("NULL" if x is None else str(x) for x in r) + " |")
+    print()
+    return rows
+
+
+def md(label, caption, sql, header):
+    return md_rows(label, caption, header, pg.query(sql, DB))
+
+
+def tv(cond):
+    """SQL text that turns a condition into the words true / false / unknown."""
+    return "case when (%s) then 'true' when not (%s) then 'false' else 'unknown' end" % (cond, cond)
+
+
+def cmd_stages():
+    setup()
+    q = """select c.title, count(*) as passes from exam e join course c on c.cid = e.cid
+where e.grade <= 4.0 group by c.title having count(*) >= 3 order by passes desc, c.title"""
+    print("The query:\n" + q + "\n")
+    r = md("from", "after FROM and JOIN", "select e.sid, e.cid, e.attempt, e.grade, c.title from exam e join course c on c.cid = e.cid order by e.sid, e.cid, e.attempt",
+           ["sid", "cid", "attempt", "grade", "title"])
+    print("rows after FROM:", len(r), "\n")
+    md("removed", "the rows WHERE removes, with the value of its condition",
+       "select e.sid, e.cid, e.attempt, e.grade, c.title, " + tv("e.grade <= 4.0") + " from exam e join course c on c.cid = e.cid where not coalesce(e.grade <= 4.0, false) order by e.sid, e.cid, e.attempt",
+       ["sid", "cid", "attempt", "grade", "title", "grade <= 4.0"])
+    r = md("where", "after WHERE grade <= 4.0", "select e.sid, e.cid, e.attempt, e.grade, c.title from exam e join course c on c.cid = e.cid where e.grade <= 4.0 order by e.sid, e.cid, e.attempt",
+           ["sid", "cid", "attempt", "grade", "title"])
+    print("rows after WHERE:", len(r), "\n")
+    r = md("group", "after GROUP BY title: one row per group, the group's rows in the last column",
+           """select c.title, string_agg('(' || e.sid || ', ' || e.grade || ')', ' ' order by e.sid, e.attempt), count(*)
+              from exam e join course c on c.cid = e.cid where e.grade <= 4.0 group by c.title order by c.title""",
+           ["title", "rows (sid, grade) in the group", "count(*)"])
+    print("groups:", len(r), "\n")
+    md("having", "HAVING count(*) >= 3 asked of every group",
+       """select c.title, count(*), case when count(*) >= 3 then 'keep' else 'drop' end
+          from exam e join course c on c.cid = e.cid where e.grade <= 4.0 group by c.title order by c.title""",
+       ["title", "count(*)", "count(*) >= 3"])
+    md("select", "after SELECT: the output columns of the surviving groups (no order is promised yet; shown by title)",
+       """select c.title, count(*) as passes from exam e join course c on c.cid = e.cid where e.grade <= 4.0
+          group by c.title having count(*) >= 3 order by c.title""", ["title", "passes"])
+    r = md("final", "after ORDER BY passes desc, title (the whole query)", q, ["title", "passes"])
+    print("same as the full query:", r == pg.query(q, DB), "\n")
+    print("the alias passes is not known in WHERE or HAVING:")
+    err("select c.title, count(*) as passes from exam e join course c on c.cid = e.cid group by c.title having passes >= 3")
+    print("a row condition in HAVING, and a group condition in WHERE:")
+    err("select cid, count(*) n from exam group by cid having grade <= 4.0")
+    err("select cid, count(*) n from exam where count(*) >= 2 group by cid")
+    md("c2", "the courses with at least two passing exams (WHERE for the rows, HAVING for the groups)",
+       "select cid, count(*) n from exam where grade <= 4.0 group by cid having count(*) >= 2 order by cid", ["cid", "n"])
+    md("c2_rows", "the exam rows of C2 and what WHERE does with each",
+       "select sid, cid, attempt, grade, " + tv("grade <= 4.0") + " from exam where cid = 'C2' order by sid, attempt", ["sid", "cid", "attempt", "grade", "grade <= 4.0"])
+
+
+def cmd_jointables():
+    setup()
+    print("course and professor joined on pid; C6 has pid NULL, Ilves teaches nothing\n")
+    full = """select c.cid, c.title, c.pid, p.pid, p.name,
+        case when c.pid is not null and p.pid is not null then 'yes' else 'no' end,
+        case when c.cid is not null then 'yes' else 'no' end,
+        case when p.pid is not null then 'yes' else 'no' end
+        from course c full join professor p on p.pid = c.pid order by c.cid nulls last, p.pid"""
+    r = md("full", "the full join, with the rows each kind of join keeps",
+           full, ["cid", "title", "course.pid", "professor.pid", "name", "inner", "left", "right"])
+    for kind in ("join", "left join", "right join", "full join"):
+        print("  course %-10s professor: %s rows" % (kind, pg.value("select count(*) from course c %s professor p on p.pid = c.pid" % kind, DB)))
+    print()
+
+
+def cmd_onwhere():
+    setup()
+    md("all_pairs", "student left join exam on e.sid = s.sid, with no condition on the grade (16 rows), and the value of grade <= 4.0",
+       "select s.sid, s.name, e.cid, e.attempt, e.grade, " + tv("e.grade <= 4.0") + " from student s left join exam e on e.sid = s.sid order by s.sid, e.cid, e.attempt",
+       ["sid", "name", "cid", "attempt", "grade", "grade <= 4.0"])
+    md("on_match", "condition in ON: which exam rows does each student match?",
+       """select s.sid, s.name,
+              coalesce(string_agg(e.cid || ' ' || e.grade, ', ' order by e.cid, e.attempt), '(none)'),
+              greatest(count(e.sid), 1)
+          from student s left join exam e on e.sid = s.sid and e.grade <= 4.0 group by s.sid, s.name order by s.sid""",
+       ["sid", "name", "exams that satisfy the ON condition", "rows in the result"])
+    on = "select s.sid, s.name, e.cid, e.grade from student s left join exam e on e.sid = s.sid and e.grade <= 4.0 order by s.sid, e.cid, e.attempt"
+    wh = "select s.sid, s.name, e.cid, e.grade from student s left join exam e on e.sid = s.sid where e.grade <= 4.0 order by s.sid, e.cid, e.attempt"
+    r = md("on_result", "result with the condition in ON", on, ["sid", "name", "cid", "grade"])
+    print("rows:", len(r), "; students present:", len({x[0] for x in r}), "\n")
+    md("where_dropped", "the five rows that WHERE drops from the 16-row table",
+       "select s.sid, s.name, e.cid, e.attempt, e.grade, " + tv("e.grade <= 4.0") + " from student s left join exam e on e.sid = s.sid where not coalesce(e.grade <= 4.0, false) order by s.sid, e.cid, e.attempt",
+       ["sid", "name", "cid", "attempt", "grade", "grade <= 4.0"])
+    r = md("where_result", "result with the condition in WHERE", wh, ["sid", "name", "cid", "grade"])
+    print("rows:", len(r), "; students present:", len({x[0] for x in r}), "\n")
+    ion = pg.value("select count(*) from student s join exam e on e.sid = s.sid and e.grade <= 4.0", DB)
+    iwh = pg.value("select count(*) from student s join exam e on e.sid = s.sid where e.grade <= 4.0", DB)
+    print("the same two placements with an INNER join: %s rows and %s rows\n" % (ion, iwh))
+    md("anti", "the anti-join: the ON version, with e.sid shown; keep the rows where e.sid is NULL",
+       "select s.sid, s.name, e.sid, e.cid from student s left join exam e on e.sid = s.sid and e.grade <= 4.0 where s.sid in (3, 4, 6, 8) order by s.sid, e.cid",
+       ["sid", "name", "e.sid", "e.cid"])
+    md("anti_result", "after WHERE e.sid is null", "select s.sid, s.name from student s left join exam e on e.sid = s.sid and e.grade <= 4.0 where e.sid is null order by 1",
+       ["sid", "name"])
+    md("anti_exists", "the same with not exists", "select s.sid, s.name from student s where not exists (select 1 from exam e where e.sid = s.sid and e.grade <= 4.0) order by 1",
+       ["sid", "name"])
+
+
+def cmd_countjoin():
+    setup()
+    md("rows", "course left join exam on e.cid = c.cid and e.grade <= 4.0: the rows before grouping, courses C3, C6 and C7 padded",
+       "select c.cid, e.sid, e.attempt, e.grade from course c left join exam e on e.cid = c.cid and e.grade <= 4.0 order by c.cid, e.sid, e.attempt",
+       ["cid", "e.sid", "attempt", "grade"])
+    md("counts", "count(*) and count(e.sid) per course",
+       "select c.cid, count(*), count(e.sid) from course c left join exam e on e.cid = c.cid and e.grade <= 4.0 group by c.cid order by 1",
+       ["cid", "count(*)", "count(e.sid)"])
+    md("where_version", "the same with the condition in WHERE",
+       "select c.cid, count(*) from course c left join exam e on e.cid = c.cid where e.grade <= 4.0 group by c.cid order by 1", ["cid", "count(*)"])
+
+
+def cmd_worlds():
+    setup()
+    import itertools
+    vals = [("true", True), ("false", False), ("u", None)]
+
+    def ev(op, a, b):
+        if op == "and":
+            return False if (a is False or b is False) else (None if (a is None or b is None) else True)
+        return True if (a is True or b is True) else (None if (a is None or b is None) else False)
+
+    def name(x):
+        return "u" if x is None else str(x).lower()
+    rows = []
+    for na, a in vals:
+        w_true = a if a is not None else True       # the value of a if the unknown turns out true
+        w_false = a if a is not None else False     # ... or false (a known value does not change)
+        r1, r2 = not w_true, not w_false
+        rows.append([na, name(r1), name(r2), "yes" if r1 == r2 else "no", name(r1) if r1 == r2 else "u"])
+    md_rows("not", "NOT, derived: try both worlds", ["a", "NOT a if the unknown is true", "NOT a if the unknown is false", "same answer?", "NOT a"], rows)
+    for op in ("and", "or"):
+        rows = []
+        for (na, a), (nb, b) in itertools.product(vals, vals):
+            if a is None or b is None:
+                worlds = [[x] if x is not None else [True, False] for x in (a, b)]
+                results = sorted({ev(op, x, y) for x in worlds[0] for y in worlds[1]}, key=lambda z: str(z))
+                text = " / ".join(name(z) for z in results)
+                answer = name(results[0]) if len(results) == 1 else "u"
+                rows.append([na, nb, text, answer])
+        md_rows(op, op.upper() + " when one side is unknown: every possible world", ["a", "b", "results over all worlds", "answer"], rows)
+    q = """select coalesce(a::text,'u'), coalesce(b::text,'u'), coalesce((a and b)::text,'u'), coalesce((a or b)::text,'u')
+           from (values (true),(false),(null::bool)) x(a), (values (true),(false),(null::bool)) y(b)
+           where a is null or b is null order by a desc nulls last, b desc nulls last"""
+    got = pg.query(q, DB)
+    # check the derived answers against the server
+    srv = {(r[0], r[1]): (r[2], r[3]) for r in got}
+    mine = {}
+    for (na, a), (nb, b) in itertools.product(vals, vals):
+        if a is None or b is None:
+            def world(op):
+                ws = [[x] if x is not None else [True, False] for x in (a, b)]
+                res = {ev(op, x, y) for x in ws[0] for y in ws[1]}
+                return name(next(iter(res))) if len(res) == 1 else "u"
+            mine[(na, nb)] = (world("and"), world("or"))
+    print("derived answers equal the server's:", mine == srv, "\n")
+    q9 = q.replace("where a is null or b is null ", "")
+    md("server", "the server's answers for all nine rows (u = unknown)", q9, ["a", "b", "a AND b", "a OR b"])
+    md("server_not", "the server's NOT", "select coalesce(a::text,'u'), coalesce((not a)::text,'u') from (values (true),(false),(null::bool)) x(a) order by a desc nulls last", ["a", "NOT a"])
+    md("compare", "comparisons with NULL", "select " + tv("1 = null") + ", " + tv("null = null") + ", " + tv("null <> 1") + ", (null is null)::text, (null is not distinct from null)::text",
+       ["1 = NULL", "NULL = NULL", "NULL <> 1", "NULL IS NULL", "NULL IS NOT DISTINCT FROM NULL"])
+
+
+def cmd_nullsteps():
+    setup()
+    md("where", "major = 'CS' or major <> 'CS', part by part",
+       "select sid, name, major, " + tv("major = 'CS'") + ", " + tv("major <> 'CS'") + ", " + tv("major = 'CS' or major <> 'CS'") + " from student order by sid",
+       ["sid", "name", "major", "major = 'CS'", "major <> 'CS'", "the OR"])
+    print("rows kept:", pg.value("select count(*) from student where major = 'CS' or major <> 'CS'", DB),
+          "; with is distinct from 'CS':", pg.value("select count(*) from student where major is distinct from 'CS'", DB), "\n")
+    md("distinct_from", "major is distinct from 'CS'", "select sid, name, major from student where major is distinct from 'CS' order by sid", ["sid", "name", "major"])
+    pg.query("create table g (x int check (x <= 4))", DB)
+    for v in ("7", "3", "null"):
+        print("insert into g values (%s):" % v, end="")
+        err("insert into g values (%s)" % v)
+    print()
+    md("subq", "select cid, pid from course", "select cid, pid from course order by cid", ["cid", "pid"])
+    md("chain", "4 not in (...) written as one comparison per row of the subquery",
+       "select cid, pid, " + tv("4 <> pid") + " from course order by cid", ["cid", "pid", "4 <> pid"])
+    md("profs", "pid not in (select pid from course) for every professor",
+       """select p.pid, p.name, """ + tv("p.pid not in (select pid from course)") + """, """ + tv("p.pid not in (select pid from course where pid is not null)") + """,
+          case when exists (select 1 from course c where c.pid = p.pid) then 'true' else 'false' end
+          from professor p order by p.pid""",
+       ["pid", "name", "NOT IN (with the NULL)", "NOT IN (NULL removed)", "EXISTS"])
+    print("not in:", pg.query("select name from professor where pid not in (select pid from course) order by 1", DB),
+          "not in without NULL:", pg.query("select name from professor where pid not in (select pid from course where pid is not null) order by 1", DB),
+          "not exists:", pg.query("select name from professor p where not exists (select 1 from course c where c.pid = p.pid) order by 1", DB), "\n")
+    md("grades", "the grade column of exam", "select sid, cid, attempt, grade from exam order by sid, cid, attempt", ["sid", "cid", "attempt", "grade"])
+    md("agg", "aggregates over exam.grade", "select count(*), count(grade), sum(grade), round(avg(grade), 3), round(sum(grade) / count(*), 3) from exam",
+       ["count(*)", "count(grade)", "sum(grade)", "avg(grade)", "sum / count(*)"])
+    md("agg_empty", "the same aggregates over no rows", "select count(*), count(grade), sum(grade), avg(grade) from exam where false",
+       ["count(*)", "count(grade)", "sum(grade)", "avg(grade)"])
+    pg.query("create table u (k int unique, m int)", DB)
+    pg.query("insert into u values (1, 1), (null, 2), (null, 3)", DB)
+    md("unique", "table u (k int unique) after inserting k = 1, NULL, NULL", "select k, m from u order by m", ["k", "m"])
+    pg.query("create table u2 (k int unique nulls not distinct)", DB)
+    pg.query("insert into u2 values (null)", DB)
+    print("second NULL into unique nulls not distinct:", end="")
+    err("insert into u2 values (null)")
+    print()
+    md("groups", "group by major", "select major, count(*) from student group by major order by major nulls last", ["major", "count(*)"])
+
+
+def cmd_fanoutsteps():
+    setup()
+    print("Truth per student: enrolments, exams, credits of the enrolled courses.\n")
+    md("truth", "the true numbers", """select s.sid, s.name, (select count(*) from enrolment e where e.sid = s.sid),
+        (select count(*) from exam x where x.sid = s.sid),
+        (select coalesce(sum(c.credits), 0) from enrolment e join course c on c.cid = e.cid where e.sid = s.sid)
+        from student s order by s.sid""", ["sid", "name", "enrolments", "exams", "credits"])
+    md("ines_enrol", "Ines's enrolments", "select e.sid, e.cid, e.term, c.credits from enrolment e join course c on c.cid = e.cid where e.sid = 1 order by e.cid", ["sid", "cid", "term", "credits"])
+    md("ines_exam", "Ines's exams", "select sid, cid, attempt, grade from exam where sid = 1 order by cid, attempt", ["sid", "cid", "attempt", "grade"])
+    md("nine", "student join enrolment join exam, Ines only: 3 x 3 rows",
+       """select s.sid, e.cid as enrolment_cid, c.credits, x.cid as exam_cid, x.grade
+          from student s join enrolment e on e.sid = s.sid join course c on c.cid = e.cid join exam x on x.sid = s.sid
+          where s.sid = 1 order by e.cid, x.cid""", ["sid", "enrolment cid", "credits", "exam cid", "grade"])
+    wrong = """select s.sid, s.name, count(e.cid), count(x.cid)
+               from student s left join enrolment e on e.sid = s.sid left join exam x on x.sid = s.sid
+               group by s.sid, s.name order by s.sid"""
+    md("rows_per", "rows per student after the join (enrolments, exams, rows = max(1, enrolments) * max(1, exams))",
+       """select s.sid, s.name, (select count(*) from enrolment e where e.sid = s.sid), (select count(*) from exam x where x.sid = s.sid),
+          (select count(*) from student s2 left join enrolment e on e.sid = s2.sid left join exam x on x.sid = s2.sid where s2.sid = s.sid)
+          from student s order by s.sid""", ["sid", "name", "enrolments", "exams", "rows after the join"])
+    md("wrong", "count(e.cid) and count(x.cid) after joining both child tables", wrong, ["sid", "name", "n_enrol", "n_exam"])
+    md("wrong_sum", "sum of credits after joining the exams as well",
+       """select s.sid, s.name, sum(c.credits), count(*) from student s join enrolment e on e.sid = s.sid join course c on c.cid = e.cid join exam x on x.sid = s.sid
+          group by s.sid, s.name order by s.sid""", ["sid", "name", "credits (wrong)", "rows joined"])
+    md("agg_enrol", "repair A, step 1: enrolments per student", "select sid, count(*) from enrolment group by sid order by sid", ["sid", "n"])
+    md("agg_exam", "repair A, step 2: exams per student", "select sid, count(*) from exam group by sid order by sid", ["sid", "n"])
+    md("fixA", "repair A, step 3: left join both one-row-per-student tables",
+       """select s.sid, s.name, coalesce(e.n, 0), coalesce(x.n, 0), coalesce(e.credits, 0) from student s
+          left join (select e.sid, count(*) n, sum(c.credits) credits from enrolment e join course c on c.cid = e.cid group by e.sid) e on e.sid = s.sid
+          left join (select sid, count(*) n from exam group by sid) x on x.sid = s.sid order by s.sid""", ["sid", "name", "n_enrol", "n_exam", "credits"])
+    md("fixB", "repair B: one scalar subquery per number", """select s.sid, s.name, (select count(*) from enrolment e where e.sid = s.sid),
+        (select count(*) from exam x where x.sid = s.sid),
+        (select coalesce(sum(c.credits), 0) from enrolment e join course c on c.cid = e.cid where e.sid = s.sid)
+        from student s order by s.sid""", ["sid", "name", "n_enrol", "n_exam", "credits"])
+    md("fixC", "repair C: credits without the exam table", """select s.sid, s.name, sum(c.credits) from student s join enrolment e on e.sid = s.sid join course c on c.cid = e.cid
+        group by s.sid, s.name order by s.sid""", ["sid", "name", "credits"])
+    md("fixD", "repair D: count(distinct key of the child row), counts only",
+       """select s.sid, s.name, count(distinct e.cid), count(distinct x.cid || '/' || x.attempt) from student s
+          left join enrolment e on e.sid = s.sid left join exam x on x.sid = s.sid group by s.sid, s.name order by s.sid""", ["sid", "name", "n_enrol", "n_exam"])
+    md("sumdistinct", "sum(distinct credits) for Ines after the fan-out",
+       """select sum(distinct c.credits), sum(c.credits) from student s join enrolment e on e.sid = s.sid join course c on c.cid = e.cid join exam x on x.sid = s.sid where s.sid = 1""",
+       ["sum(distinct credits)", "sum(credits)"])
+
+
+def cmd_setcounts():
+    setup()
+    md("sides", "how often each value occurs", """select coalesce(v, 'NULL'), sum(l), sum(r) from (
+        select major v, 1 l, 0 r from student union all select dept, 0, 1 from professor) t group by v order by 1""", ["value", "in student.major", "in professor.dept"])
+    rows = []
+    for v in ("CS", "Math", "Physics", "NULL"):
+        row = [v]
+        for op in ("union", "union all", "intersect", "intersect all", "except", "except all"):
+            n = pg.value("select count(*) from (select major from student %s select dept from professor) t where coalesce(major, 'NULL') = '%s'" % (op, v), DB)
+            row.append(n)
+        rows.append(row)
+    md_rows("table", "how often each value occurs in the result of each operator", ["value", "union", "union all", "intersect", "intersect all", "except", "except all"], rows)
+    print("precedence:")
+    for q in ("select 1 union select 2 intersect select 2", "select 1 union select 2 except select 2", "(select 1 union select 2) intersect select 2"):
+        print("  %-48s -> %s" % (q, [r[0] for r in pg.query(q + " order by 1", DB)]))
+
+
+def cmd_tiesteps():
+    setup()
+    pg.query("create table exam_copy as select * from exam order by sid desc", DB)
+    for t, label in (("exam", "stored"), ("exam_copy", "copy")):
+        md(label, "rows of %s with grade <= 1.7, in the order they are stored" % t,
+           "select sid, cid, grade from %s where grade <= 1.7 order by ctid" % t, ["sid", "cid", "grade"])
+        md(label + "_top", "select sid, cid, grade from %s where grade is not null order by grade limit 2" % t,
+           "select sid, cid, grade from %s where grade is not null order by grade limit 2" % t, ["sid", "cid", "grade"])
+    md("fixed", "order by grade, sid, cid, attempt limit 2 (both tables give the same two rows)",
+       "select sid, cid, grade from exam_copy where grade is not null order by grade, sid, cid, attempt limit 2", ["sid", "cid", "grade"])
+    print("same for the other table:", pg.query("select sid, cid, grade from exam where grade is not null order by grade, sid, cid, attempt limit 2", DB) ==
+          pg.query("select sid, cid, grade from exam_copy where grade is not null order by grade, sid, cid, attempt limit 2", DB), "\n")
+    md("nulls_asc", "order by grade, sid, cid: the last 3 rows", "select sid, cid, grade from exam order by grade, sid, cid offset 11", ["sid", "cid", "grade"])
+    md("nulls_desc", "order by grade desc, sid, cid limit 3", "select sid, cid, grade from exam order by grade desc, sid, cid limit 3", ["sid", "cid", "grade"])
+    md("nulls_first", "order by grade nulls first, sid, cid limit 3", "select sid, cid, grade from exam order by grade nulls first, sid, cid limit 3", ["sid", "cid", "grade"])
+
+
+def cmd_pagesteps():
+    setup()
+    mk = "create table post (id serial primary key, title text); insert into post (title) select 'post ' || i from generate_series(1, 10) i"
+    pg.query(mk, DB)
+    ids = lambda sql: [r[0] for r in pg.query(sql, DB)]
+    p1 = ids("select id from post order by id desc limit 3 offset 0")
+    before = ids("select id from post order by id desc")
+    pg.query("insert into post (title) values ('post 11')", DB)
+    after = ids("select id from post order by id desc")
+    p2 = ids("select id from post order by id desc limit 3 offset 3")
+    print("feed before:", before, " page 1:", p1)
+    print("feed after the insert of 11:", after, " page 2 (offset 3):", p2, "\n")
+    rows = []
+    for i in range(11):
+        rows.append([i + 1, before[i] if i < len(before) else "", after[i]])
+    md_rows("insert", "positions in the feed before and after the insert (page 1 = positions 1-3, page 2 = positions 4-6)", ["position", "before: id", "after: id"], rows)
+    pg.recreate_db(DB); pg.query(mk, DB)
+    p1 = ids("select id from post order by id desc limit 3 offset 0")
+    pg.query("delete from post where id = 9", DB)
+    after = ids("select id from post order by id desc")
+    p2 = ids("select id from post order by id desc limit 3 offset 3")
+    print("after the delete of 9:", after, " page 2:", p2, "\n")
+    before = [str(i) for i in range(10, 0, -1)]
+    md_rows("delete", "positions before and after deleting post 9", ["position", "before: id", "after: id"],
+            [[i + 1, before[i], after[i] if i < len(after) else ""] for i in range(10)])
+    pg.recreate_db(DB); pg.query(mk, DB)
+    p1 = ids("select id from post order by id desc limit 3")
+    last = p1[-1]
+    pg.query("insert into post (title) values ('post 11')", DB)
+    pg.query("delete from post where id = 9", DB)
+    print("keyset: page 1", p1, "last id", last, "; after the insert of 11 and the delete of 9:", ids("select id from post order by id desc"))
+    print("  select id from post where id < %s order by id desc limit 3 ->" % last, ids("select id from post where id < %s order by id desc limit 3" % last), "\n")
+    pg.recreate_db(DB); pg.query(mk, DB)
+    pg.query("insert into post (title) select 'new ' || i from generate_series(1, 3) i", DB)
+    print("three posts inserted after page 1; page 2 with offset 3:", ids("select id from post order by id desc limit 3 offset 3"), "(page 1 was [10, 9, 8])")
+
+
+def cmd_naturalsteps():
+    setup()
+    md("shared", "columns that student and professor have in common", """select column_name from information_schema.columns where table_name = 'student' intersect
+        select column_name from information_schema.columns where table_name = 'professor'""", ["shared column"])
+    print("student natural join professor:", pg.value("select count(*) from student natural join professor", DB), "rows\n")
+    md("before", "course natural join professor (shared column: pid)", "select cid, title, pid, name from course natural join professor order by cid", ["cid", "title", "pid", "name"])
+    pg.query("alter table course add column dept text; update course set dept = 'CS'", DB)
+    md("after", "after alter table course add column dept (every course stamped 'CS'): shared columns pid and dept",
+       "select cid, title, pid, name, dept from course natural join professor order by cid", ["cid", "title", "pid", "name", "dept"])
+    md("professors", "the professors", "select pid, name, dept from professor order by pid", ["pid", "name", "dept"])
+    md("explicit", "course join professor on pid, unaffected", "select c.cid, c.title, p.name from course c join professor p on p.pid = c.pid order by c.cid", ["cid", "title", "name"])
 
 
 COMMANDS = {k[4:]: v for k, v in globals().items() if k.startswith("cmd_")}

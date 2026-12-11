@@ -62,7 +62,7 @@ python pgcourse.py run lab2/step2_frames.sql lab
 (3 rows)
 ```
 
-**Check.** With only `order by day`, the two transactions of day 1 are *peers* and the default `RANGE` frame includes both: the balance after seq 1 shows 25, a balance that never existed. A second sort key makes every row its own peer. Say in one sentence which line of [L03 section 4](../lectures/L03_Subqueries_Recursion_And_Window_Functions.md#4-window-functions-a-result-row-that-can-see-its-neighbours) predicts this.
+**Check.** With only `order by day`, the two transactions of day 1 are *peers* and the default `RANGE` frame includes both: the balance after seq 1 shows 25, a balance that never existed. A second sort key makes every row its own peer. Say in one sentence which line of [L03 section 28](../lectures/L03_Subqueries_Recursion_And_Window_Functions.md#28-the-default-frame-and-a-running-total-that-jumps) predicts this.
 
 ## Step 3: predict, then run: islands with a duplicate day
 

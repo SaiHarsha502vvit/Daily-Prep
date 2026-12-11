@@ -1,204 +1,642 @@
-> **Navigation**: [← B3-DB syllabus](../README.md) · Week 2 · Previous: [L01](L01_Relational_Model_And_Algebra.md) · Lab: [Lab 1](../labs/LAB1_SQL_Queries.md) · Exercises: [Sheet 1](../exercises/SHEET1_Algebra_And_SQL.md)
+> **Navigation**: [← B3-DB syllabus](../README.md) · Week 2 · Previous: [L01](L01_Relational_Model_And_Algebra.md) · Lab: [Lab 1](../labs/LAB1_SQL_Queries.md) · Exercises: [Sheet 1](../exercises/SHEET1_Algebra_And_SQL.md) · Next: [L03](L03_Subqueries_Recursion_And_Window_Functions.md)
 
 # L02 — SQL I: Queries, Joins, Grouping and NULL
 
 | | |
 | --- | --- |
-| **Learning outcomes** | After this lecture you can (1) derive the logical evaluation order of a `SELECT` from what each clause needs, and use it to explain which names are visible where; (2) choose between inner and outer joins, and say what a condition in `ON` versus `WHERE` does to an outer join; (3) fill in the truth tables of three-valued logic and predict its effect on `WHERE`, `CHECK`, `NOT IN`, aggregates, `UNIQUE` and `DISTINCT`; (4) recognise fan-out after a join to two child tables, and repair the query in at least two ways; (5) state the multiplicity rules of `UNION`, `INTERSECT`, `EXCEPT` with and without `ALL`; (6) write `ORDER BY` so that the result is deterministic, and page through a changing table without skipping or repeating rows. |
-| **Prerequisites** | L01 (relational algebra, NULL), B1-PROG |
-| **Reading** | DSC Ch 3 *Introduction to SQL*; PG Ch 7 *Queries*. Repository background: [`08_SQL/01_Foundations_Database_Basics.md`, section SQL Query Execution Order](../../../../08_SQL/01_Foundations_Database_Basics.md#-sql-query-execution-order--the-most-critical-mental-model) (its claims about aliases, `WHERE` and `HAVING` were re-run in the demo of section 1) |
-| **Time** | 2 hours lecture, 4 hours reading, 3 hours for Lab 1 (first half) |
-| **Verified on** | Windows 11 Home (10.0.26200), PostgreSQL 17.4 on the course's private server, Python 3.13.14. Every output below comes from [`../labs/lab1/demo_l02.py`](../labs/lab1/demo_l02.py) (`python demo_l02.py <command>`, command named above each output), on the university data of [L01 section 12](L01_Relational_Model_And_Algebra.md#12-what-is-a-table-exactly). |
+| **What you can do afterwards** | (1) say in which order a `SELECT` is evaluated, derive that order from what each clause needs, and use it to explain which names are visible where; (2) choose between inner and outer joins, and say what a condition in `ON` versus `WHERE` does to an outer join; (3) fill in the truth tables of three-valued logic and predict its effect on `WHERE`, `CHECK`, `NOT IN`, aggregates, `UNIQUE` and `DISTINCT`; (4) recognise fan-out after a join to two child tables, and repair the query in at least two ways; (5) state the multiplicity rules of `UNION`, `INTERSECT`, `EXCEPT` with and without `ALL`; (6) write `ORDER BY` so that the result is deterministic, and page through a changing table without skipping or repeating rows. |
+| **You need** | L01 (tables, keys, NULL, the join and the outer join, why the system may reorder a query), B1-PROG |
+| **Reading** | DSC Ch 3 *Introduction to SQL*; PG Ch 7 *Queries*. Repository background: [`08_SQL/01_Foundations_Database_Basics.md`, section SQL Query Execution Order](../../../../08_SQL/01_Foundations_Database_Basics.md#-sql-query-execution-order--the-most-critical-mental-model) (its claims about aliases, `WHERE` and `HAVING` were re-run in sections 1 to 4 below) |
+| **Time** | Three sittings of about 90 minutes: Parts 1 and 2 (sections 1–11), Parts 3 and 4 (sections 12–27), Part 5 (sections 28–35); then Lab 1 |
+| **Verified on** | PostgreSQL 17.4 on the course's private server, Python 3.13. Every table and number below is printed by [`../labs/lab1/demo_l02.py`](../labs/lab1/demo_l02.py); the command to repeat it is given in each section. The data is the university of [L01 section 12](L01_Relational_Model_And_Algebra.md#12-what-is-a-table-exactly): `student` (8 rows), `course` (7), `professor` (4), `enrolment` (16), `exam` (14), `prereq` (6). |
+
+**The whole lecture in five sentences.** A query is not carried out in the order it is written; it is carried out clause by clause, and every clause works on the table the one before it delivered. That is why a condition in `ON` and the same condition in `WHERE` can give different answers for an outer join. A comparison with NULL is neither true nor false, and five everyday situations (a filter, a `CHECK`, `NOT IN`, an average, a `UNIQUE` column) each treat that third answer differently. Joining a parent to two child tables multiplies rows, and the numbers that come out look plausible and are wrong. Finally, sorting ties and paging through a table that changes are two places where "it worked yesterday" is an accident.
 
 ---
 
-## 1. Why does `where double > 8` fail? The order in which a query is evaluated
+# Part 1 — The order in which a query is carried out
 
-You write a query that doubles every course's credits and keeps those above 8, and you reuse the new name in the filter. PostgreSQL answers with an error. Guess why before you read on: the name `double` is right there, two words to the left.
+## 1. A query that PostgreSQL refuses
+
+**The situation.** The registrar wants every course whose credits, doubled, exceed 8. You give the doubled number a name, `double` (the name after `as` is called an **alias**), and use that name in the filter. The alias is right there, two words to the left of where you use it.
+
+```sql
+select credits * 2 as double from course where double > 8
+```
+
+**Guess before you run it.** Does PostgreSQL accept this? Run `python demo_l02.py order`:
 
 ```text
 $ python demo_l02.py order
-1. an alias defined in SELECT used in WHERE:
-  select credits * 2 as double from course where double > 8
   ERROR: column "double" does not exist
-2. the same alias in ORDER BY:
-  select cid, credits * 2 as double from course order by double desc, cid limit 3
-  cid | double
-  ----+-------
-  C4  | 12    
-  C5  | 12    
-  C2  | 10    
-  (3 rows)
-3. an aggregate in WHERE:
-  ERROR: aggregate functions are not allowed in WHERE
-4. a column that is neither grouped nor aggregated:
-  ERROR: column "exam.grade" must appear in the GROUP BY clause or be used in an aggregate function
-5. a window function in WHERE:
-  ERROR: window functions are not allowed in WHERE
 ```
 
-The tempting guess is that SQL reads top to bottom like a program, so a name defined earlier on the page is visible later. It does not, because the *written* order of a query has nothing to do with the order of *evaluation*. The written order was chosen to read like English ("select this from that where..."). To find the evaluation order, ask for each clause: **what does it need before it can do its job?**
+Refused. The name was defined in the same query, so why does the server claim it does not exist?
 
-1. `FROM` (with its joins) needs only the tables. It produces the rows that everything else works on. A join condition can only mention columns of the tables it joins.
-2. `WHERE` throws away rows, one row at a time. It needs only the values in that row. So it cannot use an aggregate (an aggregate needs many rows together) and cannot use an alias from the select list (the select list has not been computed yet).
-3. `GROUP BY` puts the surviving rows into groups. It needs the rows after `WHERE`.
-4. Aggregates (`count`, `sum`) need a group. `HAVING` throws away *groups*, so it may use aggregates.
-5. Window functions (L03) look at the other rows next to the current one. They need the rows left after grouping and `HAVING`, so they cannot appear in `WHERE` either.
-6. `SELECT` computes the output expressions. Only now do aliases exist.
-7. `DISTINCT` removes duplicate output rows, which need to exist first.
-8. `ORDER BY` sorts the output; it comes after `SELECT`, so it may use aliases (example 2).
-9. `LIMIT` / `OFFSET` cut the sorted list.
+**The tempting guess** is that SQL reads like a program, from top to bottom, and that a name introduced earlier on the page can be used later. For SQL that is wrong, because the *written* order of a query has nothing to do with the order in which the work is *done*. The written order was chosen so that the query reads like English: "select this from that where…".
+
+The same name does work somewhere else. Put it in `ORDER BY`, and the server accepts it (`select cid, credits * 2 as double from course order by double desc, cid limit 3`):
+
+| cid | double |
+| --- | --- |
+| C4 | 12 |
+| C5 | 12 |
+| C2 | 10 |
+
+So `WHERE` cannot see the name, and `ORDER BY` can. The next three sections find out why, by looking at what a query actually does.
+
+## 2. Follow one query through every stage
+
+**The situation.** Which courses have at least three passing exams? Passing means a grade of 4.0 or better. For each such course we want its title and the number of passes, the course with the most passes first.
+
+```sql
+select c.title, count(*) as passes
+from exam e join course c on c.cid = e.cid
+where e.grade <= 4.0
+group by c.title
+having count(*) >= 3
+order by passes desc, c.title
+```
+
+A few words about the notation. `exam e` gives the table `exam` the short name `e` (and `course c` the name `c`), so that `e.grade` means "the column `grade` of `e`". `count(*)` is an **aggregate**: it counts the rows of a group, and you will see in stage 3 what a group is. `as passes` names the output column.
+
+We will not run this in one go. We will stop after every clause and look at the table it hands on (`python demo_l02.py stages` prints every table of this section).
+
+**Stage 1: `FROM … JOIN`.** Put `exam` and `course` together, so that every exam row also knows its course title. This is the join of L01. The result has one row per exam:
+
+| sid | cid | attempt | grade | title |
+| --- | --- | --- | --- | --- |
+| 1 | C1 | 1 | 1.7 | Programming |
+| 1 | C2 | 1 | 2.3 | Data Structures |
+| 1 | C3 | 1 | NULL | Databases |
+| 2 | C1 | 1 | 2.3 | Programming |
+| 2 | C2 | 1 | 5.0 | Data Structures |
+| 2 | C2 | 2 | 3.0 | Data Structures |
+| 3 | C1 | 1 | 2.3 | Programming |
+| 3 | C4 | 1 | 1.0 | Linear Algebra |
+| 3 | C5 | 1 | 1.7 | Analysis |
+| 4 | C1 | 1 | 5.0 | Programming |
+| 4 | C4 | 1 | 3.7 | Linear Algebra |
+| 5 | C1 | 1 | 1.7 | Programming |
+| 7 | C4 | 1 | 2.3 | Linear Algebra |
+| 7 | C5 | 1 | 1.7 | Analysis |
+
+14 rows, as many as `exam` had, because every exam belongs to exactly one course.
+
+**Stage 2: `WHERE`.** Now the filter looks at the rows one by one and keeps those for which the condition is **true**. Three rows do not pass:
+
+| sid | cid | attempt | grade | title | grade <= 4.0 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | C3 | 1 | NULL | Databases | unknown |
+| 2 | C2 | 1 | 5.0 | Data Structures | false |
+| 4 | C1 | 1 | 5.0 | Programming | false |
+
+Ines's C3 exam has no grade yet, so `NULL <= 4.0` is not true (it is *unknown*, section 12); the two 5.0 are failures. Eleven rows are left:
+
+| sid | cid | attempt | grade | title |
+| --- | --- | --- | --- | --- |
+| 1 | C1 | 1 | 1.7 | Programming |
+| 1 | C2 | 1 | 2.3 | Data Structures |
+| 2 | C1 | 1 | 2.3 | Programming |
+| 2 | C2 | 2 | 3.0 | Data Structures |
+| 3 | C1 | 1 | 2.3 | Programming |
+| 3 | C4 | 1 | 1.0 | Linear Algebra |
+| 3 | C5 | 1 | 1.7 | Analysis |
+| 4 | C4 | 1 | 3.7 | Linear Algebra |
+| 5 | C1 | 1 | 1.7 | Programming |
+| 7 | C4 | 1 | 2.3 | Linear Algebra |
+| 7 | C5 | 1 | 1.7 | Analysis |
+
+**Stage 3: `GROUP BY title`.** Rows with the same title are put into one pile, and from now on the table has one row *per pile*. The middle column shows what is inside each pile:
+
+| title | rows (sid, grade) in the group | count(*) |
+| --- | --- | --- |
+| Analysis | (3, 1.7) (7, 1.7) | 2 |
+| Data Structures | (1, 2.3) (2, 3.0) | 2 |
+| Linear Algebra | (3, 1.0) (4, 3.7) (7, 2.3) | 3 |
+| Programming | (1, 1.7) (2, 2.3) (3, 2.3) (5, 1.7) | 4 |
+
+Eleven rows have become four. Notice what happened to the columns: `sid` and `grade` no longer have one value per row, they have *several* per pile. Only the grouping column `title` still has exactly one value.
+
+**Stage 4: `HAVING`.** `HAVING` is a filter like `WHERE`, but it asks its question of each pile, not of each row. The question here is "does the pile have at least three rows?":
+
+| title | count(*) | count(*) >= 3 |
+| --- | --- | --- |
+| Analysis | 2 | drop |
+| Data Structures | 2 | drop |
+| Linear Algebra | 3 | keep |
+| Programming | 4 | keep |
+
+Two piles are dropped, two remain.
+
+**Stage 5: `SELECT`.** Only now are the output columns computed, from what is left. This is the moment the name `passes` is born. Nothing promises an order yet; the table below happens to come out by title:
+
+| title | passes |
+| --- | --- |
+| Linear Algebra | 3 |
+| Programming | 4 |
+
+**Stage 6: `ORDER BY`.** The rows are sorted, here by `passes` in descending order, and that is the answer:
+
+| title | passes |
+| --- | --- |
+| Programming | 4 |
+| Linear Algebra | 3 |
+
+The demo also confirms that these six stages give exactly what the full query returns (`same as the full query: True`).
+
+**The name.** The order in which the clauses do their work is called the **logical order of evaluation**:
+
+| Stage | Clause | What it does to the table |
+| --- | --- | --- |
+| 1 | `FROM`, `JOIN` | builds the rows (14) |
+| 2 | `WHERE` | throws away rows (11 left) |
+| 3 | `GROUP BY` | turns rows into piles (4 rows) |
+| 4 | `HAVING` | throws away piles (2 left) |
+| 5 | `SELECT` | computes the output columns |
+| 6 | `ORDER BY`, then `LIMIT` | sorts, then cuts |
+
+**An everyday comparison.** An assembly line: each station gets the box from the previous station, does one job to it, and passes it on. Nobody at station 4 can use something that only station 5 makes. Where the picture stops being true: the real system (the *optimiser*, L10) is free to rearrange the stations, as long as the box that comes out at the end is the same. The logical order defines the *meaning*; it does not say what the machine does.
+
+**In short:** a query is a row of tables; each clause takes the table before it and hands on a new one.
+
+## 3. Why this order? Ask what each clause needs
+
+The order of section 2 is not a rule somebody invented. You can work it out, by asking of each clause: *what does it need before it can do its job?*
+
+| Clause | What it needs | So it cannot use |
+| --- | --- | --- |
+| `FROM` | only the tables | anything computed later |
+| `WHERE` | the values of **one row** | an aggregate (needs many rows), an alias (not computed yet) |
+| `GROUP BY` | the rows that survived `WHERE` | |
+| `HAVING` | the piles | a single row's column, unless it is a grouping column |
+| `SELECT` | the piles, or the rows if there is no grouping | |
+| `ORDER BY` | the output of `SELECT` | nothing: aliases exist now |
+
+Each "cannot" is an error message you can provoke. These are the three that beginners meet first (`python demo_l02.py order`):
+
+| You write | Server answer | Why |
+| --- | --- | --- |
+| `where count(*) > 1` | `aggregate functions are not allowed in WHERE` | `WHERE` works on one row; a count needs a pile, and the piles do not exist before stage 3 |
+| `select cid, grade … group by cid` | `column "exam.grade" must appear in the GROUP BY clause or be used in an aggregate function` | after stage 3 the pile of C1 holds five grades; which one should the single output row show? The server refuses to pick |
+| `where rank() over (order by grade) = 1` | `window functions are not allowed in WHERE` | a window function (L03) looks at the other rows next to this one, so it needs the rows that are left after stage 4 |
+
+The first row also explains the puzzle of section 1: `double` is computed in `SELECT`, and `WHERE` runs before it. When `WHERE` works, the name does not exist yet. `ORDER BY` runs after `SELECT`, so there the name exists.
 
 ```mermaid
 flowchart LR
     f["1 FROM + JOIN: build rows"] --> w["2 WHERE: filter rows"]
-    w --> g["3 GROUP BY: form groups"]
-    g --> h["4 HAVING: filter groups"]
-    h --> win["5 window functions"]
-    win --> s["6 SELECT: compute output columns, aliases born here"]
+    w --> g["3 GROUP BY: form piles"]
+    g --> h["4 HAVING: filter piles"]
+    h --> win["5 window functions (L03)"]
+    win --> s["6 SELECT: compute output columns, aliases are born here"]
     s --> d["7 DISTINCT"]
     d --> o["8 ORDER BY: aliases usable"]
     o --> l["9 LIMIT and OFFSET"]
 ```
 
-**How to read this diagram.** Boxes are the logical steps; arrows show which step feeds which. Anything a step needs must come from a box to its left. The thing to notice is the box "SELECT": it sits in the middle, so everything to its left (WHERE, GROUP BY, HAVING) cannot see aliases, and everything to its right (ORDER BY) can.
+**How to read this diagram.** Each box is one logical step, and the arrow says which step feeds which. Anything a step needs must come from a box to its left. The thing to notice is the box "SELECT": everything to its left (`WHERE`, `GROUP BY`, `HAVING`) cannot see aliases, and everything to its right (`ORDER BY`) can. The diagram has nine boxes and section 2 had six stages, so the numbers differ: window functions, `DISTINCT` and `LIMIT` were not needed there.
 
-One caution: this is the **logical** order, the order that defines the *meaning*. The optimiser is free to run the steps in any order that gives the same answer (L10); that is exactly the freedom L01 sections 16–17 earned for it. Example 4 above is the same story for `GROUP BY`: after grouping there is one row per group, so a bare column such as `grade` has several values in one group, and the system refuses to pick one.
+**Do not mix these up.** The logical order is not the order in which the machine works. The optimiser may run the steps in any order that gives the same table at the end. That is exactly the freedom that [L01 sections 16 and 17](L01_Relational_Model_And_Algebra.md#16-same-answer-different-amount-of-work) earned for it. The logical order is the order in which you must *think*.
 
-Here is the order in action. "Courses with at least two passing exams": the passing test is a property of a single exam row, the count is a property of a group, so one belongs in `WHERE` and the other in `HAVING`:
+## 4. `WHERE` for rows, `HAVING` for piles
+
+**The situation.** Which courses have at least *two* passing exams? One condition is about a row ("this exam is a pass"), one is about a pile ("this pile has two rows or more"). Which clause takes which?
+
+Take course C2 and follow it. It has three exam rows (`python demo_l02.py stages`):
+
+| sid | cid | attempt | grade | grade <= 4.0 |
+| --- | --- | --- | --- | --- |
+| 1 | C2 | 1 | 2.3 | true |
+| 2 | C2 | 1 | 5.0 | false |
+| 2 | C2 | 2 | 3.0 | true |
+
+`WHERE grade <= 4.0` removes the 5.0 row. The pile for C2 then has two rows, and `HAVING count(*) >= 2` looks at the pile and keeps it. Run for all courses (`select cid, count(*) n from exam where grade <= 4.0 group by cid having count(*) >= 2`):
+
+| cid | n |
+| --- | --- |
+| C1 | 4 |
+| C2 | 2 |
+| C4 | 3 |
+| C5 | 2 |
+
+**Now swap the two conditions**, and the server tells you why each belongs where it is. First `having grade <= 4.0`, then `where count(*) >= 2` (`python demo_l02.py stages`):
 
 ```text
-  select cid, count(*) n from exam where grade <= 4.0 group by cid having count(*) >= 2 order by cid
-  cid | n
-  ----+--
-  C1  | 4
-  C2  | 2
-  C4  | 3
-  C5  | 2
+$ python demo_l02.py stages
+  ERROR: column "exam.grade" must appear in the GROUP BY clause or be used in an aggregate function
+  ERROR: aggregate functions are not allowed in WHERE
 ```
 
-Walk through C2, which has three exam rows: Ines 2.3, Jonas 5.0 (attempt 1), Jonas 3.0 (attempt 2). `WHERE` removes the 5.0 row, then grouping on C2 leaves two rows, and `HAVING` sees `count(*) = 2` and keeps the group. Moving `grade <= 4.0` into `HAVING` would be an error, and moving `count(*) >= 2` into `WHERE` would be an error too.
+At the `HAVING` stage the table has piles, and a pile has many grades. At the `WHERE` stage there are no piles yet, so nothing can be counted.
 
-**In short:** each clause can use only what earlier clauses have produced; `WHERE` works on rows, `HAVING` on groups, and aliases exist only after `SELECT`.
+**In short:** `WHERE` asks about one row, `HAVING` about one pile, and a name given in `SELECT` exists only after both.
 
-## 2. Joins in SQL, and the two places a condition can live
+---
 
-Suppose the registrar asks for "every student with their passing exams, including students who have none". That sentence says *every student*. Which join keeps students without a partner? The same four joins as in L01, now in SQL: `join` (inner), `left join`, `right join`, `full join`. On the course and professor tables:
+# Part 2 — Joins, and the two places where a condition can live
+
+## 5. Four joins on the same two tables
+
+**The situation.** List each course with its professor. Two things are special in our data: course C6 (Logic) has no professor yet (`pid` is NULL), and professor Ilves teaches nothing. What should the list do with them?
+
+That is the difference between the four joins of L01, now written in SQL. Here is every row any of them can produce, taken from the **full join** (`python demo_l02.py jointables`). The last three columns say whether the row survives in each kind:
+
+| cid | title | course.pid | professor.pid | name | inner | left | right |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| C1 | Programming | 1 | 1 | Kern | yes | yes | yes |
+| C2 | Data Structures | 1 | 1 | Kern | yes | yes | yes |
+| C3 | Databases | 2 | 2 | Lund | yes | yes | yes |
+| C4 | Linear Algebra | 3 | 3 | Wu | yes | yes | yes |
+| C5 | Analysis | 3 | 3 | Wu | yes | yes | yes |
+| C6 | Logic | NULL | NULL | NULL | no | yes | no |
+| C7 | Compilers | 2 | 2 | Lund | yes | yes | yes |
+| NULL | NULL | NULL | 4 | Ilves | no | no | yes |
+
+- `join` (the **inner** join) keeps the rows where both sides exist: column *inner*.
+- `left join` keeps every row of the left table, `course`; a missing partner is filled with NULL: column *left*.
+- `right join` does the same for the right table, `professor`: column *right*.
+- `full join` keeps everything: 8 rows.
+
+The server's counts agree with the columns:
 
 ```text
-$ python demo_l02.py joins
-inner, left and full join of course with professor (7 courses, 4 professors, C6 has pid NULL, Ilves teaches nothing):
+$ python demo_l02.py jointables
   course join       professor: 6 rows
   course left join  professor: 7 rows
   course right join professor: 7 rows
   course full join  professor: 8 rows
 ```
 
-Predict before the next number: the same left join, with the passing condition written in `ON` and in `WHERE`.
+**Why this matters.** An inner join drops C6 and Ilves *without a warning*. If you count courses afterwards, you are one off, and nothing tells you so (L01 section 14).
 
-```text
-students with their passing exams, two placements of the condition grade <= 4.0:
-  condition in ON   : 13 rows; students present: 8
-  condition in WHERE: 11 rows; students present: 6
-  students missing with WHERE: ['6', '8']
-```
+## 6. A condition in `ON`: follow every student
 
-The two queries are
+**The situation.** The registrar asks for "every student with their passing exams, including students who have none". The words *every student* mean that no student may disappear. That is a left join with `student` on the left. The only open question is where the condition "passing" is written. First: in `ON`.
 
 ```sql
 select s.sid, e.cid from student s left join exam e on e.sid = s.sid and e.grade <= 4.0
+```
+
+**Before.** Eight students, 14 exams (L01 section 12).
+
+**Do it, student by student.** `ON` is the rule that says *which pairs match*. For each student, the join looks for exam rows that satisfy the whole `ON` condition: the same student **and** a passing grade. If it finds some, the student appears once per match. If it finds none, the student still appears once, next to a row of NULLs (`python demo_l02.py onwhere`):
+
+| sid | name | exams that satisfy the ON condition | rows in the result |
+| --- | --- | --- | --- |
+| 1 | Ines | C1 1.7, C2 2.3 | 2 |
+| 2 | Jonas | C1 2.3, C2 3.0 | 2 |
+| 3 | Kira | C1 2.3, C4 1.0, C5 1.7 | 3 |
+| 4 | Lukas | C4 3.7 | 1 |
+| 5 | Mara | C1 1.7 | 1 |
+| 6 | Nils | (none) | 1 |
+| 7 | Olga | C4 2.3, C5 1.7 | 2 |
+| 8 | Pavel | (none) | 1 |
+
+Nils and Pavel have no match, but each still gets one row. Lukas has two exams, but only the C4 exam matches, so Lukas gets one row; his failed C1 exam is not in the result.
+
+**After.** Adding up the last column gives 2 + 2 + 3 + 1 + 1 + 1 + 2 + 1 = 13 rows:
+
+| sid | name | cid | grade |
+| --- | --- | --- | --- |
+| 1 | Ines | C1 | 1.7 |
+| 1 | Ines | C2 | 2.3 |
+| 2 | Jonas | C1 | 2.3 |
+| 2 | Jonas | C2 | 3.0 |
+| 3 | Kira | C1 | 2.3 |
+| 3 | Kira | C4 | 1.0 |
+| 3 | Kira | C5 | 1.7 |
+| 4 | Lukas | C4 | 3.7 |
+| 5 | Mara | C1 | 1.7 |
+| 6 | Nils | NULL | NULL |
+| 7 | Olga | C4 | 2.3 |
+| 7 | Olga | C5 | 1.7 |
+| 8 | Pavel | NULL | NULL |
+
+13 rows, and all 8 students are there. The two rows with NULL are called **padded rows**: the join made them up so that the student would not be lost.
+
+## 7. The same condition in `WHERE`: follow Pavel
+
+Now write the same words differently:
+
+```sql
 select s.sid, e.cid from student s left join exam e on e.sid = s.sid where e.grade <= 4.0
 ```
 
-and differ in what the clause *does*. `ON` says **which pairs match**. A student with no matching exam still survives, padded with NULL, because that is what a left join promises. `WHERE` runs *afterwards* (step 2 of the evaluation order), on the already padded rows: for Nils (6) and Pavel (8) the padded row has `grade = NULL`, so `NULL <= 4.0` is unknown, and `WHERE` keeps only true. They vanish, and the "left join" has silently become an inner join. That is the algebra counterexample of L01 sections 16–17 in SQL clothes. The tempting wrong guess is that the two placements are interchangeable "because they are both conditions". For inner joins they are; for the preserved side of an outer join they are not.
+The `ON` is now only `e.sid = s.sid`, and the passing test has moved to `WHERE`. By the logical order of section 2, the join (stage 1) is finished before `WHERE` (stage 2) starts.
 
-The same fact gives the standard way to find rows *without* a partner, the **anti-join**. Put the join in `ON`, then keep exactly the padded rows, which are recognisable by a NULL in a column that can never be NULL in a real match (a key):
+**Stage 1: the join, without any condition on the grade.** Every student with each of their exams, and a padded row for each student without any. The last column is the value of the test that `WHERE` is going to apply:
 
-```text
-find the students WITHOUT a passing exam: the anti-join pattern
-  sid
-  ---
-  6  
-  8  
-  (2 rows)
-  the same with not exists:
-  sid
-  ---
-  6  
-  8  
-  (2 rows)
+| sid | name | cid | attempt | grade | grade <= 4.0 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Ines | C1 | 1 | 1.7 | true |
+| 1 | Ines | C2 | 1 | 2.3 | true |
+| 1 | Ines | C3 | 1 | NULL | unknown |
+| 2 | Jonas | C1 | 1 | 2.3 | true |
+| 2 | Jonas | C2 | 1 | 5.0 | false |
+| 2 | Jonas | C2 | 2 | 3.0 | true |
+| 3 | Kira | C1 | 1 | 2.3 | true |
+| 3 | Kira | C4 | 1 | 1.0 | true |
+| 3 | Kira | C5 | 1 | 1.7 | true |
+| 4 | Lukas | C1 | 1 | 5.0 | false |
+| 4 | Lukas | C4 | 1 | 3.7 | true |
+| 5 | Mara | C1 | 1 | 1.7 | true |
+| 6 | Nils | NULL | NULL | NULL | unknown |
+| 7 | Olga | C4 | 1 | 2.3 | true |
+| 7 | Olga | C5 | 1 | 1.7 | true |
+| 8 | Pavel | NULL | NULL | NULL | unknown |
+
+16 rows: 14 exams, plus the padded rows of Nils and Pavel.
+
+**Stage 2: `WHERE grade <= 4.0`.** It keeps only the rows where the test column says *true*. Five rows are not true:
+
+| sid | name | cid | attempt | grade | grade <= 4.0 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Ines | C3 | 1 | NULL | unknown |
+| 2 | Jonas | C2 | 1 | 5.0 | false |
+| 4 | Lukas | C1 | 1 | 5.0 | false |
+| 6 | Nils | NULL | NULL | NULL | unknown |
+| 8 | Pavel | NULL | NULL | NULL | unknown |
+
+**After.** 16 − 5 = 11 rows are left, and only 6 students (the demo prints `rows: 11 ; students present: 6`):
+
+| sid | name | cid | grade |
+| --- | --- | --- | --- |
+| 1 | Ines | C1 | 1.7 |
+| 1 | Ines | C2 | 2.3 |
+| 2 | Jonas | C1 | 2.3 |
+| 2 | Jonas | C2 | 3.0 |
+| 3 | Kira | C1 | 2.3 |
+| 3 | Kira | C4 | 1.0 |
+| 3 | Kira | C5 | 1.7 |
+| 4 | Lukas | C4 | 3.7 |
+| 5 | Mara | C1 | 1.7 |
+| 7 | Olga | C4 | 2.3 |
+| 7 | Olga | C5 | 1.7 |
+
+**Follow Pavel.** He has no exam. Stage 1 makes up a padded row for him, with `grade` NULL. At stage 2 the filter asks "is NULL ≤ 4.0?". The answer is *unknown*, and `WHERE` keeps only *true*. Pavel is thrown away, and so is Nils. The "left join" has quietly turned into an inner join.
+
+## 8. `ON` and `WHERE` side by side
+
+| | Condition in `ON` | Condition in `WHERE` |
+| --- | --- | --- |
+| Rows after the join | 13 | 16, then 11 |
+| Students in the result | 8 | 6 |
+| What happened to Nils and Pavel | kept, with NULL | dropped |
+| What the condition did | decided *which exam rows match* | filtered the finished rows |
+
+**The name.** `student` is the **preserved side** of this left join: the side whose rows the join promises to keep. The promise is made by the join, at stage 1. A `WHERE` condition on the *other* side comes later and can break the promise.
+
+**This is the counterexample from L01.** In [L01 section 17](L01_Relational_Model_And_Algebra.md#17-when-may-a-filter-move-a-small-proof-and-a-case-where-it-fails) a filter could not be moved below an outer join, because a NULL can come from *no row at all*. `ON` versus `WHERE` is the same fact in SQL.
+
+**What people mix up: "both are conditions, so they are the same".** For an *inner* join that is true, and the server shows it (`the same two placements with an INNER join: 11 rows and 11 rows`): an inner join has no padded rows, so there is nothing for the later filter to break. For the preserved side of an outer join they are not the same.
+
+**In short:** `ON` says which rows match. `WHERE` filters what is left. Put conditions about the optional side of an outer join into `ON`.
+
+## 9. Finding rows without a partner: the anti-join
+
+**The situation.** Which students have *no* passing exam? In L01 this was the antijoin. The padded rows of section 6 give a way to write it: they are exactly the students without a match. How do we pick them out?
+
+**Before.** The result of section 6 with one more column, the student number on the exam side, `e.sid`. Look at four students:
+
+| sid | name | e.sid | e.cid |
+| --- | --- | --- | --- |
+| 3 | Kira | 3 | C1 |
+| 3 | Kira | 3 | C4 |
+| 3 | Kira | 3 | C5 |
+| 4 | Lukas | 4 | C4 |
+| 6 | Nils | NULL | NULL |
+| 8 | Pavel | NULL | NULL |
+
+For a real match, `e.sid` equals the student's number. For a padded row it is NULL. **Step:** keep the rows where `e.sid is null`.
+
+| sid | name |
+| --- | --- |
+| 6 | Nils |
+| 8 | Pavel |
+
+```sql
+select s.sid from student s left join exam e on e.sid = s.sid and e.grade <= 4.0 where e.sid is null
 ```
 
-`not exists (select 1 from exam e where e.sid = s.sid and e.grade <= 4.0)` says the same thing directly and is usually clearer; L03 explains how the system runs it.
+This time `WHERE` is the right place, because we *want* it to look at the padded rows.
 
-**Natural join and why to avoid it.** `natural join` joins on all columns with the same name. It looks like the algebra operator ⋈ of L01, and the dangers are exactly the ones that operator hides:
+**Why `e.sid`?** A key column is never NULL in a real match, so a NULL there can only come from padding. A test on another column, such as `e.grade is null`, can be fooled: a real match whose grade is unknown looks just like padding. (With the condition "passing" this cannot happen, but with another `ON` condition it can.)
 
-```text
-$ python demo_l02.py natural
-student natural join professor (both have a column `name`):
-  rows: 0
-  it joined on: ['name']
+**The second way to write it** says what you mean: *there is no passing exam for this student*:
 
-course natural join professor today: 6 rows (joins on pid)
-somebody adds a column course.dept:   4 rows - now it also joins on dept
-and the explicit join is unaffected:   6 rows
+```sql
+select s.sid from student s where not exists (select 1 from exam e where e.sid = s.sid and e.grade <= 4.0)
 ```
 
-Students and professors share only the column name `name`, so the "natural" join compared student names with professor names and found no equal pair. And a harmless-looking `alter table course add column dept` changed the meaning of a query that nobody touched: Wu's two courses no longer match, because Wu is in Math and every course was stamped 'CS'. **Rule: write joins with `join ... on` and list the columns.** A join's meaning must not depend on the columns of tables you might change later.
+| sid | name |
+| --- | --- |
+| 6 | Nils |
+| 8 | Pavel |
 
-**In short:** `ON` decides which rows match, `WHERE` filters what is left; on the preserved side of an outer join the two are not the same, and `natural join` hands the choice of columns to whoever edits the schema.
+The same two students. `exists (…)` is true when the inner query returns at least one row; what it selects (`select 1`) does not matter. `not exists` is usually clearer; L03 shows how the system runs it.
+
+## 10. Counting through an outer join: `count(*)` versus `count(column)`
+
+**The situation.** A report lists each course with its number of passing exams. Courses with no passes must show 0. So: left join from `course`, the condition in `ON`, then group.
+
+**Before grouping.** The rows after the join (`python demo_l02.py countjoin`). C3, C6 and C7 have no passing exam, so each is padded with one row of NULLs:
+
+| cid | e.sid | attempt | grade |
+| --- | --- | --- | --- |
+| C1 | 1 | 1 | 1.7 |
+| C1 | 2 | 1 | 2.3 |
+| C1 | 3 | 1 | 2.3 |
+| C1 | 5 | 1 | 1.7 |
+| C2 | 1 | 1 | 2.3 |
+| C2 | 2 | 2 | 3.0 |
+| C3 | NULL | NULL | NULL |
+| C4 | 3 | 1 | 1.0 |
+| C4 | 4 | 1 | 3.7 |
+| C4 | 7 | 1 | 2.3 |
+| C5 | 3 | 1 | 1.7 |
+| C5 | 7 | 1 | 1.7 |
+| C6 | NULL | NULL | NULL |
+| C7 | NULL | NULL | NULL |
+
+**Now count in two ways.** `count(*)` counts rows. `count(e.sid)` counts the rows where `e.sid` is not NULL:
+
+| cid | count(*) | count(e.sid) |
+| --- | --- | --- |
+| C1 | 4 | 4 |
+| C2 | 2 | 2 |
+| C3 | 1 | 0 |
+| C4 | 3 | 3 |
+| C5 | 2 | 2 |
+| C6 | 1 | 0 |
+| C7 | 1 | 0 |
+
+C3, C6 and C7 have *one* row each, the padded one, so `count(*)` says 1 where the truth is 0. `count(e.sid)` ignores the padding and says 0.
+
+**And with the condition in `WHERE`?** (`… left join exam e on e.cid = c.cid where e.grade <= 4.0 group by c.cid`)
+
+| cid | count(*) |
+| --- | --- |
+| C1 | 4 |
+| C2 | 2 |
+| C4 | 3 |
+| C5 | 2 |
+
+Three courses are gone, as in section 7.
+
+**What people mix up.** `count(*)` is "how many rows", `count(x)` is "in how many rows is x known". Both are correct answers, to different questions.
+
+**In short:** after a left join, count a column of the optional table that is never NULL in a real match.
+
+## 11. Natural join, and why to avoid it
+
+**The situation.** `natural join` is a shortcut: it joins on *all columns that have the same name in both tables*. It looks like the operator ⋈ of L01. What can go wrong with a shortcut that chooses the columns for you?
+
+**Case 1.** `student` and `professor` have one column name in common (`python demo_l02.py naturalsteps`):
+
+| shared column |
+| --- |
+| name |
+
+The "natural" join therefore compares student names with professor names, finds no pair, and returns **0 rows**. Nobody meant that.
+
+**Case 2.** `course natural join professor` works today, because the only shared column is `pid`:
+
+| cid | title | pid | name |
+| --- | --- | --- | --- |
+| C1 | Programming | 1 | Kern |
+| C2 | Data Structures | 1 | Kern |
+| C3 | Databases | 2 | Lund |
+| C4 | Linear Algebra | 3 | Wu |
+| C5 | Analysis | 3 | Wu |
+| C7 | Compilers | 2 | Lund |
+
+Now somebody adds a harmless column to `course`, `alter table course add column dept text`, and stamps every course 'CS'. Nobody touches the query. But `course` and `professor` now share *two* names, `pid` and `dept`:
+
+| cid | title | pid | name | dept |
+| --- | --- | --- | --- | --- |
+| C1 | Programming | 1 | Kern | CS |
+| C2 | Data Structures | 1 | Kern | CS |
+| C3 | Databases | 2 | Lund | CS |
+| C7 | Compilers | 2 | Lund | CS |
+
+Compare that with the professors:
+
+| pid | name | dept |
+| --- | --- | --- |
+| 1 | Kern | CS |
+| 2 | Lund | CS |
+| 3 | Wu | Math |
+| 4 | Ilves | Math |
+
+C4 and C5 are gone: Wu is in Math, and the new column says 'CS'. A query that nobody touched has changed its meaning. The explicit version, `join professor p on p.pid = c.pid`, still returns all six rows.
+
+**The rule:** write `join … on` and name the columns. A join's meaning must not depend on columns of tables that someone may change later.
 
 🔬 **Section Challenge — evaluation order and joins**
 
-**Challenge 1 (Debug):** A report lists each course with its number of passing exams: `select c.cid, count(*) from course c left join exam e on e.cid = c.cid where e.grade <= 4.0 group by c.cid`. Courses C3, C6 and C7 are missing. Why, and what is the repair?
+**Challenge 1 (Debug):** A report lists each course with the number of its passing exams: `select c.cid, count(*) from course c left join exam e on e.cid = c.cid where e.grade <= 4.0 group by c.cid`. Courses C3, C6 and C7 are missing. Why? Write the repair, and say whether you must count with `count(*)` or `count(e.cid)`.
 
-**Challenge 2 (Predict):** Why is `select cid, count(*) from exam group by cid order by count(*) desc` legal although `count(*)` is not in the select list?
+**Challenge 2 (Predict):** Why is `select cid, count(*) from exam group by cid order by count(*) desc` legal, although `count(*)` is not in the select list?
 
 <details><summary>Answer</summary>
 
-1. Same mechanism as the `ON`/`WHERE` example. C6 and C7 have no exams at all, so the padded row has `grade = NULL` and `WHERE` drops it. C3 has one exam with grade NULL (Ines, not graded yet) which `NULL <= 4.0` also rejects. Move the condition into `ON`: `left join exam e on e.cid = c.cid and e.grade <= 4.0`, and count a column of `e` that is not NULL in a real match: `count(e.cid)`. `count(*)` would count the padded row as 1 and report 1 passing exam for C6 instead of 0.
-2. `ORDER BY` runs after grouping (step 8), so it can compute aggregates of the groups just as `SELECT` can; it needs no alias.
+**1.** The mechanism is that of sections 7 and 10. C6 and C7 have no exams, so the join pads them with `grade` NULL, and `WHERE` throws the padded rows away. C3 has one exam, with grade NULL (Ines, not graded yet); `NULL <= 4.0` is unknown, and it is thrown away as well. Repair: move the condition into `ON`, `left join exam e on e.cid = c.cid and e.grade <= 4.0`, and count with `count(e.cid)`. With `count(*)` the padded row would count as 1, and C6 would show one passing exam instead of 0 (the table in section 10).
+
+**2.** `ORDER BY` is the last stage, after `GROUP BY`. At that stage there are piles, and a pile can be counted just as `SELECT` can count it. The value does not have to be in the output; `ORDER BY` has its own access to the piles.
 
 </details>
 
-## 3. Three-valued logic: what "unknown" does
+---
 
-Ines's exam in C3 has not been graded, so its grade is NULL. Is that exam a pass? Is it a fail? Neither answer is justified. The database cannot lie in either direction, so it needs a third answer: **unknown**. Every comparison with NULL is unknown: `grade <= 4.0`, `grade = NULL`, even `NULL = NULL` (do two unknown values equal each other? We do not know).
+# Part 3 — Three-valued logic: what "unknown" does
 
-How should `AND`, `OR` and `NOT` treat unknown? Do not memorise a table; derive it. Read *unknown* as "it is true or false and I cannot tell which", and ask whether the answer is the same either way:
+## 12. A third answer: unknown
 
-- `false AND unknown`: whichever the unknown is, the result is false. So the answer is **false**.
-- `true AND unknown`: true if the unknown is true, false if it is false. The answer depends, so it is **unknown**.
-- `true OR unknown`: true either way: **true**. `false OR unknown`: depends: **unknown**.
-- `NOT unknown`: the opposite of "can't tell" is "can't tell": **unknown**.
+**The situation.** Ines's exam in C3 has not been graded, so its grade is NULL. Is that exam a pass? A fail? Neither answer is justified. A database that said "yes" or "no" here would be lying. So it needs a third answer: **unknown**.
 
-The server confirms this, in all nine combinations:
+Every comparison with a NULL in it gives that third answer (`python demo_l02.py worlds`):
 
-```text
-$ python demo_l02.py tvl
-  a     | b     | a AND b | a OR b
-  ------+-------+---------+-------
-  true  | true  | true    | true  
-  true  | false | false   | true  
-  true  | u     | u       | true  
-  false | true  | false   | true  
-  false | false | false   | false 
-  false | u     | false   | u     
-  u     | true  | u       | true  
-  u     | false | false   | u     
-  u     | u     | u       | u     
-  a     | NOT a
-  ------+------
-  true  | false
-  false | true 
-  u     | u    
-comparisons: 1 = NULL, NULL = NULL, NULL is null, NULL is not distinct from NULL
-  1 = NULL | NULL = NULL | IS NULL | IS NOT DISTINCT
-  ---------+-------------+---------+----------------
-  u        | u           | true    | true           
-```
+| 1 = NULL | NULL = NULL | NULL <> 1 | NULL IS NULL | NULL IS NOT DISTINCT FROM NULL |
+| --- | --- | --- | --- | --- |
+| unknown | unknown | unknown | true | true |
 
-The only way to *ask* whether a value is NULL is `IS NULL`, or `IS DISTINCT FROM` / `IS NOT DISTINCT FROM`, which treat NULL like an ordinary value. In every condition of a query the rule is: **`WHERE`, `ON`, `HAVING` keep a row only when the condition is true**. Unknown goes the same way as false. Now look at five places where this changes results.
+Three of these deserve a second look:
+
+- `1 = NULL` is unknown: we do not know what the NULL is, so we cannot say it is 1.
+- `NULL = NULL` is unknown too. Two values, neither known: are they equal? We cannot know.
+- `NULL <> 1` is unknown, not true. "Different from 1" is as unknowable as "equal to 1".
+
+The only way to *ask* whether something is NULL is `IS NULL`. And `IS NOT DISTINCT FROM` means "equals", with NULL counted as an ordinary value, so `NULL IS NOT DISTINCT FROM NULL` is true.
+
+**What people mix up.** NULL is not zero, not an empty text, and not the word "null". It is the absence of a value.
+
+## 13. Deriving the truth tables: `NOT`, `AND`, `OR`
+
+You will meet `AND`, `OR` and `NOT` with *unknown* inside them all the time. Do not learn the tables by heart. **Derive** them, with one question: *read "unknown" as "it is true or false, and I cannot tell which", and ask whether the answer comes out the same either way.* If yes, the answer is that value. If no, the answer is unknown.
+
+**`NOT`.** Try both worlds:
+
+| a | NOT a if the unknown is true | NOT a if the unknown is false | same answer? | NOT a |
+| --- | --- | --- | --- | --- |
+| true | false | false | yes | false |
+| false | true | true | yes | true |
+| u | false | true | no | u |
+
+For a known value there is only one world. For the unknown, `NOT` gives false in one world and true in the other. The worlds disagree, so the answer is unknown.
+
+**`AND` with one unknown.** Each row lists the results in every world:
+
+| a | b | results over all worlds | answer |
+| --- | --- | --- | --- |
+| true | u | false / true | u |
+| false | u | false | false |
+| u | true | false / true | u |
+| u | false | false | false |
+| u | u | false / true | u |
+
+Read the second row: `false AND unknown`. Whatever the unknown is, a false in an `AND` makes the whole thing false. So the answer is **false**. Read the first row: `true AND unknown` is true in one world and false in the other, so it is **unknown**.
+
+**`OR` with one unknown.**
+
+| a | b | results over all worlds | answer |
+| --- | --- | --- | --- |
+| true | u | true | true |
+| false | u | false / true | u |
+| u | true | true | true |
+| u | false | false / true | u |
+| u | u | false / true | u |
+
+`true OR unknown` is true in both worlds: **true**. `false OR unknown` is true in one world and false in the other: **unknown**.
+
+**Now the server.** The whole table, all nine combinations (`u` = unknown). The demo also checks that the derived answers equal the server's (`derived answers equal the server's: True`):
+
+| a | b | a AND b | a OR b |
+| --- | --- | --- | --- |
+| true | true | true | true |
+| true | false | false | true |
+| true | u | u | true |
+| false | true | false | true |
+| false | false | false | false |
+| false | u | false | u |
+| u | true | u | true |
+| u | false | false | u |
+| u | u | u | u |
+
+| a | NOT a |
+| --- | --- |
+| true | false |
+| false | true |
+| u | u |
+
+**Remember it as two sentences:** *an AND with a false in it is false, an OR with a true in it is true.* Everything else that contains an unknown is unknown.
+
+## 14. Who is asking? Filters and constraints treat unknown differently
+
+A condition now has three possible values. What does a clause do with the third?
+
+- `WHERE`, `ON` and `HAVING` keep a row only when the condition is **true**. Unknown goes the same way as false.
+- A `CHECK` constraint rejects a row only when the condition is **false**. Unknown is accepted.
 
 ```mermaid
 flowchart TB
@@ -210,60 +648,185 @@ flowchart TB
     t -->|"false"| rej["CHECK constraint rejects the row"]
 ```
 
-**How to read this diagram.** The condition on one row is evaluated to one of three values. The three boxes at the top right say what filters do: only true survives. The two boxes at the bottom say what a `CHECK` constraint does: it rejects only false, so unknown is accepted. The thing to notice is that the same value, unknown, lands on opposite sides depending on who asks: a filter wants evidence *for* the row, a constraint wants the absence of evidence *against* it.
+**How to read this diagram.** The condition on one row has one of three values. The boxes at the top right say what filters do: only *true* survives. The two boxes at the bottom say what a `CHECK` constraint does: it rejects only *false*, so unknown is accepted. The thing to notice is that the same value, unknown, lands on opposite sides depending on who asks: a filter wants evidence *for* the row, a constraint wants the absence of evidence *against* it.
 
-**(a) `WHERE`.** There are 4 CS students, 3 non-CS students with a major, and Nils with no major. The condition `major = 'CS' or major <> 'CS'` looks like it must hold for everyone. It returns 7 rows: for Nils both parts are unknown, and `unknown OR unknown` is unknown. `IS DISTINCT FROM` returns 4 (the three non-CS students and Nils):
+Five places where this decides a result. Each gets its own section.
 
-```text
-  major = 'CS' or major <> 'CS' : 7 rows (not 8)
-  major is distinct from 'CS'   : 4 rows
-```
+## 15. Place 1: `WHERE` loses a row you expected
 
-**(b) `CHECK`.** A constraint `check (x <= 4)` accepts NULL: nobody can show it is violated.
+**The situation.** "Every student whose major is CS, or is not CS": surely all eight. The condition is `major = 'CS' or major <> 'CS'`. We evaluate it for every row, part by part (`python demo_l02.py nullsteps`):
 
-```text
-  insert x = 7:  ERROR: new row for relation "g" violates check constraint "g_x_check"
-  insert x = NULL:  no error
-```
+| sid | name | major | major = 'CS' | major <> 'CS' | the OR |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Ines | CS | true | false | true |
+| 2 | Jonas | CS | true | false | true |
+| 3 | Kira | Math | false | true | true |
+| 4 | Lukas | Math | false | true | true |
+| 5 | Mara | CS | true | false | true |
+| 6 | Nils | NULL | unknown | unknown | unknown |
+| 7 | Olga | Physics | false | true | true |
+| 8 | Pavel | CS | true | false | true |
 
-If NULL must not be accepted, say `not null` as well.
+**After.** Look at Nils: his major is NULL, so both parts are unknown, and `unknown OR unknown` is unknown (section 13). `WHERE` keeps only true: **7 rows**, not 8 (`rows kept: 7`).
 
-**(c) `NOT IN`.** Which professors teach no course? The natural query is `select name from professor where pid not in (select pid from course)`. Ilves teaches nothing, so the answer should be Ilves. The result is empty. Derive why: `4 not in (1, 1, 2, 3, 3, NULL, 2)` is `4 <> 1 and 4 <> 1 and ... and 4 <> NULL`. The last factor is unknown; every other is true; `true AND unknown` is unknown; the row is dropped. **One NULL in the subquery makes `NOT IN` return no rows at all**. `C6.pid` is NULL, which is not a silly case: it means "no professor assigned yet".
+**The repair.** If you mean "everybody whose major is not CS, including those without one", say it with `IS DISTINCT FROM`: `major is distinct from 'CS'` treats NULL as an ordinary value:
 
-```text
-NOT IN with a NULL in the list.  professors who teach no course:
-  not in (select pid from course)  : []  <- Ilves is missing!
-  not exists                       : [['Ilves']]
-  not in with the NULL filtered    : [['Ilves']]
-```
+| sid | name | major |
+| --- | --- | --- |
+| 3 | Kira | Math |
+| 4 | Lukas | Math |
+| 6 | Nils | NULL |
+| 7 | Olga | Physics |
 
-`NOT EXISTS` is the safe form because it asks whether a *row exists*, which is never unknown. The same trap with `IN` is mild: `x in (..., NULL)` is true when a real match exists and unknown otherwise, which a filter treats like false anyway.
+4 rows: the three non-CS students with a major, and Nils.
 
-**(d) Aggregates.** An aggregate ignores NULL inputs, except `count(*)`, which counts rows.
+## 16. Place 2: a `CHECK` that lets NULL through
 
-```text
-  count(*) | count(grade) | avg(grade) | sum(grade)
-  ---------+--------------+------------+-----------
-  14       | 13           | 2.592      | 33.7      
-  on an empty set:
-  count(*) | count(grade) | sum(grade) | avg(grade)
-  ---------+--------------+------------+-----------
-  0        | 0            | NULL       | NULL      
-```
-
-The average is 33.7 / 13, not 33.7 / 14: Ines's ungraded exam is not part of the average. On an empty input, `count` is 0 but `sum` and `avg` are NULL, not 0: the sum of nothing is "nothing known". If you want 0, write `coalesce(sum(grade), 0)`.
-
-**(e) `UNIQUE`, `DISTINCT`, `GROUP BY`.** NULL = NULL is unknown, so a `UNIQUE` constraint cannot say two NULLs are equal, and it accepts any number of them. But `DISTINCT`, `GROUP BY` and `UNION` do treat NULLs as *equal* to each other, otherwise you could not put them into one group:
+**The situation.** A table `g(x int check (x <= 4))`. Which inserts does the check stop? (`nullsteps` runs them.)
 
 ```text
-  unique (k) accepts rows with k = 1, NULL, NULL: [['1', '1'], [None, '2'], [None, '3']]
-  unique nulls not distinct (PostgreSQL 15+): insert NULL twice ->  ERROR: duplicate key value violates unique constraint "u2_k_key"
-  select distinct major from student: 4 rows, group by major: 4 groups
+$ python demo_l02.py nullsteps
+insert into g values (7):  ERROR: new row for relation "g" violates check constraint "g_x_check"
+insert into g values (3):  no error
+insert into g values (null):  no error
 ```
 
-SQL's rule of thumb: *comparisons* with NULL are unknown, *grouping* treats NULLs as one value. PostgreSQL 15 added `unique nulls not distinct` for the case where you want a single NULL.
+`7 <= 4` is false, so the row is rejected. `3 <= 4` is true, so it is accepted. `NULL <= 4` is unknown, and a `CHECK` rejects only false, so the NULL is accepted too. The idea behind it: nobody can show that the NULL breaks the rule.
 
-**In short:** unknown is a third truth value that filters treat as false and constraints treat as true; in `NOT IN` it silently empties the result, and aggregates skip it.
+If NULL must not be accepted, add `not null`. A `CHECK` alone does not do it.
+
+## 17. Place 3: `NOT IN` and the NULL that empties the result
+
+**The situation.** Which professors teach no course? The natural query:
+
+```sql
+select name from professor where pid not in (select pid from course)
+```
+
+**Guess.** Ilves teaches nothing, so the answer should be Ilves. Run it: the result is **empty**. No Ilves.
+
+**Step 1: what is in the list?** The subquery gives the `pid` of every course:
+
+| cid | pid |
+| --- | --- |
+| C1 | 1 |
+| C2 | 1 |
+| C3 | 2 |
+| C4 | 3 |
+| C5 | 3 |
+| C6 | NULL |
+| C7 | 2 |
+
+Course C6 has no professor yet, so its `pid` is NULL: a list with a NULL in it.
+
+**Step 2: what does `4 not in (…)` mean?** `x not in (a, b, c)` is shorthand for *x is different from a, and from b, and from c*, a chain of `AND`. For Ilves (`pid` 4) the chain has one comparison for each row of the list:
+
+| cid | pid | 4 <> pid |
+| --- | --- | --- |
+| C1 | 1 | true |
+| C2 | 1 | true |
+| C3 | 2 | true |
+| C4 | 3 | true |
+| C5 | 3 | true |
+| C6 | NULL | unknown |
+| C7 | 2 | true |
+
+Written in one line: `4<>1 AND 4<>1 AND 4<>2 AND 4<>3 AND 4<>3 AND 4<>NULL AND 4<>2`.
+
+**Step 3: evaluate the chain** with the rule of section 13. Six factors are true, one is unknown. `true AND … AND unknown` is **unknown**, and `WHERE` keeps only true.
+
+**Step 4: every professor.** Here is `pid not in (select pid from course)` for all four, next to two repaired versions:
+
+| pid | name | NOT IN (with the NULL) | NOT IN (NULL removed) | EXISTS |
+| --- | --- | --- | --- | --- |
+| 1 | Kern | false | false | true |
+| 2 | Lund | false | false | true |
+| 3 | Wu | false | false | true |
+| 4 | Ilves | unknown | true | false |
+
+Kern, Lund and Wu: false, correctly dropped (they teach). Ilves: unknown, so dropped *too*, although the answer was meant to be true. One NULL in the list makes every `NOT IN` false or unknown, never true.
+
+**The name, and the actual problem.** This is the **`NOT IN` trap**. The problem is not that SQL is careless. A list that contains a value you do not know makes *"Ilves is not in the list"* genuinely unknowable: the unknown value might be 4.
+
+**The repair, run on the same data.** The last two columns of the table above are the fixes:
+
+- `NOT EXISTS` asks "is there a row?", which has only two answers, so it is never unknown.
+- `NOT IN` with `where pid is not null` inside the subquery takes the NULL out of the list.
+
+Both give Ilves (the demo prints `not in: [] not in without NULL: [['Ilves']] not exists: [['Ilves']]`).
+
+**`IN` is milder.** `x in (a, b, NULL)` is a chain of `OR`: true if one comparison is true, otherwise unknown. A filter treats unknown like false, so you get the same rows as without the NULL.
+
+**In short:** do not use `NOT IN` with a subquery that can return NULL; use `NOT EXISTS`.
+
+## 18. Place 4: aggregates skip NULL
+
+**The situation.** What is the average grade of all exams? Here are the 14 grades; 13 are known, Ines's C3 is NULL:
+
+| sid | cid | attempt | grade |
+| --- | --- | --- | --- |
+| 1 | C1 | 1 | 1.7 |
+| 1 | C2 | 1 | 2.3 |
+| 1 | C3 | 1 | NULL |
+| 2 | C1 | 1 | 2.3 |
+| 2 | C2 | 1 | 5.0 |
+| 2 | C2 | 2 | 3.0 |
+| 3 | C1 | 1 | 2.3 |
+| 3 | C4 | 1 | 1.0 |
+| 3 | C5 | 1 | 1.7 |
+| 4 | C1 | 1 | 5.0 |
+| 4 | C4 | 1 | 3.7 |
+| 5 | C1 | 1 | 1.7 |
+| 7 | C4 | 1 | 2.3 |
+| 7 | C5 | 1 | 1.7 |
+
+**Step.** `count(*)` counts rows. `count(grade)` counts the rows where `grade` is not NULL. `sum(grade)` and `avg(grade)` work on the known values only:
+
+| count(*) | count(grade) | sum(grade) | avg(grade) | sum / count(*) |
+| --- | --- | --- | --- | --- |
+| 14 | 13 | 33.7 | 2.592 | 2.407 |
+
+The average is 33.7 / 13 = 2.592, **not** 33.7 / 14 = 2.407 (the last column). The ungraded exam is not part of the average. That is usually what you want: an exam that has not been graded is not a grade. If you wanted it counted as a zero, you would have to say so.
+
+**What if there is nothing to add?** The same aggregates over no rows (`… from exam where false`):
+
+| count(*) | count(grade) | sum(grade) | avg(grade) |
+| --- | --- | --- | --- |
+| 0 | 0 | NULL | NULL |
+
+`count` of nothing is 0, but `sum` and `avg` of nothing are NULL, not 0: "the sum of nothing" is not a known number. If you want 0, write `coalesce(sum(grade), 0)`: `coalesce(a, b)` returns the first of its arguments that is not NULL.
+
+## 19. Place 5: `UNIQUE` allows many NULLs, `GROUP BY` puts them together
+
+**`UNIQUE`.** It rejects two rows that are *equal*. Are two NULLs equal? `NULL = NULL` is unknown, so the constraint cannot say they are, and it allows as many NULLs as you like. Table `u(k int unique, m int)`, after inserting (1, 1), (NULL, 2), (NULL, 3):
+
+| k | m |
+| --- | --- |
+| 1 | 1 |
+| NULL | 2 |
+| NULL | 3 |
+
+PostgreSQL 15 added `unique nulls not distinct`, for the case where you want only one NULL:
+
+```text
+$ python demo_l02.py nullsteps
+second NULL into unique nulls not distinct:  ERROR: duplicate key value violates unique constraint "u2_k_key"
+```
+
+**`GROUP BY` and `DISTINCT`** do the opposite. They must put NULLs into one pile, or you could not group at all:
+
+| major | count(*) |
+| --- | --- |
+| CS | 4 |
+| Math | 2 |
+| Physics | 1 |
+| NULL | 1 |
+
+4 piles, and the NULL is one of them: `select distinct major from student` also returns 4 rows.
+
+**The rule of thumb:** *comparisons* with NULL are unknown; *grouping* treats NULLs as one value.
+
+**In short:** unknown is a third truth value. Filters treat it as false, constraints as true; `NOT IN` plus one NULL returns nothing; aggregates skip NULL; grouping puts NULLs together.
 
 🔬 **Section Challenge — NULL**
 
@@ -273,29 +836,91 @@ SQL's rule of thumb: *comparisons* with NULL are unknown, *grouping* treats NULL
 
 <details><summary>Answer</summary>
 
-3. `x = x`: 2 rows (NULL = NULL is unknown). `x is not distinct from x`: 3 rows. `x not in (1)`: 1 row, x = 2 (for NULL: `NULL <> 1` is unknown). `x <> 1 or x is null`: 2 rows (2, and NULL through the second part).
-4. One row with NULL. An aggregate without `GROUP BY` forms one group over *all* rows, and a group of zero rows still exists: `count` is 0 and `avg` is NULL (the table above). With `GROUP BY cid` and no matching rows you would get no rows, since no group would be formed.
+**3.** `x = x`: 2 rows; for the NULL the comparison is unknown. `x is not distinct from x`: 3 rows. `x not in (1)`: 1 row, x = 2; for NULL, `NULL <> 1` is unknown. `x <> 1 or x is null`: 2 rows, the 2, and the NULL through the second part (unknown OR true is true). All four counts were run on a table with these three rows.
+
+**4.** One row, with NULL in it (run: the result is `[[None]]`). An aggregate without `GROUP BY` makes one pile of *all* rows, and a pile of zero rows still exists: `count` is 0 and `avg` is NULL (the empty-set table of section 18). With `GROUP BY cid` and no matching rows there would be no pile at all, hence no rows.
 
 </details>
 
-## 4. Grouping, `DISTINCT` and fan-out: the wrong sum that looks right
+---
 
-The registrar wants for each student the number of enrolments and the number of exams. Writing the query the usual way, joining both child tables to `student`, gives the following. The true answer is in the next line: Ines 3 and 3, Jonas 3 and 3, Kira 3 and 3, Lukas 2 and 2, Mara 2 and 1, Nils 1 and 0.
+# Part 4 — Grouping and fan-out: the wrong sum that looks right
 
-```text
-$ python demo_l02.py fanout
-  join both child tables to the parent (each pair of enrolment row and exam row of one student becomes a row):
-  sid | n_enrol | n_exam
-  ----+---------+-------
-  1   | 9       | 9     
-  2   | 9       | 9     
-  3   | 9       | 9     
-  4   | 4       | 4     
-  5   | 2       | 2     
-  6   | 1       | 0     
+## 20. Two counts per student, and two wrong answers
+
+**The situation.** The registrar wants, for each student, the number of enrolments and the number of exams. Both numbers are stored next to the student, in two child tables: `enrolment` and `exam`. The true answer (`python demo_l02.py fanoutsteps` prints every table of this part; the last column is used later):
+
+| sid | name | enrolments | exams | credits |
+| --- | --- | --- | --- | --- |
+| 1 | Ines | 3 | 3 | 14 |
+| 2 | Jonas | 3 | 3 | 15 |
+| 3 | Kira | 3 | 3 | 16 |
+| 4 | Lukas | 2 | 2 | 10 |
+| 5 | Mara | 2 | 1 | 9 |
+| 6 | Nils | 1 | 0 | 4 |
+| 7 | Olga | 2 | 2 | 12 |
+| 8 | Pavel | 0 | 0 | 0 |
+
+**The obvious query** joins both child tables to the student and counts:
+
+```sql
+select s.sid, s.name, count(e.cid) as n_enrol, count(x.cid) as n_exam
+from student s left join enrolment e on e.sid = s.sid left join exam x on x.sid = s.sid
+group by s.sid, s.name
 ```
 
-Nothing failed; the numbers are plausible and wrong. Follow Ines through the join. `student ⟕ enrolment` gives three rows (her three enrolments). Each of these three rows is then joined with *every* exam row of Ines, three of them, so three rows become nine. Each enrolment is now counted once per exam, and each exam once per enrolment. This is **fan-out**: when a parent has several rows in each of two *unrelated* child tables, a join creates every combination (L01's Cartesian product, hiding inside a join).
+**Guess before you look.** The two joins are on the student, and each counts its own table. Do the numbers match the truth? Here is what the server answers:
+
+| sid | name | n_enrol | n_exam |
+| --- | --- | --- | --- |
+| 1 | Ines | 9 | 9 |
+| 2 | Jonas | 9 | 9 |
+| 3 | Kira | 9 | 9 |
+| 4 | Lukas | 4 | 4 |
+| 5 | Mara | 2 | 2 |
+| 6 | Nils | 1 | 0 |
+| 7 | Olga | 4 | 4 |
+| 8 | Pavel | 0 | 0 |
+
+Ines: 9 and 9, where the truth is 3 and 3. Mara: 2 and 2, truth 2 and 1. Only Nils and Pavel are right. Nothing failed, no warning. The numbers look plausible, and they are wrong.
+
+## 21. Follow Ines through the join
+
+**Before.** Ines has three enrolments and three exams:
+
+| sid | cid | term | credits |
+| --- | --- | --- | --- |
+| 1 | C1 | 2023W | 4 |
+| 1 | C2 | 2024S | 5 |
+| 1 | C3 | 2024W | 5 |
+
+| sid | cid | attempt | grade |
+| --- | --- | --- | --- |
+| 1 | C1 | 1 | 1.7 |
+| 1 | C2 | 1 | 2.3 |
+| 1 | C3 | 1 | NULL |
+
+**Step 1: `student` joined to `enrolment`.** Three rows: Ines appears once per enrolment.
+
+**Step 2: join the result to `exam`.** The join condition is `x.sid = s.sid`. It says nothing about *which* enrolment belongs to *which* exam; it only says "same student". So each of the three rows meets each of Ines's three exams. Three rows times three exams make nine rows:
+
+| sid | enrolment cid | credits | exam cid | grade |
+| --- | --- | --- | --- | --- |
+| 1 | C1 | 4 | C1 | 1.7 |
+| 1 | C1 | 4 | C2 | 2.3 |
+| 1 | C1 | 4 | C3 | NULL |
+| 1 | C2 | 5 | C1 | 1.7 |
+| 1 | C2 | 5 | C2 | 2.3 |
+| 1 | C2 | 5 | C3 | NULL |
+| 1 | C3 | 5 | C1 | 1.7 |
+| 1 | C3 | 5 | C2 | 2.3 |
+| 1 | C3 | 5 | C3 | NULL |
+
+**Step 3: count.** `count(e.cid)` counts the rows where the enrolment course is known: all 9. `count(x.cid)` counts the rows with a known exam course: all 9. Each enrolment was counted once per exam, and each exam once per enrolment.
+
+## 22. The name, the rule, and what it does to a sum
+
+**The name.** This is **fan-out**: when a parent row has several rows in *each* of two child tables that are unrelated to each other, a join makes every combination of the two, and counting rows then counts *pairs*.
 
 ```mermaid
 flowchart LR
@@ -313,126 +938,354 @@ flowchart LR
     e3 --> x3
 ```
 
-**How to read this diagram.** The left box is one parent; the middle column are its three enrolment rows; the right column are its three exam rows. Each arrow between the middle and right column is one row of the joined result: nine arrows. The thing to notice is that exam C1 is reached three times (once from each enrolment), although nothing connects an enrolment to an exam except the student. Counting rows of the join therefore counts pairs, not enrolments and not exams.
+**How to read this diagram.** The left box is one parent. The middle column holds its three enrolment rows, the right column its three exam rows. Each arrow between the middle and the right column is one row of the joined result: nine arrows. The thing to notice is that exam C1 is reached three times, once from each enrolment, although nothing connects an enrolment to an exam except the student.
 
-A sum shows the damage with money: credits of the enrolled courses of three students (Ines should have 4 + 5 + 5 = 14):
+**The rule.** A student with *k* enrolments and *m* exams contributes *k × m* rows. If one side has none, the left join pads it with one row, so the rule is max(1, k) × max(1, m):
 
-```text
-  sid | credits | joined_rows
-  ----+---------+------------
-  1   | 42      | 9          
-  2   | 45      | 9          
-  4   | 20      | 4          
-  truth: Ines 14, Jonas 15, Lukas 10
+| sid | name | enrolments | exams | rows after the join |
+| --- | --- | --- | --- | --- |
+| 1 | Ines | 3 | 3 | 9 |
+| 2 | Jonas | 3 | 3 | 9 |
+| 3 | Kira | 3 | 3 | 9 |
+| 4 | Lukas | 2 | 2 | 4 |
+| 5 | Mara | 2 | 1 | 2 |
+| 6 | Nils | 1 | 0 | 1 |
+| 7 | Olga | 2 | 2 | 4 |
+| 8 | Pavel | 0 | 0 | 1 |
+
+Check Mara: 2 × 1 = 2. Nils: his one enrolment has no exam, and the padded row counts once: 1 × max(1, 0) = 1. That is why only Nils and Pavel were right: one factor was 1 for them.
+
+**A sum shows the damage with real consequences.** Credits of the courses a student is enrolled in. Ines should have 4 + 5 + 5 = 14. After the same join (inner this time):
+
+| sid | name | credits (wrong) | rows joined |
+| --- | --- | --- | --- |
+| 1 | Ines | 42 | 9 |
+| 2 | Jonas | 45 | 9 |
+| 3 | Kira | 48 | 9 |
+| 4 | Lukas | 20 | 4 |
+| 5 | Mara | 9 | 2 |
+| 7 | Olga | 24 | 4 |
+
+Ines: 42 = 3 × 14. Each enrolment row, with its credits, was repeated once for each of her three exams. In a report about invoices and payments, this is how revenue gets tripled without an error message.
+
+## 23. Repair A: shrink each child to one row per student first
+
+**The idea.** The problem was that each side had *many* rows per student. So make each side have exactly one row per student *before* the join. Then there is nothing to multiply.
+
+**Step 1.** Aggregate the enrolments per student:
+
+| sid | n |
+| --- | --- |
+| 1 | 3 |
+| 2 | 3 |
+| 3 | 3 |
+| 4 | 2 |
+| 5 | 2 |
+| 6 | 1 |
+| 7 | 2 |
+
+**Step 2.** Aggregate the exams per student:
+
+| sid | n |
+| --- | --- |
+| 1 | 3 |
+| 2 | 3 |
+| 3 | 3 |
+| 4 | 2 |
+| 5 | 1 |
+| 7 | 2 |
+
+Student 8 (Pavel) is missing from both tables: no rows, no pile. Student 6 is missing from the exam table.
+
+**Step 3.** Join both small tables to `student` with a **left** join, so nobody disappears, and write 0 where the join found nothing (`coalesce(x, 0)`). The credits are a third number from the enrolment side:
+
+| sid | name | n_enrol | n_exam | credits |
+| --- | --- | --- | --- | --- |
+| 1 | Ines | 3 | 3 | 14 |
+| 2 | Jonas | 3 | 3 | 15 |
+| 3 | Kira | 3 | 3 | 16 |
+| 4 | Lukas | 2 | 2 | 10 |
+| 5 | Mara | 2 | 1 | 9 |
+| 6 | Nils | 1 | 0 | 4 |
+| 7 | Olga | 2 | 2 | 12 |
+| 8 | Pavel | 0 | 0 | 0 |
+
+This is exactly the true table of section 20, counts and credits. The experiment repeated with the repair: every number is right, including Pavel's 0.
+
+**Why it always works.** After step 2 each side has at most one row per student, so the join pairs one row with one row. The product of one and one is one.
+
+## 24. Repair B: one scalar subquery per number
+
+**The idea.** Do not join the child tables at all. Ask each question separately, for each student, with a subquery in the select list: for each student row, the little query in parentheses counts (or adds up) that student's rows in one child table (L03 explains these in detail):
+
+```sql
+select s.sid, s.name,
+       (select count(*) from enrolment e where e.sid = s.sid) as n_enrol,
+       (select count(*) from exam x where x.sid = s.sid) as n_exam,
+       (select coalesce(sum(c.credits), 0) from enrolment e join course c on c.cid = e.cid where e.sid = s.sid) as credits
+from student s
 ```
 
-Ines's 14 became 42 = 3 · 14, because each enrolment row was repeated for each of her three exams. In reports about invoices and payments this is how revenue gets tripled without any error message. Four repairs (the demo runs all of them; Fix 1 and Fix 3 are shown, Fix 2 only gives the right counts):
+| sid | name | n_enrol | n_exam | credits |
+| --- | --- | --- | --- | --- |
+| 1 | Ines | 3 | 3 | 14 |
+| 2 | Jonas | 3 | 3 | 15 |
+| 3 | Kira | 3 | 3 | 16 |
+| 4 | Lukas | 2 | 2 | 10 |
+| 5 | Mara | 2 | 1 | 9 |
+| 6 | Nils | 1 | 0 | 4 |
+| 7 | Olga | 2 | 2 | 12 |
+| 8 | Pavel | 0 | 0 | 0 |
+
+The same, correct table. The price: the subquery runs once per student (L03 section 9 counts what that costs).
+
+## 25. Repair C: do not join a table the question does not need
+
+**The idea.** The credits do not depend on the exams. The first query that went wrong had joined `exam` only because the *other* column needed it. For the credit sum alone, leave `exam` out:
+
+| sid | name | credits |
+| --- | --- | --- |
+| 1 | Ines | 14 |
+| 2 | Jonas | 15 |
+| 3 | Kira | 16 |
+| 4 | Lukas | 10 |
+| 5 | Mara | 9 |
+| 6 | Nils | 4 |
+| 7 | Olga | 12 |
+
+Correct, for the students that have enrolments (an inner join: Pavel has none and does not appear; use a left join if you want him with 0).
+
+## 26. Repair D: `count(distinct …)`, which repairs counts and nothing else
+
+**The idea.** Keep the bad join but count each real row once: `count(distinct <key of the child row>)`. The key of `enrolment` is `cid` within a student, the key of `exam` is `cid` and `attempt`:
+
+| sid | name | n_enrol | n_exam |
+| --- | --- | --- | --- |
+| 1 | Ines | 3 | 3 |
+| 2 | Jonas | 3 | 3 |
+| 3 | Kira | 3 | 3 |
+| 4 | Lukas | 2 | 2 |
+| 5 | Mara | 2 | 1 |
+| 6 | Nils | 1 | 0 |
+| 7 | Olga | 2 | 2 |
+| 8 | Pavel | 0 | 0 |
+
+Right for counts. **Why it fails for sums.** `sum(distinct credits)` merges equal *values*, not equal *rows*. Ines's three enrolments carry the credits 4, 5 and 5. After the fan-out:
+
+| sum(distinct credits) | sum(credits) |
+| --- | --- |
+| 9 | 42 |
+
+`sum(distinct credits)` is 4 + 5 = 9: it merged the two different courses that happen to have equal credits. Not 14, and still not right. DISTINCT must be about the identity of a row, its key; `sum` takes a value, not a row.
+
+## 27. `DISTINCT` after a join is not a fix, and other rules about `GROUP BY`
+
+**`DISTINCT` hides fan-out; it does not repair it.** It removes duplicate *output* rows, but it cannot tell you which of the multiplied rows was real. Using `DISTINCT` to make a wrong query look right is the commonest SQL review finding.
+
+Four short rules about grouping, all of which you have seen in this lecture:
+
+| Rule | Where you saw it |
+| --- | --- |
+| every select item must be a grouping column or inside an aggregate | section 3 |
+| `count(distinct x)` counts the different known values of x | section 26 |
+| `select distinct …` followed by `order by` needs the sort expression in the select list | the `DISTINCT` stage comes before `ORDER BY` (section 3) |
+| a pile of zero rows exists only without `GROUP BY` | challenge 4 |
+
+**In short:** a join of a parent to two independent child tables multiplies the rows. Make each child one row per parent first (Repair A), or ask each question on its own (Repair B).
+
+---
+
+# Part 5 — Sets of rows, sorting, and paging
+
+## 28. `UNION`, `INTERSECT`, `EXCEPT`, and what happens to duplicates
+
+**The situation.** Compare the majors of the students with the departments of the professors. Both are lists of values, with repeats. The three set operators of L01 each come in two forms: one that works on **sets** (it removes duplicates) and one with `ALL` that works on **bags** (it keeps them and counts). `python demo_l02.py setcounts`:
+
+| value | in student.major | in professor.dept |
+| --- | --- | --- |
+| CS | 4 | 2 |
+| Math | 2 | 2 |
+| NULL | 1 | 0 |
+| Physics | 1 | 0 |
+
+Student majors: CS 4 times, Math 2, Physics 1, NULL 1. Professor departments: CS 2, Math 2.
+
+**Guess first.** How many CS rows does `intersect all` return? Many people say 4, because there are four CS students. The rule is the **minimum** of the two counts: 2.
+
+**The rules, one by one.** With *a* = the count on the left and *b* = the count on the right:
+
+| Operator | The count in the result is |
+| --- | --- |
+| `union all` | a + b |
+| `intersect all` | the smaller of a and b |
+| `except all` | a − b, but not below zero |
+| `union`, `intersect`, `except` | first make each side a set (count 1 if the value is there, else 0), then apply the same rule |
+
+**Now compute them for our two lists** (the table gives how often each value occurs in each result):
+
+| value | union | union all | intersect | intersect all | except | except all |
+| --- | --- | --- | --- | --- | --- | --- |
+| CS | 1 | 6 | 1 | 2 | 0 | 2 |
+| Math | 1 | 4 | 1 | 2 | 0 | 0 |
+| Physics | 1 | 1 | 0 | 0 | 1 | 1 |
+| NULL | 1 | 1 | 0 | 0 | 1 | 1 |
+
+Check three cells. `union all`, CS: 4 + 2 = 6. `intersect all`, CS: min(4, 2) = 2. `except all`, CS: 4 − 2 = 2, but Math: 2 − 2 = 0. For the plain forms, CS is 1 in `union` and in `intersect`, and 0 in `except`: as sets, CS is on both sides. NULL appears once in `union` and in `except`: set operators, like `GROUP BY`, treat NULLs as equal.
+
+**In short:** `ALL` means counting (add, minimum, subtract). Without `ALL`, both sides become sets first.
+
+## 29. Two practical points: cost and precedence
+
+**`UNION ALL` is cheaper than `UNION`.** `UNION` has to find the duplicates (by sorting or hashing, L09). If the inputs cannot overlap, or you want the duplicates, write `ALL`.
+
+**Precedence.** `INTERSECT` binds tighter than `UNION` and `EXCEPT`, which run from left to right. Three queries and what they return (`python demo_l02.py setcounts`):
 
 ```text
-Fix 1: aggregate each child table BEFORE joining (one row per student on each side):
-  sid | n_enrol | n_exam
-  ----+---------+-------
-  1   | 3       | 3     
-  2   | 3       | 3     
-  3   | 3       | 3     
-  4   | 2       | 2     
-  5   | 2       | 1     
-  6   | 1       | 0     
-  (6 rows)
-Fix 3: one scalar subquery per child table, evaluated per parent row (correct for sums too):
-  sid | n_enrol | n_exam | credits
-  ----+---------+--------+--------
-  1   | 3       | 3      | 14     
-  2   | 3       | 3      | 15     
-  4   | 2       | 2      | 10     
-  6   | 1       | 0      | 4      
-  (4 rows)
-Fix 4: do not join a table the question does not need (credits need only enrolment and course):
-  sid | credits
-  ----+--------
-  1   | 14     
-  2   | 15     
-  4   | 10     
-  6   | 4      
-  (4 rows)
+$ python demo_l02.py setcounts
+  select 1 union select 2 intersect select 2       -> ['1', '2']
+  select 1 union select 2 except select 2          -> ['1']
+  (select 1 union select 2) intersect select 2     -> ['2']
 ```
 
-Fix 2 (`count(distinct <key of the child row>)`, run in the same demo) also gives the right counts, but only counts: for sums, DISTINCT removes equal *values*, not duplicate *rows*.
-Why does `sum(distinct credits)` not work as a repair of the sum? Ines's enrolments have credits 4, 5, 5; `sum(distinct credits)` is 4 + 5 = 9, because DISTINCT merges the two *different courses* that happen to have equal credits. The distinctness must be about the identity of the row (the key), and `sum` takes a value, not a row. **Fix 1 is the one that always works**: after the pre-aggregation each side has exactly one row per student, so the join is one-to-one and there is nothing to multiply.
+The first is `1 union (2 intersect 2)` = `1 union 2`. The second runs left to right: `(1 union 2) except 2` = 1. The third has parentheses and gives something else. Write parentheses whenever you mix the operators.
 
-Related, shorter rules about `GROUP BY`: every select item must be a grouping column or inside an aggregate (section 1); `count(distinct x)` counts non-NULL distinct values; `select distinct` followed by an `order by` expression must have the expression in the select list; and `distinct` after a join is **not** a fix for fan-out, because it removes duplicate output rows but cannot tell you which of the multiplied rows was real. Using `DISTINCT` to make a wrong query look right is the commonest SQL review finding.
+## 30. `ORDER BY` and ties: the order that is not promised
 
-**In short:** a join of a parent to two independent child tables multiplies rows; aggregate each child to one row per parent first, then join.
+**The situation.** A page lists the two best exam results: `order by grade limit 2` sorts the exams and keeps the first two rows. The grade 1.7 occurs four times, and 1.0 once. So the first row is certain, the second is one of four.
 
-## 5. Set operations and their multiplicities
+**Look at where the rows are stored.** A table is stored in some physical order. Here are the rows of `exam` with a grade of 1.7 or better as stored, and of a copy of `exam` that was created `order by sid desc` (`python demo_l02.py tiesteps`):
 
-Suppose you want the majors that students have and professors' departments share. `UNION`, `INTERSECT` and `EXCEPT` are the set operators of L01, and each comes in two forms, one that works on **sets** (removes duplicates) and one with `ALL` on **bags** (keeps them). Guess first with 4 CS students, 2 Math, 1 Physics and 1 NULL major against departments CS, CS, Math, Math. For `intersect all`, how many CS rows? Many people say 4 (all students); the rule is the **minimum** of the two multiplicities, 2.
+| sid | cid | grade |
+| --- | --- | --- |
+| 1 | C1 | 1.7 |
+| 3 | C4 | 1.0 |
+| 3 | C5 | 1.7 |
+| 5 | C1 | 1.7 |
+| 7 | C5 | 1.7 |
+
+| sid | cid | grade |
+| --- | --- | --- |
+| 7 | C5 | 1.7 |
+| 5 | C1 | 1.7 |
+| 3 | C5 | 1.7 |
+| 3 | C4 | 1.0 |
+| 1 | C1 | 1.7 |
+
+**Now the query,** on both. `select sid, cid, grade from exam where grade is not null order by grade limit 2`:
+
+| sid | cid | grade |
+| --- | --- | --- |
+| 3 | C4 | 1.0 |
+| 1 | C1 | 1.7 |
+
+The same query on the copy:
+
+| sid | cid | grade |
+| --- | --- | --- |
+| 3 | C4 | 1.0 |
+| 7 | C5 | 1.7 |
+
+Same data, same query, a different second row. The standard allows either, because `ORDER BY grade` says nothing about the order of equal rows. PostgreSQL's sort hands out whichever tied row came first out of its input, and that depends on where the rows lie on disk, on the plan, and on whether a `VACUUM` ran. Here the first table gives (1, C1), the copy (7, C5).
+
+**The repair, on the same data.** End the `ORDER BY` with a unique key of the row. The key of `exam` is `(sid, cid, attempt)`, so `order by grade, sid, cid, attempt`:
+
+| sid | cid | grade |
+| --- | --- | --- |
+| 3 | C4 | 1.0 |
+| 1 | C1 | 1.7 |
+
+Both tables now give these two rows (`same for the other table: True`). Ties no longer matter, because there are none.
+
+**In short:** a query that fixes an order must end its `ORDER BY` with a unique key.
+
+## 31. Where does NULL sort?
+
+**The situation.** What comes first when you sort grades, the NULL of the ungraded exam or the 5.0? In PostgreSQL, NULL sorts as the **largest** value: last in ascending order, first in descending order.
+
+The last three rows of the ascending order (`order by grade, sid, cid`, rows 12 to 14):
+
+| sid | cid | grade |
+| --- | --- | --- |
+| 2 | C2 | 5.0 |
+| 4 | C1 | 5.0 |
+| 1 | C3 | NULL |
+
+The first three of the descending order:
+
+| sid | cid | grade |
+| --- | --- | --- |
+| 1 | C3 | NULL |
+| 2 | C2 | 5.0 |
+| 4 | C1 | 5.0 |
+
+`nulls first` and `nulls last` override the rule (`order by grade nulls first`):
+
+| sid | cid | grade |
+| --- | --- | --- |
+| 1 | C3 | NULL |
+| 3 | C4 | 1.0 |
+| 1 | C1 | 1.7 |
+
+Other systems put NULL on the other side, so write `nulls first` or `nulls last` when the order matters.
+
+## 32. Paging with `OFFSET`: a page is a position, and positions move
+
+**The situation.** A feed shows posts, newest first, three to a page. The usual implementation is `limit 3 offset 3*(page-1)`. Page 1 is `offset 0`, page 2 is `offset 3`. Ten posts exist, with the numbers 1 to 10.
+
+**Guess first.** The reader gets page 1 and, a minute later, asks for page 2. In between, one new post arrives. What does the reader see?
+
+**What `OFFSET 3` means.** "Throw away the first three rows of the *current* result, then take three." So a page is a set of *positions* in the list as it is at that moment. Here is the list, before and after post 11 arrives (`python demo_l02.py pagesteps`):
+
+| position | before: id | after: id |
+| --- | --- | --- |
+| 1 | 10 | 11 |
+| 2 | 9 | 10 |
+| 3 | 8 | 9 |
+| 4 | 7 | 8 |
+| 5 | 6 | 7 |
+| 6 | 5 | 6 |
+| 7 | 4 | 5 |
+| 8 | 3 | 4 |
+| 9 | 2 | 3 |
+| 10 | 1 | 2 |
+| 11 |  | 1 |
+
+Page 1 was read before the insert: positions 1 to 3, the posts **10, 9, 8**. Page 2 is read after it: positions 4 to 6 of the new list, the posts **8, 7, 6**. Post 8 is shown twice.
+
+**Why?** The new post took position 1, and every old post moved down by one. The last post of page 1 slid into the area that page 2 reads.
+
+## 33. The other way round: a delete skips a post
+
+The same ten posts. The reader gets page 1 (10, 9, 8). Then post 9 is deleted, and then page 2 is requested:
+
+| position | before: id | after: id |
+| --- | --- | --- |
+| 1 | 10 | 10 |
+| 2 | 9 | 8 |
+| 3 | 8 | 7 |
+| 4 | 7 | 6 |
+| 5 | 6 | 5 |
+| 6 | 5 | 4 |
+| 7 | 4 | 3 |
+| 8 | 3 | 2 |
+| 9 | 2 | 1 |
+| 10 | 1 |  |
+
+Page 2 is positions 4 to 6 of the new list: 6, 5, 4. Post 7 moved up to position 3, into the part that `OFFSET` throws away. It is **never shown**. The pages describe positions, and positions move when rows come and go.
+
+## 34. Keyset pagination: remember the last key, not the position
+
+**The idea.** Instead of "skip three rows", ask for "the rows after the last one I saw". The reader's page 1 ended with post 8. So page 2 is: `where id < 8 order by id desc limit 3`. That is a statement about the *data* (the ids), not about positions in the list.
+
+**The same experiment with the repair:** page 1 is read (10, 9, 8), then post 11 arrives *and* post 9 is deleted, then page 2:
 
 ```text
-$ python demo_l02.py setops
-  union          ['CS', 'Math', 'Physics', 'NULL']
-  union all      ['CS', 'CS', 'CS', 'CS', 'CS', 'CS', 'Math', 'Math', 'Math', 'Math', 'Physics', 'NULL']
-  intersect      ['CS', 'Math']
-  intersect all  ['CS', 'CS', 'Math', 'Math']
-  except         ['Physics', 'NULL']
-  except all     ['CS', 'CS', 'Physics', 'NULL']
-  precedence: select 1 union select 2 intersect select 2 -> ['1', '2'] (intersect binds tighter: 1 union (2 intersect 2));  select 1 union select 2 except select 2 -> ['1'] (left to right)
+$ python demo_l02.py pagesteps
+keyset: page 1 ['10', '9', '8'] last id 8 ; after the insert of 11 and the delete of 9: ['11', '10', '8', '7', '6', '5', '4', '3', '2', '1']
+  select id from post where id < 8 order by id desc limit 3 -> ['7', '6', '5']
 ```
 
-Read each against the multiplicities (4, 2, 1, 1 for CS, Math, Physics, NULL on the left; 2, 2 for CS, Math on the right): `union all` adds (CS 4 + 2 = 6, Math 2 + 2 = 4); `intersect all` takes the minimum (CS 2, Math 2); `except all` subtracts and stops at zero (CS 4 − 2 = 2, Math 2 − 2 = 0, Physics 1, NULL 1); the plain forms first reduce each side to a set. Note that NULL appears in the `union` and `except` results, as one value: set operators, like `GROUP BY`, treat NULLs as equal.
-
-Two practical points. **`UNION ALL` is cheaper than `UNION`**, because `UNION` must remove duplicates (sort or hash, L09); use `ALL` when the inputs cannot overlap, or when duplicates are wanted. **Precedence:** `INTERSECT` binds tighter than `UNION` and `EXCEPT`, which run left to right; write parentheses whenever you mix them.
-
-**In short:** `ALL` means bag arithmetic (add, minimum, subtract) and is faster; without it, each side is made a set first.
-
-## 6. `ORDER BY`, ties and paging through a table that changes
-
-A page lists the best exam results, two to a page. Which two? The grade 1.7 occurs four times (Ines C1, Kira C5, Mara C1, Olga C5) and the order of equal rows is not defined by `ORDER BY grade`. Run the query, then run it again on a copy of the same rows stored in a different physical order:
-
-```text
-$ python demo_l02.py ties
-  select sid, cid, grade from exam where grade is not null order by grade limit 2
-  sid | cid | grade
-  3   | C4  | 1.0  
-  1   | C1  | 1.7  
-  tie broken explicitly (grade, sid, cid):
-  3   | C4  | 1.0  
-  1   | C1  | 1.7  
-  the same rows stored in another physical order (a copy made with `order by sid desc`), the first query again:
-  3   | C4  | 1.0  
-  7   | C5  | 1.7  
-```
-
-Same data, same query, different second row. The standard allows either, and PostgreSQL's sort returns whichever tied row comes first from its input, which depends on where rows happen to lie on disk, on the plan, and on a concurrent `VACUUM`. **A query that fixes an order must end `order by` with a unique key** (here `grade, sid, cid`, the primary key of exam being `(sid, cid, attempt)`; add `attempt` if one student may repeat). Two more rules: in PostgreSQL `NULL` sorts as the largest value (last with `asc`, first with `desc`), and `nulls first` / `nulls last` override that.
-
-```text
-  NULL sorts as larger than everything in ascending order:
-  sid | cid | grade
-  ----+-----+------
-  1   | C3  | NULL 
-  2   | C2  | 5.0  
-  4   | C1  | 5.0  
-  (3 rows)
-  sid | cid | grade
-  ----+-----+------
-  1   | C3  | NULL 
-  3   | C4  | 1.0  
-  1   | C1  | 1.7  
-  (3 rows)
-```
-
-**Paging.** A feed shows posts newest first, three to a page. The usual implementation is `limit 3 offset 3*(page-1)`. Guess first what happens if a new post arrives between the request for page 1 and the request for page 2.
-
-```text
-$ python demo_l02.py paging
-  page 1 : ['10', '9', '8']  (before the insert)
-  page 2 : ['8', '7', '6']  (after the insert of id 11)  -> id 8 is shown twice
-  now with a delete of id 9 between the two requests:
-  page 1 : ['10', '9', '8']
-  page 2 : ['6', '5', '4']  -> id 7 was never shown (skipped)
-```
-
-`OFFSET 3` means "throw away the first three rows *of the current result* and then take three". When post 11 arrives, the old rows shift one place down, so the third row of page 1 becomes the fourth and shows up again. When post 9 is deleted, rows shift up, and post 7 moves into the part that `OFFSET` throws away: it is never seen. The pages describe positions, and positions move.
+Page 2 is 7, 6, 5: nothing shown twice, nothing skipped. The deleted post 9 is of course not shown: it no longer exists.
 
 ```mermaid
 sequenceDiagram
@@ -447,29 +1300,28 @@ sequenceDiagram
     D-->>R: "7, 6, 5 (nothing skipped)"
 ```
 
-**How to read this diagram.** Time runs downwards. The reader fetches page 1 and receives 10, 9, 8. Then a delete shifts the positions. The second request, written with an offset, counts from the new top and therefore skips 7. The third request in the diagram asks a different question: "rows after the last one I saw". The thing to notice is that the keyset request carries the reader's *position in the data* (the last id), not a position in the list.
+**How to read this diagram.** Time runs downwards. The reader fetches page 1 and receives 10, 9, 8. Then a delete shifts the positions. The second request, written with an offset, counts from the new top and therefore skips 7. The third request asks a different question: "rows after the last one I saw". The thing to notice is that the keyset request carries the reader's *position in the data* (the last id), not a position in the list.
 
-**Keyset pagination** ("seek method") remembers the last key of the previous page and asks for `where id < 8 order by id desc limit 3`. It repeats nothing and skips nothing that existed on both requests (the deleted post is gone):
+**Two conditions.** The sort key must be unique, or rows with the same key would be skipped at the page border. If many posts share a timestamp, sort by the pair `(created_at, id)` and ask `where (created_at, id) < (?, ?)` with the last row's pair (the comparison looks at `created_at` first, and at `id` only when the times are equal). And you can only go to the *next* page, not directly to "page 17".
+
+## 35. The cost of a deep page
+
+Paging by offset has a second problem, which has nothing to do with changing data. Take a feed of 10,000 posts, 3 per page, and ask for page 2000. How many rows must the database look at?
 
 ```text
-keyset pagination: remember the last id of page 1 and ask for id < last
-  page 1 : ['10', '9', '8']
-  page 2 : ['7', '6', '5']  (an insert and a delete happened in between: nothing shown twice, nothing skipped, except the deleted row)
-
+$ python demo_l02.py paging
 cost of page 2000 (3 rows per page) of a feed of 10,000 posts, rows the index scan hands to the Limit node:
   offset 5997        Index Only Scan        rows produced by the scan: 6000
   keyset id < 4003   Index Only Scan        rows produced by the scan: 3
 ```
 
-It is also cheaper: the offset query had to produce 6,000 rows from the index to hand 3 of them on (the other 5,997 are thrown away), while the keyset query over the same index produced 3 rows, because it starts directly at the right place (L08). The price is that you can only go to the next page, not to "page 17", and the sort key must be unique; with ties, use the pair `(created_at, id)` and a row comparison `where (created_at, id) < (?, ?)`.
-
-**In short:** without a unique last sort key the order of ties is an accident, and `OFFSET` pages move when data changes; remember the last key instead.
+(An *index* is a second, sorted copy of a column that lets the database jump to the right place instead of reading everything; L08 builds one.) To skip 5,997 rows, the offset query has to produce them first: 6,000 rows come out of the index scan, 5,997 of them are thrown away. The keyset query starts at the right place in the index (L08) and produces 3. The deeper the page, the more the offset query costs; the keyset query costs the same for every page.
 
 🔬 **Section Challenge — fan-out, ordering and paging**
 
-**Challenge 5 (Trace):** Student 5 (Mara) has 2 enrolments and 1 exam. In the two-child join of this section, how many joined rows does she contribute? What about Nils (6)?
+**Challenge 5 (Trace):** Mara (student 5) has 2 enrolments and 1 exam. In the two-child join of section 20, how many joined rows does she contribute? What about Nils (6)?
 
-**Challenge 6 (Design):** A query needs, per course, the number of enrolled students and the average passing grade. Which two rows sets would you aggregate first, and what would you join them on?
+**Challenge 6 (Design):** A query needs, per course, the number of enrolled students and the average passing grade. Which two row sets would you aggregate first, and what would you join them on?
 
 **Challenge 7 (Design):** A feed is sorted by `created_at desc`, and many posts share the same second. Write the `where` and `order by` of the keyset query for the next page, given the last row `(t, i)` of the previous page.
 
@@ -477,38 +1329,44 @@ It is also cheaper: the offset query had to produce 6,000 rows from the index to
 
 <details><summary>Answer</summary>
 
-5. Mara: 2 · 1 = 2 joined rows (as the table shows: 2 and 2). Nils: his one enrolment has no exam, the left join pads it with NULL, giving 1 row with `n_exam` 0. When one side has zero partners the padded row counts once, so the product rule is max(1, k) per side.
-6. Aggregate `enrolment` by `cid` (`count(*)`), and aggregate `exam where grade <= 4.0` by `cid` (`avg(grade)`). Join both to `course` on `cid`, with `left join`, so a course with no enrolment or no passing exam is kept, and `coalesce` the count to 0.
-7. `where (created_at, id) < (t, i) order by created_at desc, id desc limit 3`. The pair comparison is lexicographic: `created_at < t`, or equal times and `id < i`. The order and the comparison must use the same columns in the same direction.
-8. Everything of page 1 again: three new rows push all of page 1 down by three, so page 2 (offset 3) shows exactly the three rows the reader saw before.
+**5.** Mara: 2 × 1 = 2 joined rows (the table of section 22 shows 2). Nils: his one enrolment has no exam, the left join pads it with NULL, giving 1 row with `n_exam` 0. When one side has no partner, the padded row counts once, so the rule is max(1, k) × max(1, m).
+
+**6.** Aggregate `enrolment` by `cid` (`count(*)`), and `exam where grade <= 4.0` by `cid` (`avg(grade)`). Join both to `course` on `cid` with `left join`, so that a course with no enrolment or no passing exam is kept, and `coalesce` the count to 0.
+
+**7.** `where (created_at, id) < (t, i) order by created_at desc, id desc limit 3`. The pair comparison is lexicographic: `created_at < t`, or equal times and `id < i`. The order and the comparison must use the same columns in the same direction.
+
+**8.** Everything of page 1 again: three new rows push all of page 1 down by three positions, so page 2 (offset 3) shows exactly the three rows the reader saw before (the demo prints `['10', '9', '8']`).
 
 </details>
 
-## 7. What goes wrong in practice
+## 36. What goes wrong in practice
 
 | Symptom | Cause | How to find it | Fix |
 | --- | --- | --- | --- |
 | `NOT IN (subquery)` returns nothing | One NULL in the subquery makes every comparison unknown | `select count(*) from (subquery) t where x is null` | Use `NOT EXISTS`, or filter `where x is not null` inside the subquery |
-| Totals are 2 or 3 times too large | Join of a parent to two child tables multiplies rows | Compare `count(*)` after the join with the sum of child counts | Aggregate each child before joining, or use one scalar subquery per child |
-| An outer join drops rows | The condition on the optional side is in `WHERE` | Move it to `ON` and compare counts | Keep join conditions in `ON`; use `WHERE x is null` only for the anti-join |
-| A query changed behaviour after a column was added | `natural join` picked up the new same-named column | `\d` the tables and list shared names | Write `join ... on`, never `natural join` |
+| Totals are 2 or 3 times too large | Join of a parent to two child tables multiplies rows | Compare `count(*)` after the join with the sum of the child counts | Aggregate each child before joining, or use one scalar subquery per child |
+| An outer join drops rows | The condition on the optional side is in `WHERE` | Move it to `ON` and compare counts | Keep such conditions in `ON`; use `WHERE x is null` only for the anti-join |
+| A query changed behaviour after a column was added | `natural join` picked up the new same-named column | `\d` the tables and list the shared names | Write `join … on`, never `natural join` |
 | Pages repeat or skip rows | `OFFSET` positions move when rows are inserted or deleted | Insert a row between two page requests in a test | Keyset pagination on a unique sort key |
-| The "top 10" changes from run to run | Ties at the cut-off and no unique last sort key | Run twice on a copy in another physical order | End `order by` with the primary key |
+| The "top 10" changes from run to run | Ties at the cut-off, and no unique last sort key | Run twice on a copy in another physical order | End `order by` with the primary key |
 | Averages look wrong | Ungraded rows are NULL and skipped; `avg` is not over all rows | Compare `count(*)` and `count(col)` | Decide what NULL means (not graded yet, zero, absent) and say so with `coalesce` or `where` |
-| `unique` column has several NULLs | `NULL = NULL` is unknown, so uniqueness is not violated | `select col, count(*) ... where col is null` | `unique nulls not distinct` (PG 15+), or `not null` |
+| A `unique` column has several NULLs | `NULL = NULL` is unknown, so uniqueness is not violated | `select col, count(*) … where col is null` | `unique nulls not distinct` (PostgreSQL 15+), or `not null` |
 
-## 8. Summary
+## 37. The lecture on one page
 
-- A query is evaluated in the order its clauses need: rows (`FROM`, `WHERE`), groups (`GROUP BY`, `HAVING`, aggregates), then output (`SELECT`, `DISTINCT`, `ORDER BY`, `LIMIT`); aliases are visible only after `SELECT`.
-- Inner joins treat `ON` and `WHERE` alike; outer joins do not. `NOT EXISTS` and the `left join ... is null` pattern are the anti-join. Avoid `natural join`.
-- Three-valued logic: filters keep only true, constraints reject only false, `NOT IN` plus one NULL returns nothing, aggregates skip NULL, grouping treats NULLs as equal.
-- A join of a parent to two child tables multiplies rows; pre-aggregate each side. `DISTINCT` hides fan-out; it does not fix it.
-- Set operators have bag forms with `ALL` (add, minimum, subtract). Always end `ORDER BY` with a unique key, and page by key, not by offset.
+- **The order.** A query is evaluated clause by clause: rows (`FROM`, `WHERE`), piles (`GROUP BY`, `HAVING`), then output (`SELECT`, `DISTINCT`, `ORDER BY`, `LIMIT`). Each clause can use only what the earlier ones produced; a name from `SELECT` exists only afterwards.
+- **The joins.** Inner joins treat `ON` and `WHERE` alike; outer joins do not, because `WHERE` runs after the padding. `NOT EXISTS` and `left join … where key is null` are the anti-join. Avoid `natural join`.
+- **The unknown.** Filters keep only true, constraints reject only false, `NOT IN` with one NULL returns nothing, aggregates skip NULL, grouping puts NULLs together.
+- **The multiplication.** A join of a parent to two child tables makes k × m rows per parent. Make each child one row per parent first. `DISTINCT` hides the damage; it does not repair it.
+- **The order and the pages.** `ALL` means counting. Always end `ORDER BY` with a unique key, and page by key, not by offset.
 
-**Next:** [L03](L03_Subqueries_Recursion_And_Window_Functions.md) adds subqueries, recursion (the fixpoint L01 asked for) and window functions.
+**Can you explain it?** Close the page and tell somebody, or the wall: Why can `ORDER BY` see an alias and `WHERE` not? What happens to Pavel in a left join with the condition in `WHERE`, step by step? Why does `NOT IN` return no rows when one value in the list is NULL? Why does a student with 3 enrolments and 3 exams show up with 9 of each? If you get stuck on one, go back to that section. If not, do [Lab 1](../labs/LAB1_SQL_Queries.md), queries q01–q13.
 
-## 9. Reading
+**Next:** [L03](L03_Subqueries_Recursion_And_Window_Functions.md) adds subqueries, recursion (the loop that L01 asked for) and window functions.
+
+## Reading
 
 - DSC Ch 3 *Introduction to SQL*; PG Ch 7 *Queries* (the syllabus lists the verified titles).
-- Repository background, checked against this lecture's demos: [`08_SQL/01_Foundations_Database_Basics.md`, section SQL Query Execution Order](../../../../08_SQL/01_Foundations_Database_Basics.md#-sql-query-execution-order--the-most-critical-mental-model) (its claims about aliases, `WHERE` and `HAVING` were re-run in the demo of section 1).
-- Do next: [Lab 1](../labs/LAB1_SQL_Queries.md), queries q01-q13.
+- Repository background, checked against this lecture's demos: [`08_SQL/01_Foundations_Database_Basics.md`, section SQL Query Execution Order](../../../../08_SQL/01_Foundations_Database_Basics.md#-sql-query-execution-order--the-most-critical-mental-model) (its claims about aliases, `WHERE` and `HAVING` were re-run in sections 1 to 4).
+- Exercises: [Sheet 1](../exercises/SHEET1_Algebra_And_SQL.md), exercises 2, 4, 7 and 8.
+- Do next: [Lab 1](../labs/LAB1_SQL_Queries.md).

@@ -85,7 +85,7 @@ python pgcourse.py run lab1/step2_not_in.sql lab
 (1 row)
 ```
 
-**Check.** If you predicted one row for both, re-read [L02 section 3(c)](../lectures/L02_SQL_Queries_Joins_Grouping_And_NULL.md#3-three-valued-logic-what-unknown-does): course C6 has `pid` NULL, so `4 not in (1, 1, 2, 3, 3, NULL, 2)` is unknown. Write one sentence in your notes that explains which row of `course` causes the empty result.
+**Check.** If you predicted one row for both, re-read [L02 section 17](../lectures/L02_SQL_Queries_Joins_Grouping_And_NULL.md#17-place-3-not-in-and-the-null-that-empties-the-result): course C6 has `pid` NULL, so `4 not in (1, 1, 2, 3, 3, NULL, 2)` is unknown. Write one sentence in your notes that explains which row of `course` causes the empty result.
 
 ## Step 3: predict, then run: counting through two child tables
 
@@ -290,7 +290,7 @@ Why each one is right:
 ## Questions to answer in your lab notes
 
 1. Which of your queries gave a different answer on the university data and on a generated database, and which row of the generated data showed it?
-2. q07 has a second correct form with a left join. Write it, and explain why its `where` clause does not make the left join collapse into an inner join (see L02 section 2).
+2. q07 has a second correct form with a left join. Write it, and explain why its `where` clause does not make the left join collapse into an inner join (see L02 sections 6 to 8).
 3. In q10 the empty-divisor case returns every student; the algebra division of L01 does not. Which behaviour would a registrar want for "students who passed all courses of a professor who has no course"? Argue from the business meaning.
 4. Replace `count(distinct e.sid)` in q09 by `count(e.sid)`. On which generated database does the grader notice, and why only there?
 5. q13 rounds with `round(avg(...), 2)`. What would change if you rounded each grade before averaging, and would the grader notice?

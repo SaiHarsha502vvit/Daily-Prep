@@ -25,7 +25,7 @@ The script prints `set: ['Kern', 'Lund', 'Wu']` and `bag size: 5`.
 
 ---
 
-### Exercise 2 ★ — From algebra to SQL (outcome 1; L01 sections 4 and 6, L02 section 3)
+### Exercise 2 ★ — From algebra to SQL (outcome 1; L01 sections 4 and 6, L02 section 17)
 
 Translate π_sid(student) − π_sid(σ_{grade ≤ 4.0}(exam)) to SQL in three ways (`except`, `not exists`, `not in`), give the result, and say which of the three is unsafe in general and why.
 
@@ -37,7 +37,7 @@ select sid from student s where not exists (select 1 from exam e where e.sid = s
 select sid from student where sid not in (select sid from exam where grade <= 4.0);
 ```
 
-All three return **6 and 8** (Nils and Pavel: Nils has no exam, Pavel no enrolment). Ines's ungraded C3 exam does not matter because she has other passing exams. The `not in` version is unsafe in general: if the subquery ever returned a NULL `sid`, it would return no rows at all (L02 section 3). Here `exam.sid` is part of the primary key and cannot be NULL, which is why it works today; `not exists` does not depend on that. `except` removes duplicates and so equals the set-algebra difference; the other two keep a student once per row of `student`, which is also once.
+All three return **6 and 8** (Nils and Pavel: Nils has no exam, Pavel no enrolment). Ines's ungraded C3 exam does not matter because she has other passing exams. The `not in` version is unsafe in general: if the subquery ever returned a NULL `sid`, it would return no rows at all (L02 section 17). Here `exam.sid` is part of the primary key and cannot be NULL, which is why it works today; `not exists` does not depend on that. `except` removes duplicates and so equals the set-algebra difference; the other two keep a student once per row of `student`, which is also once.
 
 </details>
 
@@ -59,7 +59,7 @@ Write relational algebra for `select s.name from student s join enrolment e usin
 
 ---
 
-### Exercise 4 ★★ — Predicting NULL behaviour (outcome 1; L02 section 3)
+### Exercise 4 ★★ — Predicting NULL behaviour (outcome 1; L02 sections 12 to 19)
 
 Predict the value of each query, without running it, and name the rule that decides.
 
@@ -127,7 +127,7 @@ Plan 0: the product student × enrolment has 8 · 16 = 128 tuples, times course 
 
 ---
 
-### Exercise 7 ★★ — Division, and what an empty divisor means (outcome 1; L01 sections 13–15, L02 section 3)
+### Exercise 7 ★★ — Division, and what an empty divisor means (outcome 1; L01 sections 13–15, L02 section 17)
 
 (i) Which students are enrolled in **every** course of professor 3? Write the algebra (division) and two SQL queries (double `not exists`; a `group by ... having count` version). (ii) Run both on professor 4, who teaches nothing: what do they return, and which one matches "for all x in the empty set"?
 
@@ -150,7 +150,7 @@ group by e.sid having count(*) = (select count(*) from course where pid = 3);
 
 ---
 
-### Exercise 8 ★★ — A wrong sum (outcome 1; L02 section 4)
+### Exercise 8 ★★ — A wrong sum (outcome 1; L02 sections 20 to 27)
 
 A report computes the credits of the courses each student is enrolled in:
 
@@ -164,7 +164,7 @@ For student 3 (Kira: enrolled in C4, C5, C1 with 6, 6, 4 credits, three exams) p
 
 <details><summary>Solution</summary>
 
-The join to `exam` is on `sid` only, so each of Kira's 3 enrolment rows is repeated for each of her 3 exam rows: 9 rows, each carrying one course's credits, and the sum is 3 · (6 + 6 + 4) = **48** instead of 16 (fan-out, L02 section 4). The `exam` join is not needed for this question at all; remove it:
+The join to `exam` is on `sid` only, so each of Kira's 3 enrolment rows is repeated for each of her 3 exam rows: 9 rows, each carrying one course's credits, and the sum is 3 · (6 + 6 + 4) = **48** instead of 16 (fan-out, L02 sections 20 to 22). The `exam` join is not needed for this question at all; remove it:
 
 ```sql
 select s.sid, sum(c.credits) from student s
@@ -179,7 +179,7 @@ This gives 14, 15, 16, 10, 9, 4, 12 for students 1 to 7. In the faulty query the
 
 ---
 
-### Exercise 9 ★★★ — Trace a recursion, with a diamond and a cycle (outcome 2; L03 section 3)
+### Exercise 9 ★★★ — Trace a recursion, with a diamond and a cycle (outcome 2; L03 sections 12 to 19)
 
 The table `boss(emp, mgr)` holds B→A, C→A, D→B, E→B, F→C, G→F, E→C (each pair: employee, manager; E has two managers). Query: everyone below A:
 
@@ -206,7 +206,7 @@ select emp from t
 
 ---
 
-### Exercise 10 ★★★ — Frames, ties and ranks (outcome 2; L03 section 4)
+### Exercise 10 ★★★ — Frames, ties and ranks (outcome 2; L03 sections 22 to 28)
 
 A table `vals(v)` holds 1, 2, 2, 4, 5, 5, 5, 9. For every value compute by hand: (a) `sum(v) over (order by v rows between 1 preceding and 1 following)`, (b) the same with `range between 1 preceding and 1 following`, (c) `sum(v) over (order by v groups between 1 preceding and current row)`, (d) `rank()` and `dense_rank()` over `order by v desc`. Which of (a)-(d) are not fully determined by the data, and why?
 

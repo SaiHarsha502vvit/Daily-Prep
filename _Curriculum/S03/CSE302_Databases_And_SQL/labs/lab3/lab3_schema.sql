@@ -1,0 +1,6 @@
+-- Lab 3, Part B: write the schema of the Tidewater Bikes requirement (see LAB3_Design_And_Normalisation.md, Part B).
+-- Required tables and columns (you may add more columns, but they must allow NULL or have a default):
+--   station(station_id, name, capacity)      dock(station_id, dock_no)         bike(bike_id, model, station_id, dock_no)
+--   member(member_id, email, phone)          subscription(sub_id, member_id, plan, active)
+--   rental(rental_id, member_id, bike_id, during, fare_cents)                  repair(repair_id, bike_id, opened, closed)
+-- Column `during` is a tstzrange.  Your file must run on an empty database with:  python ../pgcourse.py run lab3_schema.sql

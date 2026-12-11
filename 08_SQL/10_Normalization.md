@@ -201,6 +201,8 @@ flowchart TD
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+> **Caveat (added by the B3-DB course).** This split is lossless, but the rule `(student, subject) -> teacher` no longer lives in one table, so two inserts, `(Alice, Mr.X)` and `(Alice, Mr.Z)` into `student_teacher`, are both accepted although Mr.X and Mr.Z both teach Math. BCNF cannot always keep every dependency; see L05 section 10 of the B3-DB course (`_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L05_Functional_Dependencies_And_Normal_Forms.md`) for the demonstration and the 3NF alternative.
+
 ### Normalization Summary
 
 ```sql

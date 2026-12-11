@@ -1,6 +1,11 @@
-# One path per line, added after the page was read in full and its examples were run.
+# One path per line, added after the page was checked as CLARITY_PROGRESS.md describes.
 _Curriculum/S03/CSE302_Databases_And_SQL/lectures/L01_Relational_Model_And_Algebra.md
 _Curriculum/S03/CSE302_Databases_And_SQL/lectures/L11_Transactions_Serialisability_And_Locking.md
 _Curriculum/S03/CSE302_Databases_And_SQL/lectures/L12_Snapshots_Isolation_Levels_And_Vacuum.md
 _Curriculum/S03/CSE302_Databases_And_SQL/lectures/L07_Storage_Pages_Rows_And_The_Buffer_Manager.md
 _Curriculum/S03/CSE302_Databases_And_SQL/lectures/L08_Indexes_B_Plus_Trees_And_Their_Use.md
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L02_SQL_Queries_Joins_Grouping_And_NULL.md
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L03_Subqueries_Recursion_And_Window_Functions.md
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L04_Entity_Relationship_Design.md
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L05_Functional_Dependencies_And_Normal_Forms.md
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L06_Integrity_Views_Triggers_And_Application_Access.md
