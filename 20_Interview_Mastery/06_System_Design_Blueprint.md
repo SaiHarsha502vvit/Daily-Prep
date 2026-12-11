@@ -12,10 +12,10 @@
 
 1. [The System Design Framework](#1-the-system-design-framework)
 2. [Back-of-Envelope Estimation](#2-back-of-envelope-estimation)
-3. [Building Blocks — The Components](#3-building-blocks)
+3. [Building Blocks — The Components](#3-building-blocks--the-components)
 4. [Core Design Patterns](#4-core-design-patterns)
 5. [Database Choices](#5-database-choices)
-6. [Complete System Design Walkthroughs](#6-complete-walkthroughs)
+6. [Complete System Design Walkthroughs](#6-complete-system-design-walkthroughs)
 7. [Non-Functional Requirements](#7-non-functional-requirements)
 
 ---

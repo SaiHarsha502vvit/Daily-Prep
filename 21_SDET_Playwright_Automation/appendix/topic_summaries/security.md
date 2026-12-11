@@ -10,20 +10,20 @@
 
 ## Table of contents
 
-1. [The OWASP Top 10](#1-owasp-top-10)
+1. [The OWASP Top 10](#1-owasp-top-10-2021)
 2. [Auth enforcement tests](#2-auth-enforcement)
 3. [IDOR (Insecure Direct Object Reference)](#3-idor)
 4. [XSS](#4-xss)
 5. [CSRF](#5-csrf)
 6. [Session security](#6-session)
-7. [Secure cookies and headers](#7-cookies-headers)
+7. [Secure cookies and headers](#7-cookies--headers)
 8. [Open redirect](#8-open-redirect)
 9. [SSRF surface](#9-ssrf)
 10. [Injection attempts](#10-injection)
 11. [Rate limiting](#11-rate-limiting)
-12. [Secrets in client code](#12-secrets-in-client)
+12. [Secrets in client code](#12-secrets-in-client-code)
 13. [OWASP ZAP integration](#13-zap)
-14. [What CI security testing doesn't catch](#14-not-caught)
+14. [What CI security testing doesn't catch](#14-what-ci-security-testing-doesnt-catch)
 15. [Common failures](#15-common-failures)
 
 ---

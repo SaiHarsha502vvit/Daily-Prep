@@ -2,6 +2,8 @@
 
 > Complete database mastery — from SELECT to database internals.
 
+For the assessed course, follow the [B3-DB syllabus](../_Curriculum/S03/CSE302_Databases_And_SQL/README.md). Use the chapters below for extra examples and reference after the matching lecture.
+
 ## 5W1H — Why Study SQL?
 
 **WHY:** SQL is the lingua franca of data — every developer, analyst, and data scientist touches SQL every day. It is the only language that spans OLTP (point-of-sale transactions), OLAP (analytics dashboards), and data engineering (ETL pipelines). Mastering SQL separates engineers who write queries from engineers who understand data systems end-to-end.

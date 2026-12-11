@@ -15,7 +15,7 @@
 3. [Structural Patterns (Composition)](#3-structural-patterns)
 4. [Behavioral Patterns (Communication)](#4-behavioral-patterns)
 5. [Patterns in Real Systems](#5-patterns-in-real-systems)
-6. [Anti-Patterns (What NOT to Do)](#6-anti-patterns)
+6. [Anti-Patterns (What NOT to Do)](#6-anti-patterns-what-not-to-do)
 7. [Interview Pattern Questions](#7-interview-pattern-questions)
 
 ---

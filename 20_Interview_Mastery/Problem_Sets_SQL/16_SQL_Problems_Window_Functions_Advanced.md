@@ -124,29 +124,35 @@ WHERE l1.num = l2.num AND l2.num = l3.num
 
 ### Problem 4: Row Running Total
 
-**WHAT**: Calculate cumulative sum of amounts ordered by date.
+**WHAT**: Calculate the cumulative amount after each transaction. Break date ties by the unique `id`.
 
 **WHY SUM with ORDER BY creates running total**:
 
 ```
 SELECT date, amount,
-       SUM(amount) OVER (ORDER BY date) AS running_total
+       SUM(amount) OVER (
+         ORDER BY date, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+       ) AS running_total
 FROM Transactions
+ORDER BY date, id
 ```
 
-**The frame insight**: When ORDER BY is specified but no explicit frame, the default is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. This naturally creates a running total.
+If the first two rows share a date and their amounts are 40 and 60, the explicit `ROWS` frame gives totals of 40 and 100. With `ORDER BY date` alone and the default `RANGE` frame, both rows are peers and both totals are 100.
 
 **Partitioned running total** (reset per customer):
 
 ```
-SUM(amount) OVER (PARTITION BY customer_id ORDER BY date) AS running_total
+SUM(amount) OVER (
+  PARTITION BY customer_id ORDER BY date, id
+  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+) AS running_total
 ```
 
 ---
 
 ### Problem 5: Moving Average (Last N Rows)
 
-**WHAT**: Calculate 3-day moving average of prices.
+**WHAT**: Calculate the mean of the current and two most recent observations. Assume one row per observed date.
 
 **WHY explicit ROWS frame**:
 
@@ -159,7 +165,7 @@ SELECT date, price,
 FROM Prices
 ```
 
-**ROWS vs RANGE**: ROWS counts physical rows (exactly 2 before current). RANGE uses value range (all rows whose ORDER BY value is within range). For distinct dates, they're the same. For duplicate dates, RANGE includes all duplicates.
+`ROWS` looks at up to two earlier rows in the specified order. If observations occur on Monday, Tuesday and Friday, Friday's result includes all three. A three-calendar-day window ending Friday starts Wednesday, so it uses only Friday in that fixture. To teach a calendar-day average, build one row per calendar date and decide how to represent missing observations, or use a value-based interval frame where the SQL dialect supports it. [B3-DB on window frames](../../_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L03_Subqueries_Recursion_And_Window_Functions.md#23-a-frame-which-rows-may-this-row-look-at)
 
 ---
 

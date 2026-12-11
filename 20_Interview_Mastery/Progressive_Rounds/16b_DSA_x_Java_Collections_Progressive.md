@@ -23,7 +23,7 @@
 5. [Heap (Priority Queue) → PriorityQueue and Comparator patterns](#5-heap-priority-queue--priorityqueue-and-comparator-patterns)
 6. [BST → TreeMap and TreeSet](#6-bst--treemap-and-treeset)
 7. [HashSet → HashSet vs LinkedHashSet vs TreeSet](#7-hashset--hashset-vs-linkedhashset-vs-treeset)
-8. [Graph → adjacency with HashMap<Node, List<Node>>](#8-graph--adjacency-with-hashmapnode-listnode)
+8. [Graph → adjacency with HashMap<Node, List<Node>>](#8-graph--adjacency-with-hashmap)
 
 ---
 

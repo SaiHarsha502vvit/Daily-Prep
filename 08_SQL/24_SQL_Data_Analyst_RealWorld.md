@@ -8,18 +8,18 @@
 
 ## Table of Contents
 
-1. [The Data Analyst SQL Mindset](#1-data-analyst-mindset)
-2. [Cohort Analysis: User Retention by Signup Month](#2-cohort-analysis)
-3. [Funnel Analysis: Where Users Drop Off](#3-funnel-analysis)
-4. [Retention Analysis: Are Users Coming Back?](#4-retention-analysis)
-5. [A/B Testing SQL: Measuring Experiment Results](#5-ab-testing-sql)
-6. [Customer Segmentation & RFM Analysis](#6-customer-segmentation-rfm)
-7. [KPI Dashboards: Business Metrics from SQL](#7-kpi-dashboards)
-8. [Time Series Analysis: Trends, Moving Averages, YoY](#8-time-series-analysis)
-9. [Advanced Window Functions for Analytics](#9-advanced-window-functions)
-10. [Session Analysis & User Journey](#10-session-analysis)
-11. [Real Interview Questions: Data Analyst SQL](#11-real-interview-questions)
-12. [Quick Reference: Analyst SQL Cheat Sheet](#12-quick-reference)
+1. [The Data Analyst SQL Mindset](#1-the-data-analyst-sql-mindset)
+2. [Cohort Analysis: User Retention by Signup Month](#2-cohort-analysis-user-retention-by-signup-month)
+3. [Funnel Analysis: Where Users Drop Off](#3-funnel-analysis-where-users-drop-off)
+4. [Retention Analysis: Are Users Coming Back?](#4-retention-analysis-are-users-coming-back)
+5. [A/B Testing SQL: Measuring Experiment Results](#5-ab-testing-sql-measuring-experiment-results)
+6. [Customer Segmentation & RFM Analysis](#6-customer-segmentation--rfm-analysis)
+7. [KPI Dashboards: Business Metrics from SQL](#7-kpi-dashboards-business-metrics-from-sql)
+8. [Time Series Analysis: Trends, Moving Averages, YoY](#8-time-series-analysis-trends-moving-averages-yoy)
+9. [Advanced Window Functions for Analytics](#9-advanced-window-functions-for-analytics)
+10. [Session Analysis & User Journey](#10-session-analysis--user-journey)
+11. [Real Interview Questions: Data Analyst SQL](#11-real-interview-questions-data-analyst-sql)
+12. [Quick Reference: Analyst SQL Cheat Sheet](#12-quick-reference-analyst-sql-cheat-sheet)
 
 ---
 
@@ -583,7 +583,26 @@ ORDER BY d.day;
 
 ### 7-Day Moving Average (Smoothing Daily Noise)
 
+Suppose orders bring in 100 on Monday, nothing on Tuesday, and 200 on Wednesday. Aggregating orders gives two rows. A `ROWS` frame over those two rows averages 150, while an average over all three dates is 100. Build one row per date before the window calculation. This PostgreSQL example assumes complete source data and known amounts for completed orders.
+
 ```sql
+WITH bounds AS (
+    SELECT MIN(order_date) AS first_day, MAX(order_date) AS last_day FROM orders
+), calendar AS (
+    SELECT day::date AS order_date
+    FROM bounds
+    CROSS JOIN LATERAL generate_series(
+        first_day::timestamp, last_day::timestamp, INTERVAL '1 day'
+    ) AS series(day)
+), daily AS (
+    SELECT order_date, SUM(amount) AS daily_revenue
+    FROM orders
+    WHERE status = 'completed'
+    GROUP BY order_date
+), dated_revenue AS (
+    SELECT c.order_date, COALESCE(d.daily_revenue, 0) AS daily_revenue
+    FROM calendar c LEFT JOIN daily d ON d.order_date = c.order_date
+)
 SELECT
     order_date,
     daily_revenue,
@@ -597,16 +616,11 @@ SELECT
         ORDER BY order_date
         ROWS BETWEEN 27 PRECEDING AND CURRENT ROW
     ), 2) AS ma_28day
-FROM (
-    SELECT
-        order_date,
-        SUM(amount) AS daily_revenue
-    FROM orders
-    WHERE status = 'completed'
-    GROUP BY order_date
-) daily
+FROM dated_revenue
 ORDER BY order_date;
 ```
+
+At the start of the series, the calculation uses the dates available so far. If the report requires seven full days for its first displayed value, bring in the six earlier dates before calculating the window and filter to the display period afterwards. A missing day from an incomplete feed is a data quality problem. Confirm coverage before filling it with zero.
 
 ### Year-over-Year (YoY) Comparison
 

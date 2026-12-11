@@ -12,12 +12,13 @@ import os, re, sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SKIP = {"node_modules", ".git", ".kimchi", ".claude", "_archive", "dist", "__pycache__"}
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+INLINE_CODE = r"(?P<ticks>`+)(?P<code>[^\n]+?)(?P=ticks)"
+MARKUP = re.compile(INLINE_CODE + r"|</?[a-zA-Z][^>]*>")
 _slug_cache = {}
 
 
 def slugify(text):
-    text = re.sub(r"<[^>]+>", "", text)                 # inline HTML
-    text = re.sub(r"`([^`]*)`", r"\1", text)            # code spans keep their text
+    text = MARKUP.sub(lambda match: match.group("code") or "", text)
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)  # links keep their text
     text = text.strip().lower()
     text = re.sub(r"[^\w\- ]", "", text, flags=re.UNICODE)
@@ -67,7 +68,8 @@ def check(path):
             continue
         if fence:
             continue
-        for target in LINK.findall(line):
+        # Code examples can contain bracket and parenthesis pairs that resemble links.
+        for target in LINK.findall(re.sub(INLINE_CODE, "", line)):
             if re.match(r"^(https?:|mailto:)", target):
                 continue
             file_part, _, anchor = target.partition("#")

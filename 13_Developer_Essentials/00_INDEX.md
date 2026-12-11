@@ -5,6 +5,8 @@
 
 ---
 
+For an assessed programming and review path, start with the [B2-SE syllabus](../_Curriculum/S02/CSE205_Software_Engineering/README.md). Use this index to find reference chapters for each unit.
+
 ## 📚 Chapter List
 
 | #   | Chapter                                                                | Lines | Career Phase      | Why It Matters                       |

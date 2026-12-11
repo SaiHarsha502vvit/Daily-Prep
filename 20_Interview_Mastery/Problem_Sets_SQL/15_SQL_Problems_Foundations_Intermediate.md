@@ -2,6 +2,8 @@
 
 # File 15 — SQL Problems: Foundations, Joins & Aggregations
 
+Use these drills after [B3-DB L02](../../_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L02_SQL_Queries_Joins_Grouping_And_NULL.md) and [Sheet 1](../../_Curriculum/S03/CSE302_Databases_And_SQL/exercises/SHEET1_Algebra_And_SQL.md). Predict the exact rows and their counts before comparing with the solution.
+
 ## Logic-First, Code-Second: The 5W+H Way
 
 SQL thinking = "Describe the RESULT SET you want, not the steps to get there."
@@ -122,7 +124,7 @@ SELECT name AS Customers FROM Customers c
 WHERE NOT EXISTS (SELECT 1 FROM Orders o WHERE o.customerId = c.id)
 ```
 
-**Interview insight**: "I prefer NOT EXISTS because it handles NULLs correctly and often performs better than NOT IN on large datasets."
+**Check your result.** Suppose the customer IDs are `1` and `2`, and the order references are `1` and `NULL`. The correlated `NOT EXISTS` returns customer `2`. The unfiltered `NOT IN` returns neither customer. ID `1` matches an order and yields false. ID `2` has no equal order reference, but the comparison with `NULL` yields unknown. Compare execution plans on the target database before ranking these forms by speed. [B3-DB on anti-joins and NULL](../../_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L02_SQL_Queries_Joins_Grouping_And_NULL.md)
 
 ---
 

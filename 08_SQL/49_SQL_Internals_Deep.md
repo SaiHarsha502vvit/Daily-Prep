@@ -778,7 +778,7 @@ Now, when you insert new rows, there is physical empty space waiting on the disk
 | **B-Tree in data structures**          | [Trees & Heaps](../02_Data_Structures/01f_Trees_Heaps.md)                            |
 | **Hash Join → Hash Tables**            | [HashTable DS](../02_Data_Structures/01e_HashTable.md)                               |
 | **Query optimization → System Design** | [DB Internals](21_Database_Internals.md) — B-Tree, WAL, Buffer Pool                  |
-| **Distributed transactions**           | [Enterprise Systems](../10_Enterprise_Systems/01_ERP_Architecture.md) — Saga pattern |
+| **Distributed transactions**           | [B3-DB L14 on sagas and the outbox](../_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L14_Beyond_One_Machine.md#9-without-distributed-transactions-sagas-and-the-outbox) |
 
 ### Historical Evolution (Extended)
 

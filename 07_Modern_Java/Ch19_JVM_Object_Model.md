@@ -8,15 +8,15 @@
 
 ## Table of Contents
 
-1. [Object Memory Layout: What `new` Actually Creates](#1-object-memory-layout)
-2. [The Mark Word: 64 Bits That Control Everything](#2-the-mark-word)
-3. [Klass Pointer: How JVM Knows the Type](#3-klass-pointer)
-4. [Field Layout, Padding, and Alignment](#4-field-layout-padding-alignment)
-5. [Lock Escalation: Biased → Thin → Fat](#5-lock-escalation)
-6. [Method Dispatch: How JVM Calls the Right Method](#6-method-dispatch)
-7. [Method Hiding vs Overriding: The Static Method Freeze Moment](#7-method-hiding-vs-overriding)
-8. [Best Java Design Strategies: Building Robust Structures](#8-best-java-design-strategies)
-9. [Records, Sealed Classes, and Modern Java Object Design](#9-records-sealed-classes)
+1. [Object Memory Layout: What `new` Actually Creates](#1-object-memory-layout-what-new-actually-creates)
+2. [The Mark Word: 64 Bits That Control Everything](#2-the-mark-word-64-bits-that-control-everything)
+3. [Klass Pointer: How JVM Knows the Type](#3-klass-pointer-how-jvm-knows-the-type)
+4. [Field Layout, Padding, and Alignment](#4-field-layout-padding-and-alignment)
+5. [Lock Escalation: Biased → Thin → Fat](#5-lock-escalation-biased--thin--fat)
+6. [Method Dispatch: How JVM Calls the Right Method](#6-method-dispatch-how-jvm-calls-the-right-method)
+7. [Method Hiding vs Overriding: The Static Method Freeze Moment](#7-method-hiding-vs-overriding-the-static-method-freeze-moment)
+8. [Best Java Design Strategies: Building Robust Structures](#8-best-java-design-strategies-building-robust-structures)
+9. [Records, Sealed Classes, and Modern Java Object Design](#9-records-sealed-classes-and-modern-java-object-design)
 10. [Quick-Fire Interview Table](#10-quick-fire-table)
 
 ---

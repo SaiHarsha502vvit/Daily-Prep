@@ -18,13 +18,13 @@
 8. [Component testing](#8-component-testing)
 9. [Mobile support](#9-mobile)
 10. [Debugging — time-travel, trace, inspectors](#10-debugging)
-11. [Reporting and CI integration](#11-reporting-ci)
+11. [Reporting and CI integration](#11-reporting--ci)
 12. [Language support](#12-language-support)
 13. [Ecosystem maturity](#13-ecosystem)
 14. [Total cost of ownership](#14-total-cost)
 15. [Migration paths and effort](#15-migration)
 16. [Decision framework](#16-decision-framework)
-17. [Interview talking points](#17-interview)
+17. [Interview talking points](#17-interview-talking-points)
 18. [Common questions](#18-common-questions)
 
 ---

@@ -16,7 +16,7 @@
 6. [Injecting Into Android Components](#6-injecting-into-android-components)
 7. [Injecting ViewModels](#7-injecting-viewmodels)
 8. [Qualifiers — Multiple Implementations of the Same Type](#8-qualifiers--multiple-implementations-of-the-same-type)
-9. [Hilt in Tests — TestInstallIn and Fake Modules](#9-hilt-in-tests--testinstallln-and-fake-modules)
+9. [Hilt in Tests — TestInstallIn and Fake Modules](#9-hilt-in-tests--testinstallin-and-fake-modules)
 10. [Common Hilt Mistakes and Their Errors](#10-common-hilt-mistakes-and-their-errors)
 11. [Interview Q&A](#11-interview-qa)
 

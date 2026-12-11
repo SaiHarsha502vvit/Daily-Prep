@@ -9,16 +9,16 @@
 ## Table of Contents
 
 1. [WHY Are Streams Lazy? The Assembly Line Analogy](#1-why-are-streams-lazy)
-2. [Stream vs Collection: They Are NOT The Same Thing](#2-stream-vs-collection)
-3. [Intermediate vs Terminal: When Code Actually Runs](#3-intermediate-vs-terminal)
-4. [map() vs flatMap(): The Box-Inside-Box Problem](#4-map-vs-flatmap)
-5. [reduce() Internals: The Accumulator Pattern](#5-reduce-internals)
-6. [Collector Internals: What Collectors.toList() Actually Does](#6-collector-internals)
-7. [parallelStream() Traps: Where It HURTS Performance](#7-parallelstream-traps)
-8. [Stream Pipeline Fusion: How JVM Optimizes](#8-stream-pipeline-fusion)
-9. [Optional Deep Reasoning: Why It Exists And When NOT to Use It](#9-optional-deep-reasoning)
-10. [Method References: Not Just Syntactic Sugar](#10-method-references)
-11. [Real-World Stream Patterns: Production Code That Senior Engineers Write](#11-real-world-stream-patterns)
+2. [Stream vs Collection: They Are NOT The Same Thing](#2-stream-vs-collection-they-are-not-the-same-thing)
+3. [Intermediate vs Terminal: When Code Actually Runs](#3-intermediate-vs-terminal-when-code-actually-runs)
+4. [map() vs flatMap(): The Box-Inside-Box Problem](#4-map-vs-flatmap-the-box-inside-box-problem)
+5. [reduce() Internals: The Accumulator Pattern](#5-reduce-internals-the-accumulator-pattern)
+6. [Collector Internals: What Collectors.toList() Actually Does](#6-collector-internals-what-collectorstolist-actually-does)
+7. [parallelStream() Traps: Where It HURTS Performance](#7-parallelstream-traps-where-it-hurts-performance)
+8. [Stream Pipeline Fusion: How JVM Optimizes](#8-stream-pipeline-fusion-how-jvm-optimizes)
+9. [Optional Deep Reasoning: Why It Exists And When NOT to Use It](#9-optional-deep-reasoning-why-it-exists-and-when-not-to-use-it)
+10. [Method References: Not Just Syntactic Sugar](#10-method-references-not-just-syntactic-sugar)
+11. [Real-World Stream Patterns: Production Code That Senior Engineers Write](#11-real-world-stream-patterns-production-code-that-senior-engineers-write)
 12. [Quick-Fire Interview Table](#12-quick-fire-table)
 
 ---

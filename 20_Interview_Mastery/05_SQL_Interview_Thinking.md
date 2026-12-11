@@ -15,10 +15,10 @@ This guide bridges DSA thinking with SQL interview mastery. Same brain, differen
 1. [The SQL Mindset Shift](#1-the-sql-mindset-shift)
 2. [Query Execution Order — The Foundation](#2-query-execution-order)
 3. [The 15 SQL Interview Patterns](#3-the-15-sql-interview-patterns)
-4. [Performance Thinking — EXPLAIN Your Way to Senior](#4-performance-thinking)
+4. [Performance Thinking — EXPLAIN Your Way to Senior](#4-performance-thinking--explain-your-way-to-senior)
 5. [Schema Design Interview Questions](#5-schema-design-interview-questions)
-6. [SQL ↔ DSA Bridge](#6-sql-dsa-bridge)
-7. [20 Interview Problems — Solved Like a Senior](#7-twenty-interview-problems)
+6. [SQL ↔ DSA Bridge](#6-sql--dsa-bridge)
+7. [20 Interview Problems — Solved Like a Senior](#7-20-interview-problems--solved-like-a-senior)
 
 ---
 
@@ -80,6 +80,8 @@ WHERE registration_date < '2020-01-01';
 This reduces network payload from 50,000 rows to a single integer, utilizing the database's native aggregation speed.
 
 </details>
+
+## 2. Query Execution Order
 
 ```
                     SQL EXECUTION ORDER
@@ -551,6 +553,8 @@ Because `status` is an equality check (`=`) and it is the **first** column in th
 (Note: If the index was `(created_at, status)`, the range scan on `created_at` would block the index from filtering efficiently on `status`, leading to heavy sequential scanning).
 
 </details>
+
+## 5. Schema Design Interview Questions
 
 ### Normalization vs Denormalization
 

@@ -14,7 +14,7 @@
 4. [Step definitions](#4-step-defs)
 5. [World objects](#5-world)
 6. [Hooks](#6-hooks)
-7. [Scenario outlines](#7-outlines)
+7. [Scenario outlines](#7-scenario-outlines)
 8. [Tags and filtering](#8-tags)
 9. [Reporting](#9-reporting)
 10. [Anti-patterns](#10-anti-patterns)

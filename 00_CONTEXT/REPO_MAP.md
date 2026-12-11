@@ -6,11 +6,11 @@ Purpose: make future agents understand the repo shape before touching files.
 
 | Path                       | Purpose                                                                                             |
 | -------------------------- | --------------------------------------------------------------------------------------------------- |
-| `00_MASTER_INDEX.md`       | Main navigation and reading map.                                                                    |
-| `00_TEXTBOOK_PREFACE.md`   | Reading order, prerequisites, and course framing.                                                   |
+| `START_HERE.md`            | Learner entry point linking to `_Curriculum/PROGRAMME.md`, the reading order. |
+| `00_MASTER_INDEX.md` and `00_TEXTBOOK_PREFACE.md` | Historical entry points that lead to `START_HERE.md`. |
 | `AGENTS.md`                | Mandatory operating manual for future agents.                                                       |
 | `AGENT_HANDOFF.md`         | Older handoff snapshot. Useful history, but do not treat counts as authoritative.                   |
-| `tools/update_context.ps1` | Generates `FILE_REGISTRY.md` and `CONTEXT_MANIFEST.json`. Run with `-Mode check` or `-Mode update`. |
+| `tools/update_context.ps1` | Runs the Python context inventory when Python is on `PATH`. Use `-Mode check` or `-Mode update`. |
 
 ## Active Modules
 

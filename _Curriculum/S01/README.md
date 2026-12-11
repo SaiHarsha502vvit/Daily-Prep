@@ -10,7 +10,7 @@
 | CSE101 | Discrete Mathematics             | ~20h       | None          |
 | CSE102 | Programming Fundamentals         | ~20h       | None          |
 | CSE103 | Linear Algebra                   | ~15h       | None          |
-| CSE104 | Introduction to Computer Systems | ~15h       | None          |
+| CSE104 | [Introduction to Computer Architecture](CSE104_Computer_Systems/README.md) | 15-week syllabus | First programming course helpful |
 
 ## Learning Outcomes
 

@@ -8,15 +8,15 @@
 
 ## Table of Contents
 
-1. [The Synchronizer Family: Overview & Decision Map](#1-synchronizer-family)
-2. [Semaphore: The Parking Lot Pattern](#2-semaphore)
-3. [CountDownLatch: The Rocket Launch Countdown](#3-countdownlatch)
-4. [CyclicBarrier: The Hiking Group at Checkpoints](#4-cyclicbarrier)
-5. [Phaser: The Flexible Multi-Phase Coordinator](#5-phaser)
-6. [Exchanger: The Two-Person Handoff](#6-exchanger)
-7. [Livelock vs Deadlock vs Starvation](#7-livelock-deadlock-starvation)
-8. [Lock Deep Reasoning: ReentrantLock, ReadWriteLock, StampedLock](#8-lock-deep-reasoning)
-9. [Real-World Production Patterns](#9-real-world-patterns)
+1. [The Synchronizer Family: Overview & Decision Map](#1-the-synchronizer-family-overview--decision-map)
+2. [Semaphore: The Parking Lot Pattern](#2-semaphore-the-parking-lot-pattern)
+3. [CountDownLatch: The Rocket Launch Countdown](#3-countdownlatch-the-rocket-launch-countdown)
+4. [CyclicBarrier: The Hiking Group at Checkpoints](#4-cyclicbarrier-the-hiking-group-at-checkpoints)
+5. [Phaser: The Flexible Multi-Phase Coordinator](#5-phaser-the-flexible-multi-phase-coordinator)
+6. [Exchanger: The Two-Person Handoff](#6-exchanger-the-two-person-handoff)
+7. [Livelock vs Deadlock vs Starvation](#7-livelock-vs-deadlock-vs-starvation)
+8. [Lock Deep Reasoning: ReentrantLock, ReadWriteLock, StampedLock](#8-lock-deep-reasoning-reentrantlock-readwritelock-stampedlock)
+9. [Real-World Production Patterns](#9-real-world-production-patterns)
 10. [Quick-Fire Interview Table](#10-quick-fire-table)
 
 ---

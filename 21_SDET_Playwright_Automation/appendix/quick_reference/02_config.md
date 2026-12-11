@@ -1607,7 +1607,7 @@ Real bugs we've seen in production CI. Each one with the symptom, the root cause
 
 **Cause:** Setup wrote storageState too early — before the login POST response set cookies.
 
-**Fix:** Wait for a post-login URL or selector before saving. See [`05_auth.md`](./05_auth.md#storagestate-the-default) and [Q06](../../09_Practice_And_Quizzes/quiz_02_solutions/Q06_storage_state_saved_early.ts).
+**Fix:** Wait for a post-login URL or selector before saving. See [`05_auth.md`](./05_auth.md#3-storagestate) and [Q06](../../09_Practice_And_Quizzes/quiz_02_solutions/Q06_storage_state_saved_early.ts).
 
 ### Failure 4 — Tests pass in `chromium` project, fail in `firefox`
 

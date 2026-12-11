@@ -186,10 +186,11 @@ WHERE dept_id IN (
     SELECT dept_id FROM departments WHERE budget > 1000000
 );
 
--- NOT IN subquery
+-- Departments without employees. Filtering out NULL keeps the
+-- subquery from making the absence check unknown.
 SELECT * FROM departments
 WHERE dept_id NOT IN (
-    SELECT DISTINCT dept_id FROM employees WHERE dept_id IS NOT NULL
+    SELECT dept_id FROM employees WHERE dept_id IS NOT NULL
 );
 
 -- ANY / SOME (match any value from subquery)
@@ -210,7 +211,7 @@ WHERE salary > ALL (
 -- ═══════════════════════════════════════════════════════════════════════════════
 
 -- EXISTS - Check if subquery returns any rows
--- Often faster than IN for large datasets
+-- Use EXPLAIN to see how the database plans the query.
 
 -- Find departments that have employees
 SELECT * FROM departments d
@@ -447,11 +448,54 @@ Today, every SQL interview expects you to write CTEs (WITH clause) for multi-ste
 
 ## Reality Check
 
-**"CTEs are always materialised (run once)"** → In PostgreSQL before version 12, CTEs were always materialised (optimisation fence). From PostgreSQL 12+, the planner can inline CTEs if they are referenced exactly once and have no side effects. MySQL and SQL Server have always inlined non-recursive CTEs. Assuming CTE materialisation for performance reasons is version-dependent. Use `MATERIALIZED` or `NOT MATERIALIZED` keywords explicitly in PostgreSQL 12+ if you need to control this.
+**When PostgreSQL folds a CTE into its parent.** In PostgreSQL 17, an eligible non-recursive, side-effect-free `SELECT` CTE is folded into its parent by default when referenced once. Several references default to separate evaluation. `MATERIALIZED` can keep an eligible CTE separate. `NOT MATERIALIZED` can allow folding across several references, which may repeat work. Compare `EXPLAIN` on your engine and version. [PostgreSQL 17 CTE materialisation](https://www.postgresql.org/docs/17/queries-with.html#QUERIES-WITH-CTE-MATERIALIZATION)
 
-**"A subquery in the WHERE clause runs once"** → A *correlated subquery* runs once per row of the outer query — O(n) subquery executions. `WHERE salary > (SELECT AVG(salary) FROM employees)` is a *non-correlated* subquery — runs once. `WHERE salary > (SELECT AVG(salary) FROM employees e2 WHERE e2.dept = e1.dept)` is correlated — runs once per row. Correlated subqueries in large tables are a common performance killer. PostgreSQL rewrites many correlated `EXISTS` and `IN` subqueries into joins by itself, so the per-row loop shows up mainly for scalar subqueries in the select list; read the plan before assuming either (measured in the course lecture CSE302 L03, section 2).
+**Correlation creates a dependency on the outer row.** `WHERE salary > (SELECT AVG(salary) FROM employees)` asks for the same company average for every input row. In `WHERE salary > (SELECT AVG(e2.salary) FROM employees e2 WHERE e2.dept_id = e1.dept_id)` the average depends on `e1.dept_id`. If PostgreSQL executes that scalar subplan repeatedly, its `loops` count reveals how many evaluations occurred. For a query it can rewrite as a join, the plan can do different work and produce the same result. Follow the [worked plans in B3-DB L03](../_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L03_Subqueries_Recursion_And_Window_Functions.md).
 
-**"EXISTS is the same as IN for checking membership"** → Semantically similar but differ on NULLs and performance. `WHERE id IN (SELECT id FROM ...)`: if the subquery returns ANY NULL, `NOT IN` returns false for all rows (because `x NOT IN (1, NULL)` = `x <> 1 AND x <> NULL` = NULL for all x). `NOT EXISTS` does not have this NULL trap. For large subquery results, `EXISTS` short-circuits at the first match; `IN` builds the full result set first.
+### Why `NOT IN` can return no rows
+
+You have departments `1` and `2` and two employees. One employee belongs to department `1`. The other has a `NULL` department because they have yet to be assigned. Which departments have no assigned employees?
+
+Read `d.dept_id NOT IN (1, NULL)` as two comparisons joined by `AND`. In SQL, a comparison such as `2 <> NULL` yields `UNKNOWN`. The department ID is known, but the employee's department ID is missing, so the inequality cannot be established from that comparison.
+
+| Department | Different from `1`? | Different from `NULL`? | Result of `AND` | Kept by `WHERE`? |
+| --- | --- | --- | --- | --- |
+| `1` | `FALSE` | `UNKNOWN` | `FALSE` | No |
+| `2` | `TRUE` | `UNKNOWN` | `UNKNOWN` | No |
+
+`FALSE AND UNKNOWN` is false because one condition has already failed. `TRUE AND UNKNOWN` is still unknown. A `WHERE` filter keeps only `TRUE`, so both departments disappear for different reasons.
+
+Run this standalone query in PostgreSQL to see the predicates side by side. The department IDs represent a primary key and are non-null. In `psql`, run `\pset null 'NULL'` to display unknown results explicitly. The output below and the worked answer were checked on PostgreSQL 17.4.
+
+```sql
+WITH departments(dept_id) AS (VALUES (1), (2)),
+     employees(dept_id) AS (VALUES (1), (NULL::integer))
+SELECT d.dept_id,
+       d.dept_id NOT IN (SELECT e.dept_id FROM employees e) AS raw_not_in,
+       NOT EXISTS (
+           SELECT 1 FROM employees e WHERE e.dept_id = d.dept_id
+       ) AS no_assigned_employee
+FROM departments d
+ORDER BY d.dept_id;
+```
+
+| `dept_id` | `raw_not_in` | `no_assigned_employee` |
+| --- | --- | --- |
+| `1` | `f` | `f` |
+| `2` | `NULL` | `t` |
+
+The equality inside `NOT EXISTS` returns `TRUE` for the employee assigned to department `1`, so the subquery finds a row and department `1` is excluded. For department `2`, neither employee passes that equality filter. The subquery is empty and `NOT EXISTS` is true. Use this form to ask whether any assigned employee matches the department. Use `EXPLAIN` on representative data to compare the plans for `IN` and `EXISTS`.
+
+**Try it.** What changes if you add `WHERE e.dept_id IS NOT NULL` inside the `NOT IN` subquery?
+
+<details>
+<summary>Worked answer</summary>
+
+The subquery now returns only `1`. Department `1` still fails the comparison. Department `2` satisfies `2 <> 1`, so `raw_not_in` becomes `t`. A regression test for the original query should include both an empty department and an unassigned employee, then check that the returned department IDs are exactly `[2]`.
+
+</details>
+
+See [PostgreSQL 17 on `NOT IN`](https://www.postgresql.org/docs/17/functions-subquery.html#FUNCTIONS-SUBQUERY-NOT-IN) and [B3-DB L02 on joins and `NULL`](../_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L02_SQL_Queries_Joins_Grouping_And_NULL.md) for the full treatment.
 
 **"Recursive CTEs are only for hierarchical data"** → Recursive CTEs solve: tree/graph traversal (org charts, file systems, category trees), number series generation, path finding, transitive closure. The syntax requires a base case (anchor) and a recursive step. PostgreSQL, SQL Server, MySQL 8.0+, and SQLite support recursive CTEs. They are the SQL equivalent of recursion in programming languages.
 

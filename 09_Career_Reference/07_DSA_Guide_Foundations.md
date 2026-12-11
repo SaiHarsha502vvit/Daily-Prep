@@ -387,12 +387,12 @@ int max = Math.max(a, b);  // Modern JIT uses cmov instruction
 4. [Stacks - All Variants](#stacks---complete-guide)
 5. [Queues - All Variants](#queues---complete-guide)
 6. [Hash Tables - All Variants](#hash-tables---complete-guide)
-7. [Trees - All Variants](#trees---complete-guide)
-8. [Heaps - All Variants](#heaps---complete-guide)
-9. [Graphs - All Variants](#graphs---complete-guide)
-10. [Advanced Data Structures](#advanced-data-structures)
-11. [Specialized Data Structures](#specialized-data-structures)
-12. [Real-World Usage in Modern Systems](#real-world-usage-in-modern-systems)
+7. [Trees - All Variants](08_DSA_Guide_Advanced.md#trees---complete-guide)
+8. [Heaps - All Variants](08_DSA_Guide_Advanced.md#heaps---complete-guide)
+9. [Graphs - All Variants](08_DSA_Guide_Advanced.md#graphs---complete-guide)
+10. [Advanced Data Structures](08_DSA_Guide_Advanced.md#advanced-data-structures)
+11. [Specialized Data Structures](08_DSA_Guide_Advanced.md#specialized-data-structures)
+12. [Real-World Usage in Modern Systems](08_DSA_Guide_Advanced.md#real-world-usage-in-modern-systems)
 
 ---
 

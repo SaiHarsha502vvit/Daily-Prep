@@ -11,7 +11,7 @@
 ## Table of Contents
 
 1. [The Decomposition Mindset](#1-the-decomposition-mindset)
-2. [The Universal Decomposition Process](#2-universal-decomposition-process)
+2. [The Universal Decomposition Process](#2-the-universal-decomposition-process)
 3. [Decomposing DSA Problems](#3-decomposing-dsa-problems)
 4. [Decomposing SQL Problems](#4-decomposing-sql-problems)
 5. [Decomposing System Design Problems](#5-decomposing-system-design-problems)
@@ -74,6 +74,8 @@ HOW   → How do I break this into steps? (the actual decomposition)
 While `isPalindrome(s)` correctly simplifies checking a single string, decomposing the problem into "Generate all substrings $\to$ check `isPalindrome` for each" forces an $O(N^3)$ complexity ($O(N^2)$ substrings $\times$ $O(N)$ check). The _correct_ simplification ladder should focus on the _structure_ of a palindrome, leading to "Can I find a palindrome centered at index `i`?" which naturally decomposes into the optimal $O(N^2)$ Expand-Around-Center approach.
 
 </details>
+
+## 2. The Universal Decomposition Process
 
 ### Step 1: Understand (Don't Rush to Code)
 
@@ -285,6 +287,8 @@ This decomposition violates the $O(1)$ time complexity constraint. Scanning an a
 
 </details>
 
+## 4. Decomposing SQL Problems
+
 ### The SQL Decomposition Process
 
 ```
@@ -373,6 +377,8 @@ If your first CTE aggregates the average _before_ filtering for the hire date, y
 
 </details>
 
+## 5. Decomposing System Design Problems
+
 ### The System Design Decomposition
 
 ```
@@ -446,6 +452,8 @@ This violates the **Scale/Throughput** non-functional requirement. User Profiles
 
 </details>
 
+## 6. Decomposing OOP Problems
+
 ### The OOP Decomposition
 
 ```
@@ -482,6 +490,8 @@ STEP 4: IDENTIFY BEHAVIORS that VARY → use PATTERNS
 The **State Pattern**. Instead of a massive `switch` statement that violates the Open/Closed Principle, you create a `VendingMachineState` interface with methods like `insertMoney()`, `dispense()`, etc. Then, you create separate concrete classes (`IdleState`, `HasMoneyState`) that implement these behaviors. The Vending Machine simply delegates the action to its current state object.
 
 </details>
+
+## 7. Worked Decompositions
 
 ### 1. Two Sum → HashMap (DSA)
 

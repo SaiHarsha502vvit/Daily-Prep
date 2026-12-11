@@ -13,12 +13,12 @@ This chapter puts EVERYTHING from Files 01-08 together into complete mock interv
 ## Table of Contents
 
 1. [How to Use These Simulations](#1-how-to-use-these-simulations)
-2. [Mock 1: DSA — Array/String (45 min)](#2-mock-1-dsa-array-string)
-3. [Mock 2: DSA — Tree/Graph (45 min)](#3-mock-2-dsa-tree-graph)
-4. [Mock 3: SQL Interview (45 min)](#4-mock-3-sql-interview)
-5. [Mock 4: System Design (45 min)](#5-mock-4-system-design)
-6. [Mock 5: OOP Design (45 min)](#6-mock-5-oop-design)
-7. [Mock 6: Mixed Round (60 min)](#7-mock-6-mixed-round)
+2. [Mock 1: DSA — Array/String (45 min)](#2-mock-1-dsa--arraystring-45-min)
+3. [Mock 2: DSA — Tree/Graph (45 min)](#3-mock-2-dsa--treegraph-45-min)
+4. [Mock 3: SQL Interview (45 min)](#4-mock-3-sql-interview-45-min)
+5. [Mock 4: System Design (45 min)](#5-mock-4-system-design-45-min)
+6. [Mock 5: OOP Design (45 min)](#6-mock-5-oop-design-45-min)
+7. [Mock 6: Mixed Round (60 min)](#7-mock-6-mixed-round-60-min)
 8. [Self-Evaluation Rubric](#8-self-evaluation-rubric)
 9. [Common Interview Mistakes](#9-common-interview-mistakes)
 

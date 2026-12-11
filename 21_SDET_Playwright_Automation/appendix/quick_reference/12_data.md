@@ -19,11 +19,11 @@
 9. [Cleanup — try/finally and beyond](#9-cleanup)
 10. [Direct SQL verification](#10-direct-sql)
 11. [The three-layer verification model](#11-three-layer-verification)
-12. [Soft delete vs hard delete](#12-soft-vs-hard-delete)
+12. [Soft delete vs hard delete](#12-soft-delete-vs-hard-delete)
 13. [PII handling in test data](#13-pii)
 14. [GDPR considerations](#14-gdpr)
 15. [Orphan sweepers](#15-orphan-sweepers)
-16. [Cross-environment data parity](#16-cross-env-parity)
+16. [Cross-environment data parity](#16-cross-environment)
 17. [Common production failures](#17-common-production-failures)
 18. [Anti-pattern catalog](#18-anti-pattern-catalog)
 

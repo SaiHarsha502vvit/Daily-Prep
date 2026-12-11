@@ -26,7 +26,7 @@ The numbered topic folders (`02_Data_Structures`, `08_SQL`, `22_DevOps`, …) ar
 | A graduate aiming at industry work | The track you want; it lists the courses it assumes | Do those prerequisite exams first |
 | Preparing for interviews | B2-ADS (algorithms and data structures) | Its practice layer, then `PRACTICE-INTERVIEW` |
 
-**What is ready today.** The rebuild is in progress and the programme page shows each course's real status. Two courses are finished to the full standard: **B2-ADS, Algorithms and Data Structures** ([syllabus](_Curriculum/S02/CSE201_Data_Structures/README.md), Java labs) and **B3-OS, Operating Systems** ([syllabus](_Curriculum/S04/CSE401_Operating_Systems/README.md), Python labs on Linux). Start with either to see what every course will look like. For courses not yet marked ✅, read the existing chapters, but treat them as material that has not yet been checked against the standard.
+**What is ready today.** The programme page shows the status of each course. Start at **[B1-PROG, Programming with Java](_Curriculum/S01/CSE102_Programming_Fundamentals/README.md)** to write and test a program from scratch. Take **[B2-SE, Software Engineering](_Curriculum/S02/CSE205_Software_Engineering/README.md)** to implement, review, test and release a change to that program. **[B2-ADS, Algorithms and Data Structures](_Curriculum/S02/CSE201_Data_Structures/README.md)**, **[B3-OS, Operating Systems](_Curriculum/S04/CSE401_Operating_Systems/README.md)**, and **[B3-DB, Databases](_Curriculum/S03/CSE302_Databases_And_SQL/README.md)** also have complete assessments and verified lab paths. Use the prerequisites to choose where to begin.
 
 ## 3. What every finished course contains
 
@@ -40,7 +40,7 @@ The numbered topic folders (`02_Data_Structures`, `08_SQL`, `22_DevOps`, …) ar
 
 ## 4. Your lab environment
 
-The labs assume Linux. On Windows, use **WSL2 with Ubuntu 24.04**. Each lab names the tools it needs and its check command. Labs never ask you to download anything that the lab page does not name.
+Use the environment listed in the course syllabus. B1-PROG uses JDK 21. B3-DB uses PostgreSQL and Python and has been checked on Windows. B3-OS uses Linux. On Windows, use **WSL2 with Ubuntu 24.04** for those OS labs. Each lab names its required tools and its check command.
 
 ## 5. Status symbols you will see
 

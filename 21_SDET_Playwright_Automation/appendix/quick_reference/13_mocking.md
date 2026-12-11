@@ -15,7 +15,7 @@
 5. [`route.continue`, `fulfill`, `abort`](#5-route-methods)
 6. [`route.fallback` for layered routing](#6-routefallback)
 7. [Pattern matching — globs vs regex vs functions](#7-pattern-matching)
-8. [`page.waitForResponse` / `waitForRequest`](#8-waitforresponse)
+8. [`page.waitForResponse` / `waitForRequest`](#8-waitforresponse--waitforrequest)
 9. [Mocking REST endpoints](#9-mocking-rest)
 10. [Mocking GraphQL by operation](#10-mocking-graphql)
 11. [Mocking WebSocket](#11-mocking-websocket)

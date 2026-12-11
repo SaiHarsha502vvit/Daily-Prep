@@ -701,7 +701,7 @@ Use **OAuth 2.0 client credentials with short-lived signed tokens** (and optiona
 | **HTTPS = HTTP + TLS**        | [Ch 08: HTTP Complete](08_HTTP_Complete.md)                                     |
 | **DevSecOps (certificates)**  | [Networking & Security](02_Networking_Security.md) — cert pipeline              |
 | **Service mesh mTLS**         | [Cloud Native](03_ServiceMesh_CloudNative.md) — Istio/Linkerd                   |
-| **JWT tokens**                | [Enterprise Auth](../10_Enterprise_Systems/06_Authentication_Security.md)       |
+| **JWT tokens**                | [Java and Spring authentication](../07_Modern_Java/Ch43_SB_Auth_Security.md)     |
 | **Python requests (TLS)**     | [Asyncio](../25_Python_ML_DL_NLP/02b_Python_Asyncio_Internals.md) — HTTPS calls |
 | **Math (modular arithmetic)** | [Math Behind Code](../25_Python_ML_DL_NLP/04b_Math_Behind_The_Code.md)          |
 | **Hash tables (cert cache)**  | [DS in Production](../02_Data_Structures/05_DS_In_Production.md)                |

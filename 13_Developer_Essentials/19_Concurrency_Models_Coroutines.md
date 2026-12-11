@@ -182,6 +182,8 @@ The OS thread is NOT waiting. When `fetchA()` is called, the coroutine **suspend
 
 </details>
 
+## 3. Continuations: The Foundation Under Everything
+
 ### The Freeze Question
 
 "What is a continuation?"
@@ -251,6 +253,8 @@ Developers handled continuations manually using **Callbacks**. When making an as
 
 </details>
 
+## 4. Coroutines vs Continuations: The Precise Difference
+
 ### The Freeze Question
 
 "What's the difference between a coroutine and a continuation?"
@@ -305,6 +309,8 @@ Developers handled continuations manually using **Callbacks**. When making an as
 Yes, a Python generator is a type of coroutine because it can suspend (`yield`) and resume (`next()`). However, it is an asymmetric, **stackless** coroutine. It can only suspend at the top level of the generator function. If the generator calls a nested helper function, that helper function cannot `yield` control back to the original caller on behalf of the generator. Stackful coroutines (like Go's goroutines or Java's virtual threads) can suspend from anywhere, even 10 stack frames deep inside nested function calls, preserving the entire call stack.
 
 </details>
+
+## 5. How async/await Works in Different Languages
 
 ### The Freeze Question
 
@@ -518,6 +524,8 @@ The bug is a **Race Condition** (specifically, concurrent map writes are a fatal
 
 </details>
 
+## 10. Concurrency vs Parallelism: The Definition That Matters
+
 ### The Freeze Question
 
 "Are concurrency and parallelism the same thing?"
@@ -563,6 +571,8 @@ The bug is a **Race Condition** (specifically, concurrent map writes are a fatal
 You need **Both**, applied differently. Resizing a 10MB image is a CPU-bound task; it requires mathematical pixel manipulation. Scaling this requires **Parallelism** (adding more physical CPU cores or worker machines). However, saving the image to an S3 bucket is an IO-bound task (waiting for the network). Scaling this requires **Concurrency** (using async/await or virtual threads so the thread doesn't block while waiting for the S3 upload to finish). Applying concurrency to the resize operation would just cause thread thrashing without speeding anything up.
 
 </details>
+
+## 11. Deadlock, Livelock, Starvation: The Three Concurrency Diseases
 
 ### Deep Reasoning
 

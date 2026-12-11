@@ -114,7 +114,7 @@ The general discipline worth carrying forward: **once `.page()` has been called,
 
 **B is the lie.** Per [this level's own Concept section](#concept--why-this-is-a-genuine-capability-gap-playwrights-own-android-api-doesnt-close), Playwright's Android API's WebView access is Android-only — it has no iOS equivalent, because `playwright-android` as a whole has no iOS counterpart. This is precisely the gap that makes Mobilewright's cross-platform WebView bridge a genuinely distinct capability, not a redundant alternative.
 
-🔴 **Explanation:** A is true and is the entire mechanism this level is built around — the container is native, `.page()` is the crossing point into DOM content. C is true and is exactly [this level's own Real-World Problem example](#real-world-problem--a-hybrid-screen-native-header--webview-body) — once the app navigates back to native UI, `screen` is the correct fixture again, since the `page` object obtained earlier has no relationship to content outside the WebView it came from.
+🔴 **Explanation:** A is true and is the entire mechanism this level is built around — the container is native, `.page()` is the crossing point into DOM content. C is true and is exactly [this level's own Real-World Problem example](#real-world-problem--a-hybrid-screen-native-header-webview-body) — once the app navigates back to native UI, `screen` is the correct fixture again, since the `page` object obtained earlier has no relationship to content outside the WebView it came from.
 
 </details>
 

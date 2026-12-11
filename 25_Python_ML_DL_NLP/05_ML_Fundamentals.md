@@ -495,11 +495,18 @@ SOLUTION: K-FOLD CROSS-VALIDATION
   Fold 4: [TRAIN  TRAIN  TRAIN][TEST][TRAIN]   → Score₄
   Fold 5: [TRAIN  TRAIN  TRAIN  TRAIN][TEST]   → Score₅
 
-  Final Score = average(Score₁...Score₅)  ← Much more reliable!
-
-  Standard: k=5 or k=10
-  Every data point is used for BOTH training and testing exactly once.
+  Mean validation score = average(Score₁...Score₅)
 ```
+
+Each row is in one fold. Follow a row in the first fold of a three-fold split.
+
+| Round | Held-out fold | Training folds | What happens to the row? |
+| --- | --- | --- | --- |
+| 1 | 1 | 2 and 3 | It helps score the first model. |
+| 2 | 2 | 1 and 3 | It helps train the second model. |
+| 3 | 3 | 1 and 2 | It helps train the third model. |
+
+Each round fits a fresh model. In ordinary k-fold cross-validation, every row is held out once and appears in `k − 1` training sets. With five folds, that means one validation appearance and four training appearances. The mean score describes the models' performance across the chosen folds. When you use the scores to choose a model, reserve separate test data for its final evaluation.
 
 ```python
 from sklearn.model_selection import cross_val_score

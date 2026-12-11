@@ -18,7 +18,7 @@
 
 **Java Reality Checks**
 9. [== Does Not Compare Values in Java](#9--does-not-compare-values-in-java)
-10. [String Concatenation in a Loop Is Secretly O(n²)](#10-string-concatenation-in-a-loop-is-secretly-on)
+10. [String Concatenation in a Loop Is Secretly O(n²)](#10-string-concatenation-in-a-loop-is-secretly-on²)
 11. [final Does Not Mean Immutable](#11-final-does-not-mean-immutable)
 12. [Java Has Memory Leaks — Garbage Collection Is Not Perfect](#12-java-has-memory-leaks--garbage-collection-is-not-perfect)
 13. [Checked Exceptions Are Controversial and Often Misused](#13-checked-exceptions-are-controversial-and-often-misused)

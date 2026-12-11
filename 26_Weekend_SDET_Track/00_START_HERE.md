@@ -2,19 +2,13 @@
 
 # 🎯 Weekend SDET Track — Start Here
 
-> **Everything for the weekend upskilling track lives in this folder.** Open this file first — it always says where you are and what's next.
+Use this folder to pace the JavaScript, TypeScript and Playwright work on weekends. For assessed foundations, use [B2-SE](../_Curriculum/S02/CSE205_Software_Engineering/README.md) and the [Playwright track](../21_SDET_Playwright_Automation/README.md).
 
 ---
 
-## 📍 Where I Am Right Now
+## Start a study block
 
-| | |
-|---|---|
-| **Current block** | Block 1 — JavaScript Core |
-| **Status** | 🟡 Pre-start (warm-up session done Sun 09 Aug) |
-| **Next session** | **Weekend 1, Saturday — 15 Aug 2026** → [`01_JS_Foundations`](../16_JavaScript/01_JS_Foundations.md) |
-| **Block ends** | Sun 30 Aug 2026 (checkpoint → plan Block 2) |
-| **Track** | JavaScript → TypeScript → Playwright |
+Begin with the first Saturday session in the [three-weekend plan](01_Block1_Plan.md). Record your own dates and observations in the [pace log](02_Pace_Log.md). The plan's August 2026 dates and the notes below record the original schedule.
 
 ---
 

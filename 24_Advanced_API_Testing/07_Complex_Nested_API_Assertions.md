@@ -1,6 +1,6 @@
 ﻿# 07. Complex Nested API Data — Assertion Strategies for Enterprise Responses
 
-**Navigation**: [â† Chapter 06: DB Testing](06_DB_SQL_API_Bridge.md) | [Index](../00_INDEX.md)
+**Navigation**: [â† Chapter 06: DB Testing](06_DB_Testing_SQL_Bridge.md) | [Index](00_INDEX.md)
 
 **Cross-links:**
 

@@ -14,12 +14,12 @@ This is the MIT/IIT-level guide to building an **interview problem-solving brain
 
 1. [The 5W+H Problem Analysis Framework](#1-the-5wh-problem-analysis-framework)
 2. [The First 60 Seconds — What Separates Hire from No-Hire](#2-the-first-60-seconds)
-3. [Parameter Recognition — Reading the Problem Like Source Code](#3-parameter-recognition)
+3. [Parameter Recognition — Reading the Problem Like Source Code](#3-parameter-recognition--reading-the-problem-like-source-code)
 4. [The Decision Engine — DS/Algorithm/Pattern Selection](#4-the-decision-engine)
 5. [Complexity Reasoning — Think Before You Code](#5-complexity-reasoning)
 6. [The Interview Communication Protocol](#6-the-interview-communication-protocol)
 7. [Mental Models for Each Problem Category](#7-mental-models-for-each-problem-category)
-8. [The Debugging Brain — When You're Stuck](#8-the-debugging-brain)
+8. [The Debugging Brain — When You're Stuck](#8-the-debugging-brain--when-youre-stuck)
 9. [Cross-Domain Thinking — DSA × SQL × System Design × OOP](#9-cross-domain-thinking)
 10. [The Growth Mindset Architecture](#10-the-growth-mindset-architecture)
 
@@ -294,6 +294,8 @@ The keyword **"contiguous subarray"** explicitly prohibits sorting. Sorting dest
 
 </details>
 
+## 4. The Decision Engine
+
 ### The Master Decision Tree
 
 ```
@@ -432,6 +434,8 @@ A standard HashMap provides $O(1)$ `get` and `put`, but it inherently lacks **or
 
 </details>
 
+## 5. Complexity Reasoning
+
 ### The Complexity Conversation Framework
 
 When the interviewer asks "What's the time complexity?", this is your mental framework:
@@ -560,6 +564,8 @@ ALWAYS SAY:
 No, it is **$O(N \cdot N!)$**. While there are exactly $N!$ permutations generated (which represents the number of recursive leaves), creating a copy of the string (or deep copying the current path array) to add it to the result list takes $O(N)$ time. Therefore, the dominant operation is the string copy executed $N!$ times, making the true complexity $O(N \cdot N!)$.
 
 </details>
+
+## 6. The Interview Communication Protocol
 
 ### The STAR-T Method for Technical Answers
 
@@ -818,6 +824,8 @@ Returning `mid` immediately upon finding the target is a flaw because you might 
 
 </details>
 
+## 9. Cross-Domain Thinking
+
 ### The Universal Problem-Solving Matrix
 
 Every interview problem, regardless of domain, maps to this matrix:
@@ -902,6 +910,8 @@ but distributed. Snowflake IDs use bit manipulation — epoch time + machine ID
 In DSA, a Trie efficiently stores strings for prefix matching. In System Design, an autocomplete service uses a **Distributed Trie**. Because the entire Trie cannot fit on a single machine, it is sharded across multiple nodes (often using Consistent Hashing based on the prefix). Furthermore, each node in the distributed Trie caches the "Top $K$" most frequent completions to avoid traversing all the way to the leaves for every keystroke query.
 
 </details>
+
+## 10. The Growth Mindset Architecture
 
 ### The Learning Ladder
 

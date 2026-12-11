@@ -14,7 +14,7 @@
 4. [Ethereal (Nodemailer test inbox)](#4-ethereal)
 5. [Polling for an email](#5-polling)
 6. [Parsing link / OTP](#6-parsing)
-7. [HTML vs text bodies](#7-html-text)
+7. [HTML vs text bodies](#7-html-vs-text)
 8. [Attachment verification](#8-attachments)
 9. [Inbox isolation](#9-isolation)
 10. [Common failures](#10-common-failures)

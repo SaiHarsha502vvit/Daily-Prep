@@ -8,6 +8,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+$Python = Get-Command python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($Python) {
+    $ContextArgs = @((Join-Path $PSScriptRoot "update_context.py"), $Mode)
+    if ($StrictFences) { $ContextArgs += "--strict-fences" }
+    & $Python.Source @ContextArgs
+    exit $LASTEXITCODE
+}
+
+# Keep the original PowerShell inventory available on machines without Python.
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $ContextDir = Join-Path $RepoRoot "00_CONTEXT"
 $RegistryPath = Join-Path $ContextDir "FILE_REGISTRY.md"

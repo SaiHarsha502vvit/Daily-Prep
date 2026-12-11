@@ -17,7 +17,7 @@
 ## Table of Contents
 
 1. [Reconciliation → Eventual Consistency](#1-reconciliation--eventual-consistency)
-2. [useState/useReducer → Event Sourcing](#2-usestateuserecuder--event-sourcing)
+2. [useState/useReducer → Event Sourcing](#2-usestateusereducer--event-sourcing)
 3. [Context API / Redux → Pub-Sub and Message Buses](#3-context-api--redux--pub-sub-and-message-buses)
 4. [React Query / SWR → Cache Invalidation Strategies](#4-react-query--swr--cache-invalidation-strategies)
 5. [Code Splitting → CDN and Edge Caching](#5-code-splitting--cdn-and-edge-caching)

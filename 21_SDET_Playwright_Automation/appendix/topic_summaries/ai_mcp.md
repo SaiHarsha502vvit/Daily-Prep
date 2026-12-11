@@ -10,12 +10,12 @@
 
 1. [What MCP is](#1-what-mcp-is)
 2. [The Playwright MCP server](#2-playwright-mcp)
-3. [Using Claude / Copilot with Playwright](#3-claude-copilot)
+3. [Using Claude / Copilot with Playwright](#3-claude--copilot)
 4. [AI for test scaffolding](#4-scaffolding)
 5. [AI for test healing](#5-healing)
-6. [AI for triaging failures](#6-triaging)
+6. [AI for triaging failures](#6-triaging-failures)
 7. [The boundaries — what AI doesn't do well](#7-boundaries)
-8. [Cost vs value](#8-cost-value)
+8. [Cost vs value](#8-cost-vs-value)
 9. [Anti-patterns](#9-anti-patterns)
 
 ---

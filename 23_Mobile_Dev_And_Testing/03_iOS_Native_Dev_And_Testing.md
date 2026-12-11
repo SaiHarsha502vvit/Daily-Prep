@@ -19,7 +19,7 @@
 9. [Core Data — Structured Local Storage](#9-core-data--structured-local-storage)
 10. [iOS Testing Pyramid — Three Levels](#10-ios-testing-pyramid--three-levels)
 11. [Level 1: Unit Tests with XCTest](#11-level-1-unit-tests-with-xctest)
-12. [Level 2: UI Tests with XCUITest](#12-level-2-ui-tests-with-xcuittest)
+12. [Level 2: UI Tests with XCUITest](#12-level-2-ui-tests-with-xcuitest)
 13. [Level 3: E2E Tests with Appium XCUITest Driver](#13-level-3-e2e-tests-with-appium-xcuitest-driver)
 14. [iOS vs Android — Side-by-Side Comparison](#14-ios-vs-android--side-by-side-comparison)
 15. [Interview Questions on iOS](#15-interview-questions-on-ios)

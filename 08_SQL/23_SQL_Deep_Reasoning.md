@@ -12,7 +12,7 @@
 2. [WHERE vs HAVING: Not Just "One Is For Groups"](#2-where-vs-having-not-just-one-is-for-groups)
 3. [JOIN Execution: What Actually Happens Under The Hood](#3-join-execution-what-actually-happens-under-the-hood)
 4. [Indexes: When They Help AND When They Hurt](#4-indexes-when-they-help-and-when-they-hurt)
-5. [Transaction Isolation Levels: The Four Levels Explained With Analogies](#5-transaction-isolation-levels-the-four-levels-explained-with-analogies)
+5. [Transaction Isolation Levels: The Four Levels Explained](#5-transaction-isolation-levels-the-four-levels-explained)
 6. [Deadlocks: Why Two Transactions Can Freeze Each Other](#6-deadlocks-why-two-transactions-can-freeze-each-other)
 7. [N+1 Query Problem: The Silent Performance Killer](#7-n1-query-problem-the-silent-performance-killer)
 8. [EXPLAIN Plan: Reading It Like A Senior](#8-explain-plan-reading-it-like-a-senior)

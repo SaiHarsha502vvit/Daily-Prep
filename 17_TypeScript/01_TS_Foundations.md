@@ -34,22 +34,54 @@ const display = item.price !== null
 
 ### Story 2: The missing `strictNullChecks` that made the type system a lie
 
-A team had `"strict": false` in their tsconfig (a legacy project). User IDs were typed as `string`. The login function returned `string` too. Everything seemed typed.
+You want to update the email for a user ID. The example has one user, `u1`. What happens if the caller asks for `u2`?
 
-Then a new endpoint was added: `getUserById(id: string): User`. Someone called it, got the user, updated the email. Tests passed.
-
-In production: some users got their email updated to someone else's. The bug: `getUserById` could return `null` when the user didn't exist, but the return type said `User`. With `strictNullChecks: false`, TypeScript accepts `null` being assigned to `User` silently. The caller never checked for null. The update ran against a null user object — except JavaScript coerced the write into a side-effect on a different object in the closure.
-
-**What `strictNullChecks` would have forced:**
 ```typescript
-// With strictNullChecks: true, this return type would be rejected:
-function getUserById(id: string): User // ← TS error: can return null
-// Correct:
-function getUserById(id: string): User | null
-// Now every caller must handle the null case — no choice.
+type User = { id: string; email: string };
+const storedUser: User = { id: "u1", email: "before@example.test" };
+
+function getUserById(id: string): User {
+	return id === storedUser.id ? storedUser : null;
+}
+
+const user = getUserById("u2");
+user.email = "after@example.test";
 ```
 
-**Lesson:** `strict: true` is not optional. `strictNullChecks: false` makes the type system appear to work while allowing the most common class of runtime errors (null/undefined). The milliseconds saved by skipping `null` checks in code are paid back with hours debugging prod crashes.
+Save the snippet as `before.ts` in a scratch directory and run `tsc --strictNullChecks false before.ts`, then `node before.js`. The compiler accepts the declared return type. At runtime, the lookup returns `null`. Assigning `user.email` throws `TypeError: Cannot set properties of null (setting 'email')`. The stored user's email stays `before@example.test`.
+
+Run `tsc --strict --noEmit before.ts`. The compiler now reports error `TS2322` at the return statement because the `User` return type does not allow `null`.
+
+The lookup has two valid results. Declare `User | null`, then handle the missing user before updating the email.
+
+```typescript
+type User = { id: string; email: string };
+const storedUser: User = { id: "u1", email: "before@example.test" };
+
+function getUserById(id: string): User | null {
+	return id === storedUser.id ? storedUser : null;
+}
+
+function updateEmail(id: string, email: string): boolean {
+	const user = getUserById(id);
+	if (user === null) return false;
+
+	user.email = email;
+	return true;
+}
+
+console.log(updateEmail("u2", "after@example.test"), storedUser.email);
+console.log(updateEmail("u1", "after@example.test"), storedUser.email);
+```
+
+Save this version as `after.ts`. Run `tsc --strict after.ts`, then `node after.js`.
+
+| ID | Lookup result | Return value | Stored email |
+| --- | --- | --- | --- |
+| `u2` | `null` | `false` | `before@example.test` |
+| `u1` | The stored user | `true` | `after@example.test` |
+
+After the `null` branch returns, TypeScript narrows `user` to `User`. The compiler checks the declared types. The `if` statement handles the missing user at runtime. Both examples were checked with TypeScript 5.9.3 and Node.js 22.13.0. [TypeScript `strictNullChecks` documentation](https://www.typescriptlang.org/tsconfig/strictNullChecks.html)
 
 ---
 

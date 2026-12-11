@@ -13,9 +13,9 @@ This is the definitive, MIT-level guide to reading problem constraints and **ins
 ## Table of Contents
 
 1. [The Operations Budget — Why Constraints Matter](#1-the-operations-budget)
-2. [The Master Constraint Table — With 50+ Algorithms](#2-the-master-constraint-table)
-3. [Deep Dive: Each Complexity Class](#3-deep-dive-each-complexity-class)
-4. [Constraint Combinations — Multi-Variable Analysis](#4-constraint-combinations)
+2. [The Master Constraint Table — With 50+ Algorithms](#2-the-master-constraint-table--with-50-algorithms)
+3. [Deep Dive: Each Complexity Class](#3-complexity-class-deep-dive)
+4. [Constraint Combinations — Multi-Variable Analysis](#4-constraint-combinations--multi-variable-analysis)
 5. [SQL Constraint Analysis](#5-sql-constraint-analysis)
 6. [System Design Constraint Analysis](#6-system-design-constraint-analysis)
 7. [Practice Problems — Decode the Constraints](#7-practice-problems)
@@ -490,6 +490,8 @@ The classic DP approach for LIS has a time complexity of $O(N^2)$. If $N = 10^5$
 
 </details>
 
+## 3. Complexity Class Deep Dive
+
 ### O(n) Algorithms — The Art of Single Pass
 
 ```
@@ -592,6 +594,8 @@ Running BFS for every query gives a worst-case time of $O(Q \cdot N) = 10^5 \cdo
 
 </details>
 
+## 5. SQL Constraint Analysis
+
 ### How to Think About SQL Performance
 
 ```
@@ -665,6 +669,8 @@ Step 4: Can we pre-compute?
 Without indexes, older database engines might execute this as a **Correlated Subquery**, performing a full scan of `Orders` ($10^7$ rows) for _every single row_ in `Customers` ($10^6$ rows). That's $10^{13}$ operations—an instant timeout. Even if optimized to an uncorrelated subquery, memory could blow up hashing the large inner result. The constraint-safe approach is an `INNER JOIN` or `EXISTS`, combined with explicitly adding an index on `Orders(customer_id, amount)`.
 
 </details>
+
+## 6. System Design Constraint Analysis
 
 ### The Numbers Every Engineer Should Know
 
@@ -774,6 +780,8 @@ CONSTRAINT SEEN → COMPONENT CHOSEN
 3. _Network Bandwidth_: 10,000 req/sec $\times$ 5MB = 50,000 MB/s = **50 GB/s** (or 400 Gbps) continuous throughput. This massively exceeds the capacity of a single data center network link. You _must_ distribute the traffic geographically using a Content Delivery Network (CDN) to serve chunks from edge nodes.
 
 </details>
+
+## 7. Practice Problems
 
 ### Exercise: Read constraints and predict the algorithm
 

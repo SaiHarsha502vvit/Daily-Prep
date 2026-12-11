@@ -14,7 +14,7 @@
 4. [Provider verification](#4-provider-verification)
 5. [The Pact Broker](#5-pact-broker)
 6. [can-i-deploy](#6-can-i-deploy)
-7. [When NOT to use contract testing](#7-when-not)
+7. [When NOT to use contract testing](#7-when-not-to-use)
 
 ---
 

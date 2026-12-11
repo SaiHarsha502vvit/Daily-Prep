@@ -11,6 +11,7 @@ path,course,role,confidence,note
 00_CONTEXT/README.md,META,index,high,folder index
 00_CONTEXT/REPO_MAP.md,META,meta,high,
 00_CONTEXT/UPDATE_PROTOCOL.md,META,meta,high,
+00_CONTEXT/agents/codex.md,META,meta,high,
 00_CURRICULUM/AUDIT_REPORT.md,META,meta,medium,
 00_CURRICULUM/CURRICULUM_OVERVIEW.md,META,meta,medium,
 00_CURRICULUM/EXAM_BANK.md,PRACTICE-ADS,exercise,low,mixed exam bank
@@ -1127,7 +1128,6 @@ path,course,role,confidence,note
 22_DevOps/23_GitOps_Deployments.md,TRK-PLATFORM,lecture,high,
 22_DevOps/24_Cloud_Fundamentals.md,TRK-PLATFORM,lecture,high,
 22_DevOps/25_Secrets_And_PKI.md,TRK-PLATFORM,lecture,high,
-22_DevOps/27_Backup_Disaster_Recovery_And_Capacity.md,TRK-PLATFORM,lecture,high,
 22_DevOps/28_Enterprise_Reference_Architecture.md,TRK-PLATFORM,lecture,high,
 22_DevOps/29_Microservices_On_The_Platform.md,TRK-PLATFORM,lecture,high,
 22_DevOps/30_Platform_Engineering.md,TRK-PLATFORM,lecture,high,
@@ -1326,6 +1326,8 @@ _Curriculum/00_AGENT_START.md,META,meta,high,curriculum infrastructure
 _Curriculum/01_FILE_MAP.md,META,meta,high,curriculum infrastructure
 _Curriculum/02_KNOWN_ISSUES.md,META,meta,high,curriculum infrastructure
 _Curriculum/03_BUILDOUT_PLAN.md,META,meta,high,curriculum infrastructure
+_Curriculum/04_FOLDER_REPAIR_PLAN.md,META,meta,high,curriculum infrastructure
+_Curriculum/CLARITY_PROGRESS.md,META,meta,high,curriculum infrastructure
 _Curriculum/NEXT_SESSION_PROMPT.md,META,meta,high,curriculum infrastructure
 _Curriculum/PROGRAMME.md,META,meta,high,curriculum infrastructure
 _Curriculum/S01/CSE101_Discrete_Mathematics/01_Propositional_Logic.md,B1-DISC,lecture,high,course folder CSE101
@@ -1342,6 +1344,26 @@ _Curriculum/S01/CSE101_Discrete_Mathematics/11_Graph_Theory_Foundations.md,B1-DI
 _Curriculum/S01/CSE101_Discrete_Mathematics/12_Boolean_Algebra_Circuits.md,B1-DISC,lecture,high,course folder CSE101
 _Curriculum/S01/CSE101_Discrete_Mathematics/README.md,B1-DISC,index,high,folder index
 _Curriculum/S01/CSE102_Programming_Fundamentals/README.md,B1-PROG,index,high,folder index
+_Curriculum/S01/CSE102_Programming_Fundamentals/exam/EXAM.md,B1-PROG,exercise,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/exercises/SHEET1_Values_And_Expressions.md,B1-PROG,exercise,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/exercises/SHEET2_State_And_Boundaries.md,B1-PROG,exercise,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/labs/LAB1_Compile_Trace_And_Check.md,B1-PROG,lab,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/labs/LAB2_Evaluate_Booking_Requests.md,B1-PROG,lab,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/labs/LAB3_Search_And_Copy_Seat_Labels.md,B1-PROG,lab,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/labs/LAB4_Keep_Inventory_Valid.md,B1-PROG,lab,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/labs/LAB5_Count_And_Deduplicate.md,B1-PROG,lab,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/labs/LAB6_Import_Request_Quantities.md,B1-PROG,lab,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/labs/LAB7_Write_A_Test_That_Catches_A_Bug.md,B1-PROG,lab,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/lectures/L01_Source_Values_And_Expressions.md,B1-PROG,lecture,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/lectures/L02_Decisions_Loops_And_Methods.md,B1-PROG,lecture,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/lectures/L03_Arrays_Strings_And_References.md,B1-PROG,lecture,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/lectures/L04_Classes_Invariants_And_Interfaces.md,B1-PROG,lecture,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/lectures/L05_Collections_And_Generics.md,B1-PROG,lecture,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/lectures/L06_Files_Parsing_And_Exceptions.md,B1-PROG,lecture,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/lectures/L07_Tests_And_Diagnosis.md,B1-PROG,lecture,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/project/PROJECT_Booking_Batch_CLI.md,B1-PROG,project,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/project/RUBRIC.md,B1-PROG,project,high,course folder CSE102
+_Curriculum/S01/CSE102_Programming_Fundamentals/reference/previous_CSE102_wrapper_2026-12.md,B1-PROG,reference,high,course folder CSE102
 _Curriculum/S01/CSE103_Linear_Algebra/01_Vectors.md,B2-LA,lecture,high,course folder CSE103
 _Curriculum/S01/CSE103_Linear_Algebra/02_Linear_Independence_Basis.md,B2-LA,lecture,high,course folder CSE103
 _Curriculum/S01/CSE103_Linear_Algebra/03_Subspaces_Rank_Null_Space.md,B2-LA,lecture,high,course folder CSE103
@@ -1370,6 +1392,20 @@ _Curriculum/S01/CSE104_Computer_Systems/10_Dynamic_Memory_Heap.md,B1-ARCH,lectur
 _Curriculum/S01/CSE104_Computer_Systems/11_Threads_Synchronization.md,B1-ARCH,lecture,high,course folder CSE104
 _Curriculum/S01/CSE104_Computer_Systems/12_IO_Files_Unix_Philosophy.md,B1-ARCH,lecture,high,course folder CSE104
 _Curriculum/S01/CSE104_Computer_Systems/README.md,B1-ARCH,index,high,folder index
+_Curriculum/S01/CSE104_Computer_Systems/exam/EXAM.md,B1-ARCH,exercise,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/exercises/SHEET1_Representation_And_Instruction_Decoding.md,B1-ARCH,exercise,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/exercises/SHEET2_Timing_And_Memory.md,B1-ARCH,exercise,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/labs/LAB1_Check_Arithmetic_Boundaries.md,B1-ARCH,lab,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/labs/LAB2_Trace_A_Clocked_Counter.md,B1-ARCH,lab,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/labs/LAB3_Execute_A_Short_Instruction_Trace.md,B1-ARCH,lab,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/labs/LAB4_Derive_Cache_Hits.md,B1-ARCH,lab,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/labs/LAB5_Translate_An_Address.md,B1-ARCH,lab,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/lectures/L01_Fixed_Width_Words.md,B1-ARCH,lecture,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/lectures/L02_Gates_Adders_And_Registers.md,B1-ARCH,lecture,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/lectures/L03_Decode_An_Instruction.md,B1-ARCH,lecture,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/lectures/L04_Pipeline_And_Cache_Traces.md,B1-ARCH,lecture,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/lectures/L05_Address_Translation_And_IO.md,B1-ARCH,lecture,high,course folder CSE104
+_Curriculum/S01/CSE104_Computer_Systems/project/PROJECT_Trace_A_Program.md,B1-ARCH,project,high,course folder CSE104
 _Curriculum/S01/README.md,META,index,high,folder index
 _Curriculum/S02/CSE201_Data_Structures/README.md,B2-ADS,index,high,folder index
 _Curriculum/S02/CSE201_Data_Structures/exam/EXAM.md,B2-ADS,exercise,high,course folder CSE201
@@ -1429,9 +1465,57 @@ _Curriculum/S02/CSE204_Computer_Architecture/08_Virtual_Memory_Quantitative.md,B
 _Curriculum/S02/CSE204_Computer_Architecture/09_IO_Subsystems_DMA.md,B2-ARCHLAB,lecture,high,course folder CSE204
 _Curriculum/S02/CSE204_Computer_Architecture/10_Performance_Analysis.md,B2-ARCHLAB,lecture,high,course folder CSE204
 _Curriculum/S02/CSE204_Computer_Architecture/README.md,B2-ARCHLAB,index,high,folder index
+_Curriculum/S02/CSE205_Software_Engineering/README.md,B2-SE,index,high,folder index
+_Curriculum/S02/CSE205_Software_Engineering/exam/EXAM.md,B2-SE,exercise,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/exercises/SHEET1_Contracts_Models_And_Checks.md,B2-SE,exercise,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/exercises/SHEET2_Review_And_Release_Evidence.md,B2-SE,exercise,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/labs/LAB1_Change_A_CLI_Without_Breaking_Callers.md,B2-SE,lab,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/labs/LAB2_Separate_Decisions_From_Report_Output.md,B2-SE,lab,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/labs/LAB3_Choose_And_Check_Test_Boundaries.md,B2-SE,lab,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/labs/LAB4_Review_A_Staged_Change.md,B2-SE,lab,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/labs/LAB5_Verify_A_Release_Candidate.md,B2-SE,lab,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/lectures/L01_Requirements_And_Compatibility.md,B2-SE,lecture,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/lectures/L02_Model_And_Separate_Behaviour.md,B2-SE,lecture,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/lectures/L03_Test_Boundaries_And_Regression.md,B2-SE,lecture,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/lectures/L04_Git_And_Review_Evidence.md,B2-SE,lecture,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/lectures/L05_Build_Release_And_Recovery.md,B2-SE,lecture,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/project/PROJECT_Release_A_Compatible_Change.md,B2-SE,project,high,course folder CSE205
+_Curriculum/S02/CSE205_Software_Engineering/project/RUBRIC.md,B2-SE,project,high,course folder CSE205
 _Curriculum/S02/README.md,META,index,high,folder index
 _Curriculum/S03/CSE301_OOP_And_Design_Patterns/README.md,B5-ELEC-OOD,index,high,folder index
 _Curriculum/S03/CSE302_Databases_And_SQL/README.md,B3-DB,index,high,folder index
+_Curriculum/S03/CSE302_Databases_And_SQL/exam/EXAM.md,B3-DB,exercise,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/exercises/SHEET1_Algebra_And_SQL.md,B3-DB,exercise,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/exercises/SHEET2_Design_And_Normalisation.md,B3-DB,exercise,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/exercises/SHEET3_Storage_And_Indexes.md,B3-DB,exercise,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/exercises/SHEET4_Execution_And_Optimisation.md,B3-DB,exercise,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/exercises/SHEET5_Transactions.md,B3-DB,exercise,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/exercises/SHEET6_Recovery_And_Distribution.md,B3-DB,exercise,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/labs/LAB1_SQL_Queries.md,B3-DB,lab,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/labs/LAB2_Advanced_SQL.md,B3-DB,lab,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/labs/LAB3_Design_And_Normalisation.md,B3-DB,lab,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/labs/LAB4_Pages_And_Buffer_Manager.md,B3-DB,lab,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/labs/LAB5_B_Plus_Trees_And_Index_Choice.md,B3-DB,lab,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/labs/LAB6_Execution_And_Optimisation.md,B3-DB,lab,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/labs/LAB7_Transactions.md,B3-DB,lab,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/labs/LAB8_Crash_Recovery.md,B3-DB,lab,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L01_Relational_Model_And_Algebra.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L02_SQL_Queries_Joins_Grouping_And_NULL.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L03_Subqueries_Recursion_And_Window_Functions.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L04_Entity_Relationship_Design.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L05_Functional_Dependencies_And_Normal_Forms.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L06_Integrity_Views_Triggers_And_Application_Access.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L07_Storage_Pages_Rows_And_The_Buffer_Manager.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L08_Indexes_B_Plus_Trees_And_Their_Use.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L09_Query_Execution_Joins_Sorting_And_Aggregation.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L10_Query_Optimisation_Statistics_And_Plans.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L11_Transactions_Serialisability_And_Locking.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L12_Snapshots_Isolation_Levels_And_Vacuum.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L13_Recovery_And_The_Write_Ahead_Log.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/lectures/L14_Beyond_One_Machine.md,B3-DB,lecture,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/project/PROJECT_Ticket_Office.md,B3-DB,project,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/project/RUBRIC.md,B3-DB,project,high,course folder CSE302
+_Curriculum/S03/CSE302_Databases_And_SQL/reference/previous_CSE302_wrapper_2026-10.md,B3-DB,reference,high,course folder CSE302
 _Curriculum/S03/CSE303_Theory_Of_Computation/01_DFA_Finite_Automata.md,B4-TCS,lecture,high,course folder CSE303
 _Curriculum/S03/CSE303_Theory_Of_Computation/02_NFA_Epsilon_Closure.md,B4-TCS,lecture,high,course folder CSE303
 _Curriculum/S03/CSE303_Theory_Of_Computation/03_Regular_Expressions.md,B4-TCS,lecture,high,course folder CSE303
@@ -1489,6 +1573,22 @@ _Curriculum/S04/CSE401_Operating_Systems/project/PROJECT_MLFQ_Scheduler.md,B3-OS
 _Curriculum/S04/CSE401_Operating_Systems/project/RUBRIC.md,B3-OS,project,high,course folder CSE401
 _Curriculum/S04/CSE401_Operating_Systems/reference/previous_week_plan_2026-10.md,B3-OS,reference,high,course folder CSE401
 _Curriculum/S04/CSE402_Computer_Networks/README.md,B4-NET,index,high,folder index
+_Curriculum/S04/CSE402_Computer_Networks/exam/EXAM.md,B4-NET,exercise,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/exercises/SHEET1_Path_And_Transport.md,B4-NET,exercise,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/exercises/SHEET2_Diagnosis_And_Delivery.md,B4-NET,exercise,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/labs/LAB1_Link_Budget.md,B4-NET,lab,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/labs/LAB2_Forward_By_Longest_Prefix.md,B4-NET,lab,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/labs/LAB3_Read_A_Stream_Message.md,B4-NET,lab,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/labs/LAB4_Locate_The_Failing_Layer.md,B4-NET,lab,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/labs/LAB5_Recover_A_Lost_Reply.md,B4-NET,lab,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/lectures/L01_Frames_Bits_And_Delay.md,B4-NET,lecture,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/lectures/L02_Links_Prefixes_And_Routing.md,B4-NET,lecture,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/lectures/L03_Connections_Streams_And_Acknowledgements.md,B4-NET,lecture,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/lectures/L04_Names_Identity_And_HTTP.md,B4-NET,lecture,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/lectures/L05_Remote_Requests_And_Retries.md,B4-NET,lecture,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/project/PROJECT_Qualify_A_Release.md,B4-NET,project,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/project/RUBRIC.md,B4-NET,project,high,course folder CSE402
+_Curriculum/S04/CSE402_Computer_Networks/reference/previous_course_notes_2026-12.md,B4-NET,reference,high,course folder CSE402
 _Curriculum/S04/CSE403_Cryptography_And_Security/01_Classical_Ciphers_Cryptanalysis.md,B3-SEC,lecture,high,course folder CSE403
 _Curriculum/S04/CSE403_Cryptography_And_Security/02_Perfect_Secrecy_One_Time_Pad.md,B3-SEC,lecture,high,course folder CSE403
 _Curriculum/S04/CSE403_Cryptography_And_Security/03_Block_Ciphers_AES.md,B3-SEC,lecture,high,course folder CSE403

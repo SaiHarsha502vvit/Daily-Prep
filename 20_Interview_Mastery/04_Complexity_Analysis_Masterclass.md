@@ -12,7 +12,7 @@ This is the deep-theory guide to complexity analysis — how to reason about tim
 
 ## Table of Contents
 
-- [⏱️ Complexity Analysis Masterclass — Think in Big-O Like a Mathematician](#️-complexity-analysis-masterclass--think-in-big-o-like-a-mathematician)
+- [⏱️ Complexity Analysis Masterclass — Think in Big-O Like a Mathematician](#-complexity-analysis-masterclass--think-in-big-o-like-a-mathematician)
   - [Table of Contents](#table-of-contents)
   - [1. First Principles](#1-first-principles)
     - [Mathematical Definition](#mathematical-definition)

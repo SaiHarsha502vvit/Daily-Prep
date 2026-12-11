@@ -293,7 +293,7 @@ Frame 2: box = {x: 15, y: 20, ...}   ← different → still animating, wait
 
 This is why infinite spinners cause auto-wait to time out — the box keeps changing.
 
-Cross-reference: [`reference/08_reliability.md §13`](../quick_reference/08_reliability.md#13-auto-waiting).
+Cross-reference: [`reference/08_reliability.md §13`](../quick_reference/08_reliability.md#7-auto-waiting).
 
 ---
 

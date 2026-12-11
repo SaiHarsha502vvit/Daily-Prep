@@ -1,4 +1,4 @@
-> **Navigation**: [◀ Prev](Day_002_Arrays_PrefixSum.md) | [Back to Index](../../00_MASTER_INDEX.md) | [Next ▶](Day_004_BinarySearch.md)
+> **Navigation**: [◀ Prev](Day_002_Arrays_PrefixSum.md) | [Back to Index](../../00_MASTER_INDEX.md) | [Next ▶](../Week_05/Day_004_BinarySearch_Sprint.md)
 
 # Day 03 — Sliding Window Pattern
 
@@ -639,4 +639,4 @@ Is window size FIXED?
 
 ---
 
-> **Next Day:** [Day 04 — Binary Search Pattern](Day_004_BinarySearch.md)
+> **Next Day:** [Day 04 — Binary Search Pattern](../Week_05/Day_004_BinarySearch_Sprint.md)

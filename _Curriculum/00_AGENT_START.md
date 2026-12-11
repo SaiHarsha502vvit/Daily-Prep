@@ -6,14 +6,11 @@ This repo is the source of truth. Treat it as a living technical curriculum.
 >
 > `00_CURRICULUM/` (the older week-by-week scheduler) and `01_Getting_Started/` are kept as reference, not as reading paths. Course folders `S01`–`S08` keep their names until each course is rebuilt; the programme page, not the folder name, decides the order.
 
-## Semester Map
+## Find the course and its folders
 
-| Sem   | Focus                              | Key Folders                                                               |
-| ----- | ---------------------------------- | ------------------------------------------------------------------------- |
-| S1–S2 | Foundations: DSA, SQL, Java, JS    | `02_Data_Structures`, `03_Algorithms`, `07_Modern_Java`, `08_SQL`         |
-| S3    | Full Stack: React, TS, CSS, Spring | `15_React_Frontend`, `17_TypeScript`, `18_CSS_Complete`, `07_Modern_Java` |
-| S4    | Backend: Enterprise, DevOps        | `10_Enterprise_Systems`, `22_DevOps`, `13_Developer_Essentials`           |
-| S5–S8 | Interview Prep, Career, ML/DL      | `20_Interview_Mastery`, `09_Career_Reference`, `25_Python_ML_DL_NLP`      |
+1. Open the [programme](PROGRAMME.md) and identify the course or industry track by ID. The B1–B6 and M1–M4 labels give the study order. The S01–S08 folder numbers are storage paths.
+2. Follow the programme link to the syllabus. Check prerequisites, assessment and the verification notes for the specific lesson or lab.
+3. Use the [folder map](01_FILE_MAP.md) for index links, the [file-role CSV](../00_CURRICULUM/audit/file_roles.csv) to find mapped files, and the [folder repair plan](04_FOLDER_REPAIR_PLAN.md) for unresolved work.
 
 ## Key Folders
 
@@ -41,7 +38,7 @@ This repo is the source of truth. Treat it as a living technical curriculum.
 - `21_SDET_Playwright_Automation` — Playwright + SDET: stage folders, `labs/` (graded hands-on), `framework/`, `challenges/`, `career/`; start at its `README.md`
 - `23_Mobile_Dev_And_Testing`, `24_Advanced_API_Testing`, `26_Weekend_SDET_Track` — see each folder's README
 
-Full file map: `_Curriculum/01_FILE_MAP.md`.
+See [Known issues](02_KNOWN_ISSUES.md) for current verification and maintenance commands.
 
 ## Editing Rules
 
@@ -53,9 +50,10 @@ Full file map: `_Curriculum/01_FILE_MAP.md`.
 
 ## Context Update Rule
 
-After edits: (1) Update folder `CONTEXT.md` if boundaries changed. (2) Update `00_CONTEXT/DECISIONS.md` if a permanent rule was added. (3) Log in `00_CONTEXT/CHANGE_JOURNAL.md`. Then run:
+After edits, update the folder's `CONTEXT.md` if its scope changed and `00_CONTEXT/DECISIONS.md` if a permanent rule was added. Record the change and what you verified in `00_CONTEXT/CHANGE_JOURNAL.md`. From the repository root, run these PowerShell commands.
 
 ```powershell
+python tools/map_roles.py
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/update_context.ps1 -Mode update
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/update_context.ps1 -Mode check
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/update_context.ps1 -Mode check -StrictFences
 ```

@@ -20,11 +20,11 @@
 8. [Cross-platform: macOS vs Linux vs Windows](#8-cross-platform)
 9. [Cross-browser visual diffs](#9-cross-browser)
 10. [Per-component screenshots](#10-per-component)
-11. [The design system evolution problem](#11-design-evolution)
+11. [The design system evolution problem](#11-the-design-system-evolution)
 12. [Diff visualisation](#12-diff-visualisation)
 13. [CI ergonomics — updating baselines](#13-ci-ergonomics)
-14. [Performance budget](#14-perf)
-15. [When NOT to use visual regression](#15-when-not)
+14. [Performance budget](#14-performance)
+15. [When NOT to use visual regression](#15-when-not-to-use)
 16. [Common production failures](#16-common-failures)
 
 ---

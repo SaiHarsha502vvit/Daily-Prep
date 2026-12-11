@@ -34,6 +34,7 @@
 - [CSE202 — Algorithms & Complexity](./CSE202_Algorithms_And_Complexity/)
 - [CSE203 — Probability & Statistics](./CSE203_Probability_And_Statistics/)
 - [CSE204 — Computer Architecture](./CSE204_Computer_Architecture/)
+- [CSE205 — Software Engineering](./CSE205_Software_Engineering/README.md)
 
 ## Capstone
 

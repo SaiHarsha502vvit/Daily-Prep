@@ -17,6 +17,8 @@
 
 **WHAT**: Calculate the percentage of users who return 1, 7, and 30 days after signup.
 
+For this exercise, assume a complete 30-day observation window for every signup in the input. The query uses MySQL `DATEDIFF` and treats each user's first recorded activity as signup. In reporting, use actual signup records and include a user in the day-N denominator only after that user's day N is fully observed. Otherwise a user who joined yesterday can be counted as a day-30 non-returner before they had a chance to return.
+
 **WHY this is a core product analytics question**:
 
 - Every tech company tracks retention

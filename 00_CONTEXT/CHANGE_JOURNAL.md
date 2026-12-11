@@ -4,6 +4,42 @@
 
 Add short entries when context, structure, or domain boundaries change.
 
+## 2026-12-11 — Verified the B1-ARCH assessed path
+
+- Rebuilt the course sequence around five lessons, five runnable labs, two worked sheets, a processor-trace project and a 120-minute final. Each reference passed and each grader rejected an incomplete submission and a deliberate defect. The numerical checks and five lesson diagrams passed.
+- Corrected the signed integer, binary64 and cache explanations. The cache calculation was reproduced for both set-associative and fully associative placement under the stated model.
+- Moved agent coordination to the board. The ownership split, requested sorting review and findings on hashing are recorded in `agents/codex.md`.
+
+## 2026-12-11 — Completed B4-NET and resumed B1
+
+- Added the remote-request lesson and checked lost-reply lab, two homework sheets, a release qualification project, a rubric and a 90-minute final. The SQLite lab verifies durable replays, conflicting IDs, concurrent writers and rollback. The project checks TLS identity, HTTP and response completeness and validates the release contract.
+- Updated the programme and shared repair plan. B1-ARCH is the next open course in programme order. Claude Code has the separate B1-DISC assignment.
+
+## 2026-12-11 — Software engineering, networking and shared navigation
+
+- Completed the B2-SE lessons, labs, worked sheets, release project and exam. The project checker accepted the reference JAR and rejected both a missing feature and a wrong JSON count.
+- Began rebuilding B4-NET with four lessons and labs. Verified framing arithmetic, IPv4 and IPv6 next-hop selection, stream reassembly and a loopback TLS 1.3 service. The service check observed connection refusal, failed identity verification, a verified connection, HTTP 404 and HTTP 200.
+- Refreshed the curriculum file map, known issues, agent start page and dated practice indexes. Repaired moved and stale links in the active Markdown collection and corrected how the link checker handles inline code.
+- Recorded the Claude Code handoff for B1-DISC and the Codex networking assignment in the folder repair plan.
+
+## 2026-12-11 — Completed B3-DB and B1-PROG
+
+- **Databases.** Added the ticket-office brief, rubric, checker and final exam. Corrected the reference role grants, receipt races and price capture. The checker passed concurrency, refund, migration and restart tests and rejected a duplicate-seat defect. Reran 203 lecture commands, eight lab references and their starter and wrong cases, both recovery-lab parts, and all six homework check scripts. The course and linked SQL practice pass their link checks. Two cautionary examples in L06 were outside the rerun.
+- **Programming.** Replaced the CSE102 wrapper with a Java 21 course and kept the earlier page under `reference/`. Added seven lessons and labs, two homework sheets, a booking batch CLI project with rubric and checker, and a final exam. Verified the lab references, failing starters and wrong solutions, the project reference and one wrong version, and the exam calculations with JDK 21.0.7.
+- **Navigation and context.** Updated `START_HERE.md`, the programme, build plan and folder plan. The PowerShell context command now uses the current Python inventory when Python is on `PATH` and keeps the original inventory as a fallback.
+
+## 2026-12-11 — Folder audit and repair queue
+
+- Added `_Curriculum/04_FOLDER_REPAIR_PLAN.md` with findings for the numbered modules, course directories and support folders. Linked it from the build plan and known issues. Updated the recorded B3-DB inventory while its project brief, rubric and exam are pending.
+- Replaced the TypeScript null-handling story with a failing and a corrected example. Verified the compiler error and runtime outputs with TypeScript 5.9.3 and Node.js 22.13.0. Corrected the k-fold training count in ML Fundamentals and enumerated the results for three and five folds.
+- Compiled all 15 `JavaSolutions` files with JDK 8. Ran the first Playwright lab reference against the correct app and four planted defects. Refreshed the course-role CSV with `python tools/map_roles.py`.
+
+## 2026-12-11 — Degree and industry curriculum repair plan
+
+- Added the initial audit and repair sequence to `_Curriculum/03_BUILDOUT_PLAN.md`. It covers the BSc and MSc, the B2-SE prerequisite gap, and an order-and-inventory project spanning backend, SDET and platform work. The baseline note now dates the initial course-status snapshot.
+- Rewrote the `NOT IN` explanation in `08_SQL/08_Subqueries_CTEs.md` with a row-by-row predicate trace, a runnable comparison with `NOT EXISTS`, and a prediction exercise. PostgreSQL 17.4 reproduced both predicate columns and the final filtered rows.
+- Follow-ups include validating the B3-DB assessment artifacts before updating its status and mapping, reviewing the distributed-transaction claims, and triaging the existing repository-wide link failures.
+
 ## 2026-12-10 - B2-ADS Algorithms and Data Structures Rebuilt to the Course Standard
 
 Scope: `_Curriculum/S02/CSE201_Data_Structures/` (programme course B2-ADS; CSE202 merged into it and redirects), plus status lines in `_Curriculum/PROGRAMME.md`, `_Curriculum/03_BUILDOUT_PLAN.md` and `START_HERE.md`; the authoring guide now takes exam length from the course syllabus.

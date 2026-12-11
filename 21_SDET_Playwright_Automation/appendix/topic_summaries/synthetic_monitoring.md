@@ -11,11 +11,11 @@
 1. [What synthetic monitoring is](#1-what-it-is)
 2. [Synthetic vs E2E vs RUM](#2-vs-others)
 3. [Checkly](#3-checkly)
-4. [Datadog Synthetics](#4-datadog)
+4. [Datadog Synthetics](#4-datadog-synthetics)
 5. [Self-hosted (cron + Playwright)](#5-self-hosted)
 6. [Alerting](#6-alerting)
-7. [SLO/SLA reporting](#7-slo-sla)
-8. [Cost vs value](#8-cost-value)
+7. [SLO/SLA reporting](#7-slosla-reporting)
+8. [Cost vs value](#8-cost-vs-value)
 
 ---
 
@@ -216,4 +216,4 @@ For a 5-monitor setup running every 10 minutes: ~22000 runs/month. Cheap on Data
 
 - CI patterns (cron in GHA): [`../reference/10_ci_docker.md`](../quick_reference/10_ci_docker.md)
 - Performance budgets (alerting on perf): [`./performance.md`](./performance.md)
-- Reporting (custom alert reporters): [`../reference/11_reporting.md §13`](../quick_reference/11_reporting.md#13-custom-reporters--5-real-world-examples)
+- Reporting (custom alert reporters): [`../reference/11_reporting.md §13`](../quick_reference/11_reporting.md#13-custom-reporters--5-examples)

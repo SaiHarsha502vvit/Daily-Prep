@@ -18,7 +18,7 @@
 | 10 | [Custom Hooks Library](10_Custom_Hooks_Library.md) | Reusable hooks collection |
 | 11 | [Complex UI Patterns](11_Complex_UI_Pages_Patterns.md) | Dashboard, forms, tables, modals |
 | 12 | [Hands-On React Projects](12_Hands_On_React_Projects.md) | MIT/KTH Edge-Case Challenges (Race conditions, Mutability, Context) |
-| 13 | [MIT Architecture Bootcamp](13_MIT_React_Architecture_Bootcamp.md) | Vanilla JS Engine to React Bridge, Memory, Event Loop |
+| 13 | [JavaScript runtime](../16_JavaScript/04_JS_Async_Promises.md) and [React rendering](09_React_Deep_Reasoning.md) | Connect the event loop and JavaScript memory to rendering and scheduling |
 
 ## Hands-On Practice
 

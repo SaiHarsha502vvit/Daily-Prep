@@ -9,13 +9,13 @@
 ## Table of contents
 
 1. [Why feature flags complicate testing](#1-why)
-2. [The combinatorial explosion](#2-combinatorial-explosion)
+2. [The combinatorial explosion](#2-the-combinatorial-explosion)
 3. [Three injection strategies](#3-injection-strategies)
 4. [Fixture-driven flag injection](#4-fixture-driven)
 5. [LaunchDarkly integration](#5-launchdarkly)
-6. [Unleash / OpenFeature](#6-unleash)
+6. [Unleash / OpenFeature](#6-unleash--openfeature)
 7. [Matrix testing patterns](#7-matrix)
-8. [The all-on/all-off smoke](#8-all-on-all-off)
+8. [The all-on/all-off smoke](#8-all-on--all-off-smoke)
 9. [Common failures](#9-common-failures)
 
 ---

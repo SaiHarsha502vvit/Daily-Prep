@@ -525,7 +525,7 @@ Single Page Applications (SPAs) intercept `history.pushState`. If you manage sta
 | **Hooks**              | [Hooks Deep Dive](03_Hooks_Deep_Dive.md) — useEffect, useContext |
 | **Component Patterns** | [Component Patterns](02_Component_Patterns.md) — Composition     |
 | **Testing Routes**     | [React Testing](07_React_Testing.md) — Mocking navigation        |
-| **API Backend**        | [Node.js Express](../13_Node_Backend/01_Express_Basics.md)       |
+| **API Backend**        | [Node.js architecture](../16_JavaScript/13_NodeJS_Architecture.md) |
 
 
 ---
