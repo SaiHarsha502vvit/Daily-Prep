@@ -118,7 +118,7 @@ public class HashTrace {
         head("table", "slot 0", "slot 1", "slot 2", "slot 3", "slot 4", "slot 5", "slot 6", "slot 7");
         row("before (m = 4), keys 8, 5, 14", 8, 5, 14, "-", "", "", "", "");
         row("after the right rehash, then 9 (9 mod 8 = 1)", 8, 9, "-", "-", "-", 5, 14, "-");
-        row("after the wrong copy (old slot numbers), then 9", 8, "5, 9", 14, "-", "-", "-", "-", "-");
+        row("after the wrong copy (old slot numbers), then 9", 8, "9, 5", 14, "-", "-", "-", "-", "-");
         System.out.println();
         int[] right = new int[8];
         Arrays.fill(right, -1);

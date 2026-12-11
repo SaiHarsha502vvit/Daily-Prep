@@ -4,11 +4,38 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Every program looks things up by name: a cache, a symbol table, a set of visited nodes, the `HashMap` in your code. Hashing makes that cost a few comparisons whatever the size. In section 7, 2,000 keys chosen against one fixed function cost 1,999,000 comparisons instead of 2,065, and in 2011 the same trick slowed web servers in several languages to a crawl ([the hashing chapter tells that story](../../../../02_Data_Structures/01e_HashTable/02_implementation_without_collections.md#failure-1-hash-collision-dos-attack-2011)). This lecture shows when hashing is fast, when it is not, and the random choice that repairs it. |
 | **What you can do afterwards** | (1) state the dictionary problem and show why sorted arrays and lists cannot solve it in constant time; (2) draw a hash table of 8 slots before and after every insert, with the hash computed by hand, and say what a collision is; (3) derive the expected cost of a chaining lookup as a function of the load factor and check it against counted comparisons; (4) construct, for a given fixed hash function, a set of keys that all collide, and say what that costs; (5) prove that the Carter–Wegman family is universal, first with p = 7 and real numbers and then in general, and say what universality guarantees; (6) explain slot by slot how a resize moves the keys and why doubling costs O(1) amortised per insert; (7) read the bin structure of a JDK 8 `HashMap` and explain what its design protects against |
 | **You need** | L01 (Landau notation), L02 (amortised analysis), B1-DISC (sums, expectation of indicator variables) |
 | **Reading** | algs4 §3.4 *Hash Tables*; ODS Ch 5 *Hash Tables* |
-| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–6 (hashing and chaining), Part 2 is sections 7–12 (the attacker and universal hashing), Part 3 is sections 13–17 (resizing, the JDK, summary) |
-| **Verified on** | Windows 11 Home (10.0.26200), JDK 1.8.0_211 (HotSpot 64-bit), Python 3.13.14. Every table and number below is printed by a program in [`../labs/lab2/`](../labs/lab2/): [`HashTrace.java`](../labs/lab2/HashTrace.java), [`ChainDemo.java`](../labs/lab2/ChainDemo.java), [`Collide.java`](../labs/lab2/Collide.java), [`UniversalDemo.java`](../labs/lab2/UniversalDemo.java), [`ResizeDemo.java`](../labs/lab2/ResizeDemo.java) or [`JdkCollisions.java`](../labs/lab2/JdkCollisions.java). Compile once with `javac -d out *.java` from that folder, then run for example `java -cp out HashTrace chain8`; the command is named in each section. |
+| **Time and route** | About 4.5 hours in three sittings of 90 minutes: Part 1 is sections 1–6 (hashing and chaining), Part 2 is sections 7–12 (the attacker and universal hashing), Part 3 is sections 13–17 (resizing, the JDK, summary). Core path: sections 1 to 7, 9 to 11 and 13. Deep dives: sections 8, 12, 14 and 15 (self-test tasks 5, 8 and 9 need them). Practice: eight challenges, the self-test, then [Lab 2](../labs/LAB2_Hash_Tables.md). |
+| **Verified on** | Windows 11 Home (10.0.26200), JDK 1.8.0_211 (HotSpot 64-bit), Python 3.13.14. Every table and number below is printed by a program in [`../labs/lab2/`](../labs/lab2/): [`HashTrace.java`](../labs/lab2/HashTrace.java), [`ChainDemo.java`](../labs/lab2/ChainDemo.java), [`Collide.java`](../labs/lab2/Collide.java), [`UniversalDemo.java`](../labs/lab2/UniversalDemo.java), [`ResizeDemo.java`](../labs/lab2/ResizeDemo.java) or [`JdkCollisions.java`](../labs/lab2/JdkCollisions.java). Compile once with `javac -d out *.java` from that folder, then run for example `java -cp out HashTrace chain8`; the command is named in each section. `python check_tables.py L04` in [`../labs/`](../labs/) compares the tables on this page with a fresh run. Nothing checks the proofs but a reader. |
+
+## Before you start
+
+Four things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **Remainder.** 20 mod 8 = 4, and (3 · 5 + 2) mod 7 = 17 mod 7 = 3.
+- **Expected value of a sum (B1-DISC).** The expected value of a sum is the sum of the expected values, even when the terms depend on each other. If each of 10 coins shows heads with probability 1/2, the expected number of heads is 10 · 1/2 = 5.
+- **Θ and amortised cost (L01, L02).** A table that doubles when it is full copies fewer than 2n elements for n inserts: 4 + 8 + 16 = 28 < 2 · 20 for 20 inserts.
+- **A Java object has `equals` and `hashCode`.** Two objects that are `equals` must return the same `hashCode`. The reverse need not hold.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Find a key fast, no order needed"] --> B["Array of m slots, h(key) picks the slot"]
+    B --> C["Two keys, one slot: chaining keeps a list"]
+    C --> D["Cost = length of one list: about n/m"]
+    D --> E{"Who chooses the keys?"}
+    E -->|"ordinary data"| F["A fixed function is usually fine"]
+    E -->|"an attacker"| G["Draw the function at random: universal hashing"]
+    D --> H["Too many keys per slot: double m and rehash"]
+```
+
+**How to read this diagram.** Follow the arrows from the left. The first four boxes are Part 1: the problem, a slot number from a function, a list per slot, and the cost of one list. The question in the middle is Part 2: a fixed function works for ordinary data but loses against someone who chooses the keys, and a random draw from a good family repairs that. The lower branch is Part 3: when the lists get long, the table grows.
+
+**Three questions lead through the lecture.** What does a lookup cost, counted in comparisons? Why can one fixed function always be beaten, and what does a random function promise instead? How does the table grow without losing keys?
 
 **The whole lecture in a few sentences.** A dictionary has to find a key without paying for keeping the keys in order. Hashing does it with a short array: a function turns each key into a slot number, and because there are far more possible keys than slots, two keys sometimes get the same slot (a collision). Chaining keeps a list in each slot, and the cost of a lookup is the length of one list, which depends on the number of keys per slot (the load factor). But any one fixed function has a set of keys that all collide, and anyone who can choose the keys can find it; the cure is to draw the function at random, from a family in which two keys collide with probability at most 1/m (a universal family). Finally the table must grow as keys arrive, and growing by doubling is what keeps the total cost linear.
 
@@ -87,7 +114,7 @@ flowchart LR
     N -. "reached the end" .-> A["not found"]
 ```
 
-**How to read this diagram.** The key is turned into one bucket index by the hash function (top row); from the bucket we follow the chain left to right and compare each node's key with k. A match at any node ends the search (dotted arrows to "found"); falling off the end means the key is absent. The thing to notice is that **the hash function does only one job, choosing the bucket**. Correctness never depends on h: a terrible h still gives right answers, only slowly. A bad hash function is therefore a performance bug that no test of results will reveal.
+**How to read this diagram.** The key is turned into one bucket index by the hash function (top row); from the bucket we follow the chain left to right and compare each node's key with k. A match at any node ends the search (dotted arrows to "found"); falling off the end means the key is absent. The thing to notice is that **the hash function does only one job, choosing the bucket**. Correctness needs only that h is a fixed function of the key that returns a slot from 0 to m − 1 and gives equal keys the same slot; how well h spreads the keys changes only the speed. A terrible h that meets those rules still gives right answers, only slowly. A bad hash function is therefore a performance bug that no test of results will reveal.
 
 ## 4. Looking a key up: counting the comparisons
 
@@ -163,7 +190,7 @@ Both are O(1 + α), so a table kept at α ≤ 1 has constant expected search cos
 | 4.00 | 25000 | 3.988 | 4.000 | 2.992 | 3.000 |
 | 8.00 | 12500 | 7.985 | 8.000 | 4.995 | 5.000 |
 
-The agreement is to three digits.
+Measurement and formula differ by less than 0.4%.
 
 **The average hides the spread.** The same program prints the fraction of buckets with each chain length at α = 1 and compares it with the Poisson distribution with mean 1, which is the distribution of chain lengths when n → ∞ with α fixed:
 
@@ -227,7 +254,7 @@ No. Linearity of expectation holds for **any** random variables, dependent or no
 
 | keys | longest chain | total comparisons |
 | --- | --- | --- |
-| 2,000 random keys | 7 | 2,065 |
+| random keys | 7 | 2,065 |
 | multiples of 1000 | 2000 | 1,999,000 (n(n − 1)/2 = 1,999,000) |
 
 Random keys cost about one comparison each. The multiples cost n(n − 1)/2: every insert walks the whole chain built so far, the sum 0 + 1 + … + (n − 1). That is a factor of 1,999,000 / 2,065 ≈ **968** more work for the same number of keys, and building the table has become Θ(n²).
@@ -239,7 +266,7 @@ Random keys cost about one comparison each. The multiples cost n(n − 1)/2: eve
 | random keys | 8 | 1,949 |
 | multiples of 1024 | 2000 | 1,999,000 |
 | i × 1024 + 37 | 2000 | 1,999,000 |
-| even numbers 0, 2, 4, … | 4 (only half the buckets are ever used) | not printed |
+| even numbers 0, 2, 4, … | 4 | - |
 
 All keys that agree in their low ten bits collide, whatever the other bits are. Real data does that: addresses aligned to 1,024 bytes, identifiers with a type tag in the low bits. The last row is the quiet version of the same problem: the even numbers, a perfectly innocent key set, can use only half of the buckets, which doubles the effective load factor without any attacker.
 
@@ -270,7 +297,7 @@ flowchart TD
     Q3 -->|"no"| Done["Expected O(1) is enough"]
 ```
 
-**How to read this diagram.** Work down from the first question. If every key comes from code you control, a fixed hash is acceptable because nobody is hunting for its bad inputs, though you should still measure. If someone else chooses the keys, a fixed hash is a liability whether or not the code is public, because collisions can be found by the search above. The last question is the second line of defence, which section 15 shows in the JDK. The choice depends on who picks the keys, not on how good the function looks.
+**How to read this diagram.** Work down from the first question. If every key comes from code you control, a fixed hash is acceptable because nobody is hunting for its bad inputs, though you should still measure. If someone else chooses the keys, a fixed hash is a liability as soon as the attacker can evaluate it, and public code, a leaked binary or a service that answers fast or slow all allow that; then collisions can be found by the search above. The last question is the second line of defence, which section 15 shows in the JDK. The choice depends on who picks the keys, not on how good the function looks.
 
 ## 9. The same keys against a randomly drawn function
 
@@ -393,7 +420,7 @@ All 21 rows are 10, which is below 14. For comparison, the fixed function x mod 
 | 17 | (0, 1) | 0.04950 | 0.05882 | OK |
 | 50 | (0, 1) | 0.01030 | 0.02000 | OK |
 
-Every pair stays under 1/m. The worst pair is always the pair 0, 1, whose images are r = b and s = a + b.
+Every pair stays under 1/m. All pairs tie: by the bijection of section 11 the number of colliding functions does not depend on the pair, and the program prints the first pair it tried, 0 and 1.
 
 **The adversary game, at scale.** Take the key set that kills x mod m: the 2,000 multiples of 1,000, in a table of m = 1,000 buckets, p = 2³¹ − 1, against 2,000 independent random draws of (a, b) (part 2 of the same program):
 
@@ -450,7 +477,7 @@ Any multiple of 1,009: 0, 1009, 2018, 3027, … all satisfy x mod 1,009 = 0, so 
 
 </details>
 
-**Challenge 6 (Reasoning):** Why can the table owner not simply draw (a, b) at random once and publish the function so that clients can compute bucket numbers themselves?
+**Challenge 6 (Reasoning):** Why can the table owner not draw (a, b) at random once and publish the function so that clients can compute bucket numbers themselves?
 
 <details><summary>Answer</summary>
 
@@ -482,7 +509,7 @@ The guarantee is a statement about a draw the adversary does not know. Once (a, 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | before (m = 4), keys 8, 5, 14 | 8 | 5 | 14 | - |  |  |  |  |
 | after the right rehash, then 9 (9 mod 8 = 1) | 8 | 9 | - | - | - | 5 | 14 | - |
-| after the wrong copy (old slot numbers), then 9 | 8 | 5, 9 | 14 | - | - | - | - | - |
+| after the wrong copy (old slot numbers), then 9 | 8 | 9, 5 | 14 | - | - | - | - | - |
 
 **What happened?** Doing it right, 8 stayed and 5 and 14 moved to slots 5 and 6. In the wrong table, `get(5)` computes 5 mod 8 = 5, looks into slot 5, finds it empty and says "absent" while 5 sits in slot 1. A resize that copies keys to the same slot numbers loses them, without any error.
 
@@ -540,7 +567,7 @@ flowchart TD
 
 Sixteen pairs of characters give 65,536 distinct strings of 32 characters with one common hash code. This is section 8's attack on the actual standard library. What does `HashMap` do with them?
 
-**Experiment 2.** A `HashMap<String, Integer>` with 2¹⁰ = 1,024 of these strings: table length 2048, non-empty bins 1, longest bin 1024, of class `TreeNode`. All 1,024 strings share one bin, as predicted, but the bin is a `TreeNode`: it is organised as a balanced search tree, not a list. This is the first defence: when a bin grows to a threshold of 8 nodes, the bin is **treeified**, provided the table is large enough.
+**Experiment 2.** A `HashMap<String, Integer>` with 2¹⁰ = 1,024 of these strings: table length 2048, non-empty bins 1, longest bin 1024, of class `TreeNode`. All 1,024 strings share one bin, as predicted, but the bin is a `TreeNode`: it is organised as a balanced search tree, not a list. This is the first defence: when a 9th node is added to a bin (more than the threshold of 8), the bin is **treeified**, provided the table is large enough.
 
 **Experiment 3: when does a bin become a tree?** Insert colliding keys one at a time into a default `HashMap` (16 buckets):
 
@@ -554,7 +581,7 @@ Sixteen pairs of characters give 65,536 distinct strings of 32 characters with o
 
 The ninth and tenth colliding keys do **not** create a tree: the table doubles instead, first to 32, then to 64 buckets, and only the eleventh insert, with a table of at least 64 buckets, produces a `TreeNode` bin. The source confirms the rule: `TREEIFY_THRESHOLD = 8` and `MIN_TREEIFY_CAPACITY = 64`. The reasoning is sound: a short list in a small table is more likely a symptom of a crowded table than of an attack, and doubling is the cheaper cure.
 
-**Does the tree rescue the lookups?** Only if it can order the keys. A tree bin needs to compare keys; `HashMap` can do that when the key class implements `Comparable` (as `String` does), and otherwise it can order only by hash code, which is useless when all hash codes are equal. Experiment 4 uses a key class with constant `hashCode` (7), once with `Comparable` and once without, and counts the calls of `equals` and `compareTo` for a `get` of every one of n keys:
+**Does the tree rescue the lookups?** Only if it can order the keys. A tree bin needs to compare keys; `HashMap` can do that when the key class K implements `Comparable<K>` for its own class (as `String` does), and otherwise it can order only by hash code, which is useless when all hash codes are equal. Experiment 4 uses a key class with constant `hashCode` (7), once with `Comparable` and once without, and counts the calls of `equals` and `compareTo` for a `get` of every one of n keys:
 
 | n | Comparable key: equals + compareTo calls | per get | non-Comparable key: equals calls | per get |
 | --- | --- | --- | --- | --- |
@@ -562,7 +589,7 @@ The ninth and tenth colliding keys do **not** create a tree: the table doubles i
 | 1,024 | 9,742 + 8,718 | 18.0 | 524,799 | 512 |
 | 4,096 | 47,122 + 43,026 | 22.0 | 8,390,655 | 2048 |
 
-For Comparable keys the cost per `get` grows like log n: 14.1, 18.0, 22.0, which is 4 more per quadrupling. For keys that are not Comparable it is n/2 `equals` calls per `get`: 128, 512, 2,048, the same Θ(n) as a chain. So **the JDK 8 tree bin is a defence for Comparable keys only**. An application whose keys are, say, instances of its own class without `compareTo`, built from attacker-supplied data, has only the old defence, which is nothing.
+For Comparable keys the cost per `get` grows like log n: 14.1, 18.0, 22.0, which is 4 more per quadrupling. For keys that are not Comparable it is n/2 `equals` calls per `get`: 128, 512, 2,048, the same Θ(n) as a chain. So **for keys with equal hash codes, the JDK 8 tree bin is a defence only if they are Comparable**. (Keys whose hash codes differ but share a bin are ordered by hash code and need no `compareTo`.) An application whose keys are, say, instances of its own class without `compareTo`, built from attacker-supplied data, has only the old defence, which is nothing.
 
 **The second defence: the spread.** `HashMap` does not use `hashCode()` directly. It computes h ^ (h >>> 16) first and then masks with (table length − 1). The reason is the power-of-two case of section 7: the mask keeps only the low bits, so keys that differ only in high bits (such as multiples of 1,024) would all collide. XOR-ing the high half into the low half lets high bits influence the bucket. Experiment 5 shows both the effect and its limit:
 
@@ -574,7 +601,7 @@ For Comparable keys the cost per `get` grows like log n: 14.1, 18.0, 22.0, which
 
 Without the spread the 4,096 multiples of 1,024 would occupy 8 bins (the keys are i·2¹⁰, so only 3 of the 13 index bits vary); with it they use 512 bins, longest 8. That is the cheap, deterministic repair for accidental regularity. But the spread is **still a fixed function**, so section 8 applies: for an integer key h = i · 65,537 (that is, i · 2¹⁶ + i, for i below 65,536) the high half equals the low half, the XOR cancels the low 16 bits, and the keys differ only above bit 15, so they all collide in every table of at most 65,536 buckets. The last row shows it: 4,096 keys in one bin. Neither the spread nor the tree bin changes the pigeonhole principle; they make the failure cheaper to survive.
 
-**What `HashMap` does not do.** In JDK 8 it does not randomise. Its defences are the spread (against accidental structure), the doubling rule (against crowding) and the tree bin (against collisions among `Comparable` keys). That is a reasonable design for a general-purpose library whose callers mostly hash their own data. It is not universal hashing, and a program that hashes hostile input should add the randomness itself, for example by hashing a secret salt together with the key.
+**What `HashMap` does not do.** In JDK 8 it does not randomise. Its defences are the spread (against accidental structure), the doubling rule (against crowding) and the tree bin (against long bins; for keys with equal hash codes it helps only if they are `Comparable`). That is a reasonable design for a general-purpose library whose callers mostly hash their own data. It is not universal hashing, and a program that hashes hostile input should add the randomness itself, for example by hashing a secret salt together with the key.
 
 ---
 
@@ -610,6 +637,33 @@ The `String` service is in better shape: all 65,536 names share one bin, but `St
 | Half the buckets unused | Keys share a factor with m (even keys in a power-of-two table) | Histogram of bucket occupancy | Mix the bits or use a prime or universal scheme |
 | "O(1)" code that is O(n) in a profile | Expected cost confused with worst case, with an unlucky or hostile key set | Test with the adversarial sets of section 7 | State the guarantee exactly: expected over the random draw, amortised over resizes |
 
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "A good hash function avoids collisions." | With more possible keys than slots, some keys must share a slot (pigeonhole). A good function only spreads ordinary keys evenly (section 2). |
+| "A lookup costs O(1), always." | It costs about 1 + α/2 comparisons on average when the keys are spread evenly. A chosen key set can put every key in one list (section 7). |
+| "A small average chain means no long chain." | At α = 1 with 100,000 keys the longest chain was 8 (section 6). |
+| "A prime table size, or a scrambling multiplier, stops an attacker." | Anyone who knows the function can search for colliding keys: about m · n tries found 2,000 of them (section 8). |
+| "With universal hashing every draw is good." | The promise is about the *expected* chain length over the random draw. A few draws are bad for a given key set (section 12). |
+| "To grow the table, copy the array." | Every key must be placed again with the new m, or lookups miss (section 13). |
+| "`HashMap` tree bins need `Comparable` keys." | A tree bin orders by hash code first. `Comparable` matters only for keys with equal hash codes (section 15). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Dictionary** | a set of (key, value) pairs with insert, lookup and delete by key; no order is needed |
+| **Hash function h** | a function from keys to slot numbers 0 to m − 1 |
+| **Slot, bucket** | one cell of the table's array |
+| **Collision** | two different keys with the same slot |
+| **Chaining** | each slot holds a list of the entries that hash to it |
+| **Load factor α** | n/m: keys per slot on average |
+| **Simple uniform hashing** | the assumption that each key goes to each slot with probability 1/m, independently of the others |
+| **Universal family** | a set of hash functions such that, for every two different keys, at most a fraction 1/m of the functions make them collide |
+| **Rehash** | place every key again after the number of slots changed |
+| **Tree bin** | a bucket of `HashMap` (JDK 8) stored as a balanced tree instead of a list |
+
 ## 17. The lecture on one page
 
 - **The problem.** A dictionary needs no order, so we can beat O(log n). **Hashing** maps keys to m slots with h(k) = k mod m (or any function); by pigeonhole some keys must collide.
@@ -617,9 +671,37 @@ The `String` service is in better shape: all 65,536 names share one bin, but `St
 - **A fixed function has a bad key set**, and an adversary finds it cheaply: multiples of m for x mod m, equal low bits for a mask, a search of about m·n values for a scrambled function.
 - **Universal hashing** draws h at random from a family with Pr[h(x) = h(y)] ≤ 1/m. Then the expected chain length is at most n/m for every key set. The family ((a·x + b) mod p) mod m is universal (proved with p = 7 and in general, checked exhaustively for p = 101). The guarantee is **in expectation** and depends on a secret draw: some draws are bad.
 - **Resizing** must rehash every key with the new m. Doubling moves fewer than 2n entries in total; growing by a constant is quadratic.
-- Java's `HashMap` (JDK 8) uses chaining, a spread step, doubling and tree bins (for `Comparable` keys, with table length at least 64). It does not randomise.
+- Java's `HashMap` (JDK 8) uses chaining, a spread step, doubling and tree bins (when a bin is long and the table has at least 64 buckets). A tree bin orders its keys by hash code first; only keys with *equal* hash codes need `Comparable` to be found in logarithmic time. It does not randomise.
 
-**Can you explain it?** Close the page and tell somebody, or the wall: (1) draw the 8-slot table after inserting 12, 5, 20 and say where the collision is; (2) what is the load factor, and what does a lookup of an absent key cost at α = 2? (3) which keys break h(k) = k mod 8, and why does a prime modulus not fix it? (4) for p = 7 and m = 3, why can at most 14 of the 42 functions make two keys collide? (5) why does a resize copy to the same slot numbers lose keys? If you get stuck on one, go back to that section. If not, do [Lab 2](../labs/LAB2_Hash_Tables.md).
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+
+1. A table has 8 slots and h(k) = k mod 8. Insert 12, 5, 20 and 13 with chaining. Which slots hold keys, and how long is each list? (2, 3)
+2. A table with chaining holds 3,000 keys in 1,000 slots, and the keys are spread evenly. About how many comparisons does a lookup of an absent key cost, and of a stored key? (5, 6)
+3. In 1 + α/2, what does the 1 count, and what does the α/2 count? (6)
+4. Give three keys that all land in slot 7 for h(k) = k mod 1,000. Give three keys that collide in a table of 1,024 slots that uses h(k) = k & 1023. (7)
+5. Why does a prime table size not protect a table against someone who knows the function? (8)
+6. For p = 7 and m = 3 the family has 42 functions h(x) = ((a·x + b) mod 7) mod 3, with a from 1 to 6 and b from 0 to 6. How many of them may make x = 1 and y = 2 collide at most, if the family is universal? (11)
+7. A table grows from 8 to 16 slots. Key 12 was in slot 4, key 20 too. Where are they after the rehash, and what does a copy of the array get wrong? (13)
+8. Why do n inserts into a table that doubles move fewer than 2n entries in total? (14)
+9. A `HashMap` holds 1,024 keys that all have the same `hashCode`, in a table of 2,048 buckets. What does a `get` cost if the keys are `Comparable`, and what if not? (15)
+
+<details><summary>Answers with reasons</summary>
+
+1. 12 mod 8 = 4, 5 mod 8 = 5, 20 mod 8 = 4, 13 mod 8 = 5. Slots 4 and 5 hold two keys each; the other six slots are empty.
+2. α = 3,000 / 1,000 = 3. An absent key is compared with its whole list: about 3 comparisons. A stored key costs about 1 + 3/2 = 2.5.
+3. The 1 is the comparison with the key itself. The α/2 counts the keys in front of it in its list: on average half of the other keys of that list.
+4. 7, 1,007 and 2,007 (all leave remainder 7). For the mask, any keys with the same lowest ten bits: 5, 1,029 and 2,053 (5 + 1,024 and 5 + 2,048).
+5. The attacker uses keys that differ by a multiple of the prime: k, k + p, k + 2p, … all have the same remainder. Any fixed function has such a key set, and whoever knows the function can find it.
+6. At most 42/3 = 14. (Counting all 42 by program gives 10, which is below the bound, as it must be.)
+7. 12 mod 16 = 12 and 20 mod 16 = 4: the two keys of old slot 4 split into slots 4 and 12. A copy of the array would leave 12 in slot 4, and a lookup of 12 would search slot 12 and miss it.
+8. Each doubling moves every key that is in the table at that moment, and the table sizes double: the moves are at most n + n/2 + n/4 + … < 2n.
+9. All 1,024 keys share one bin, which becomes a tree. With `Comparable` keys a `get` makes a logarithmic number of calls: 18 `equals` and `compareTo` calls together, measured in the table of section 15. Without them the tree cannot order keys with equal hash codes, and a `get` makes n/2 = 512 `equals` calls, as many as a list.
+
+</details>
+
+If all nine are right, do [Lab 2](../labs/LAB2_Hash_Tables.md).
 
 **Next:** [L05](L05_Open_Addressing_Probing_And_Deletion.md) removes the linked lists: open addressing stores the entries in the array itself, which changes the cost formulas, makes deletion subtle, and opens up cuckoo hashing, a scheme with worst-case constant lookups.
 

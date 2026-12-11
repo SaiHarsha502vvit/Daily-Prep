@@ -4,11 +4,39 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Chaining pays for every key with a separate node. Open addressing keeps the entries in the array itself, and that is how many fast hash tables are built. It has two traps that this lecture measures: at load 0.8 linear probing needs 13 probes for a failed search where double hashing needs 5, and a delete done the obvious way makes other keys vanish. |
 | **What you can do afterwards** | (1) draw an open-addressing table of 8 slots before and after every insert, and state the invariant that lets a lookup stop at an empty slot; (2) generate linear, quadratic and double-hashing probe sequences and say when each visits every slot; (3) watch a cluster grow insert by insert, and explain why linear probing falls behind double hashing; (4) derive the expected probe counts of idealised open addressing and compare them with counted and measured probes for each scheme; (5) show probe by probe why naive deletion breaks lookups, then repair it with a tombstone and with backward shifting; (6) draw a cuckoo insertion eviction by eviction and say at which load it stops working; (7) choose between chaining and probing for a stated workload |
 | **You need** | L04 (hash functions, load factor, chaining, rehashing), L02 (amortised analysis) |
 | **Reading** | algs4 §3.4 *Hash Tables*; ODS Ch 5 *Hash Tables* |
-| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–7 (probing), Part 2 is sections 8–11 (deletion), Part 3 is sections 12–16 (cuckoo hashing, choosing, summary) |
+| **Time and route** | About 4.5 hours in three sittings of 90 minutes: Part 1 is sections 1–7 (probing), Part 2 is sections 8–11 (deletion), Part 3 is sections 12–16 (cuckoo hashing, choosing, summary). Core path: sections 1 to 6, 8, 9, 12 and 14. Deep dives: sections 7, 10, 11 and 13 (self-test tasks 7 and 8 need them). Practice: six challenges, the self-test, then [Lab 2](../labs/LAB2_Hash_Tables.md). |
 | **Verified on** | Windows 11 Home (10.0.26200), JDK 1.8.0_211 (HotSpot 64-bit), Python 3.13.14. Every table and number below is printed by a program in [`../labs/lab2/`](../labs/lab2/): [`HashTrace.java`](../labs/lab2/HashTrace.java), [`ProbeSeq.java`](../labs/lab2/ProbeSeq.java), [`ProbeCurves.java`](../labs/lab2/ProbeCurves.java), [`TombstoneDemo.java`](../labs/lab2/TombstoneDemo.java), [`CuckooTrace.java`](../labs/lab2/CuckooTrace.java), [`CuckooDemo.java`](../labs/lab2/CuckooDemo.java), or by `check_lab2.py`. Compile once with `javac -d out *.java` from that folder, then run for example `java -cp out HashTrace probe8`; the command is named in each section. |
+
+## Before you start
+
+Four things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **Load factor (L04).** α = n/m keys per slot: 6 keys in 8 slots give α = 0.75. In open addressing α can never exceed 1.
+- **A mask is a remainder.** For m = 8, k & 7 = k mod 8: 13 & 7 = 5.
+- **Geometric series.** 1 + α + α² + … = 1/(1 − α) for α < 1: at α = 0.5 the sum is 2.
+- **Common factors.** An odd step and a power of two have no common factor: 3 and 8 share none, 2 and 8 share 2.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Entries in the array itself"] --> B["Slot taken: follow a probe sequence"]
+    B --> C["Lookup stops at the first empty slot"]
+    C --> D{"Which sequence?"}
+    D -->|"step 1"| E["Linear: clusters grow"]
+    D -->|"odd step, or triangular"| F["Double hashing, quadratic: spread out"]
+    C --> G["Delete: an empty slot would stop lookups"]
+    G --> H["Tombstone, or shift keys back"]
+    B --> I["Cuckoo: exactly two places per key"]
+```
+
+**How to read this diagram.** Start on the left. Everything rests on the box in the middle row: a lookup may stop at an empty slot. The question below it is Part 1 (which sequence, and what it costs). The lower branch is Part 2: deletion must not create an empty slot that a lookup would stop at. The last box is Part 3, a scheme in which every key has exactly two possible places.
+
+**Three questions lead through the lecture.** Why may a lookup stop at the first empty slot, and what does that cost as the table fills? How do you delete without breaking that rule? When is it better to give each key exactly two places?
 
 **The whole lecture in a few sentences.** Open addressing stores every entry in the array itself. When a key's own slot is taken, the key follows a fixed sequence of other slots (a probe sequence) and takes the first free one; a lookup follows the same sequence and stops at the first empty slot, which is correct only as long as nobody ever empties a slot that lies on someone's sequence. The cost depends on how full the table is, and on how the sequence spreads the collisions: linear probing builds clusters, double hashing does not. Deleting is where it gets dangerous: emptying a slot breaks the lookups behind it, so a deleted slot gets a tombstone (or the keys behind it are shifted back). Cuckoo hashing gives the opposite trade: a lookup touches two slots, always, and the price is that half of the table stays empty.
 
@@ -18,7 +46,7 @@
 
 ## 1. Leave the lists: eight slots, keys inserted one by one
 
-**The situation.** Chaining (L04) pays for every stored key with a node: an object header, a `next` pointer, and a trip through memory that the processor cannot predict. Could the keys simply live in the array itself?
+**The situation.** Chaining (L04) pays for every stored key with a node: an object header, a `next` pointer, and a trip through memory that the processor cannot predict. Could the keys live in the array itself?
 
 **The idea.** Store every entry in the bucket array. A table of m slots then holds n ≤ m entries, so α = n/m ≤ 1 is a hard limit and no longer a knob. The new question is: what happens when two keys want the same slot?
 
@@ -125,7 +153,7 @@ static final Scheme DOUBLE    = (k, i) -> (fmix(k) + i * (fmix(k ^ 0x9E3779B9) |
 
 The same program also prints: triangular numbers i(i+1)/2 reach all m slots for every m = 2ᵏ, k = 1 to 20: true; and plain squares i² with m = 2²⁰ reach only 174,764 of 1,048,576 slots.
 
-**What happened?** The plain squares i² visit only 4 of 16 slots, and 174,764 of 1,048,576 for a million-slot table: an insert would fail with 83% of the table empty. The triangular form visits all slots, and so does double hashing with an odd step. An even step (6) halves the reachable slots, because gcd(6, 16) = 2.
+**What happened?** The plain squares i² visit only 4 of 16 slots, and 174,764 of 1,048,576 for a million-slot table: each key can reach only one slot in six, so an insert can fail while most of the table is empty. The triangular form visits all slots, and so does double hashing with an odd step. An even step (6) halves the reachable slots, because gcd(6, 16) = 2.
 
 **Proof 1: double hashing with an odd step reaches every slot of a table with m = 2ᵏ slots.** Suppose two probes of the first m land on the same slot: i · g ≡ j · g (mod 2ᵏ) for 0 ≤ i < j < 2ᵏ.
 
@@ -308,7 +336,7 @@ stateDiagram-v2
     Full --> Empty: only by rebuilding the whole table
 ```
 
-**How to read this diagram.** Each arrow is an event that may happen to one slot. A slot never goes back to *empty* by itself, which is the rule that preserves the invariant; the only way to get empty slots back is to **rebuild** the table (the last two arrows), which re-inserts the live keys into a fresh array. The thing to notice is the label on the arrow from *Deleted* to *Full*: an insert may reuse a tombstone only **after** it has searched on to an empty slot and found that the key is not already stored further along.
+**How to read this diagram.** Each arrow is an event that may happen to one slot. In the tombstone scheme a slot never goes back to *empty* by itself (backward shifting in section 11 is the other way), which is the rule that preserves the invariant; the only way to get empty slots back is to **rebuild** the table (the last two arrows), which re-inserts the live keys into a fresh array. The thing to notice is the label on the arrow from *Deleted* to *Full*: an insert may reuse a tombstone only **after** it has searched on to an empty slot and found that the key is not already stored further along.
 
 **Why that condition? Show it.** The tombstone is still in slot 4, key 19 is in slot 5, and we call `put(19)` (an update). The last block of the same program:
 
@@ -359,7 +387,7 @@ i = (i + 1) & mask;
 | 40000 | 4915 | 498 | 0.330 | 1.60 | 1.23 |
 | 80000 | 4915 | 1261 | 0.377 | 1.75 | 1.26 |
 
-**What happened?** With no clean-up, after 80,000 steps there are 11,448 tombstones and **only 21 empty slots remain** (16,384 − 4,915 − 11,448 = 21; the table shows (live + tombstones)/m = 0.999). An unsuccessful search, which must reach an empty slot, now costs **609 probes** instead of 1.5, although only 30% of the table holds live keys. Successful searches stay at 1.5 because each ends at its key, never needing an empty slot. A table that reaches *zero* empty slots makes an unsuccessful lookup loop forever; that is what the `never_cleans_tombstones` mutant does. The fix is a **rebuild policy**: count tombstones as occupied when deciding whether to rebuild (live + dead > m/2 above), and rebuild into a table sized for the live keys only. Twenty rebuilds over 80,000 steps held the probes at 1.6 to 1.9, close to the 1.52 predicted for α = 0.30.
+**What happened?** With no clean-up, after 80,000 steps there are 11,448 tombstones and **only 21 empty slots remain** (16,384 − 4,915 − 11,448 = 21; the table shows (live + tombstones)/m = 0.999). An unsuccessful search, which must reach an empty slot, now costs **609 probes** instead of 1.5, although only 30% of the table holds live keys. Successful searches rise only from 1.21 to about 1.5, because each stops at its key and never needs an empty slot: tombstones lengthen the stretch in front of a key, not the walk to an empty slot. A table that reaches *zero* empty slots makes an unsuccessful lookup loop forever; that is what the `never_cleans_tombstones` mutant does. The fix is a **rebuild policy**: count tombstones as occupied when deciding whether to rebuild (live + dead > m/2 above), and rebuild into a table sized for the live keys only. Twenty rebuilds over 80,000 steps held the probes at 1.6 to 1.9, close to the 1.52 predicted for α = 0.30.
 
 ## 11. Backward shifting: deletion without tombstones (linear probing only)
 
@@ -412,11 +440,11 @@ Live keys missing after all those deletions: 0 of 4,915. The formulas at α = 0.
 
 </details>
 
-**Challenge 4 (Reasoning):** In the churn table with no clean-up, the successful search cost stays at about 1.5 while the unsuccessful cost goes from 1.5 to 609. Explain, and say at which (live + tombstones)/m the unsuccessful cost would become infinite.
+**Challenge 4 (Reasoning):** In the churn table with no clean-up, the successful search cost rises only from 1.21 to about 1.5 while the unsuccessful cost goes from 1.5 to 609. Explain, and say at which (live + tombstones)/m the unsuccessful cost would become infinite.
 
 <details><summary>Answer</summary>
 
-A successful search stops at its key's slot, which does not depend on how many tombstones surround it, so its cost stays near 1.5. An unsuccessful search stops only at an **empty** slot, and the number of empty slots is m − live − tombstones, which shrinks as tombstones accumulate. With the idealised formula, probes ≈ 1/(1 − (live + tombstones)/m) = 1/(1 − 0.999) = 1,000, and the measured 609 is of that order. If (live + tombstones)/m reaches **1**, there is no empty slot, and the search never terminates: a table must always keep at least one empty slot, and a good implementation keeps many.
+A successful search stops at its key's slot. Its cost depends only on the tombstones in front of the key, not on the empty slots, so it stays near 1.5. An unsuccessful search stops only at an **empty** slot, and the number of empty slots is m − live − tombstones, which shrinks as tombstones accumulate. Roughly, a failed search walks to the next empty slot. With 21 empty slots among 16,384, that walk is on the order of 16,384 / 21 ≈ 780 slots, the same order as the measured 609. If (live + tombstones)/m reaches **1**, there is no empty slot, and the search never terminates: a table must always keep at least one empty slot, and a good implementation keeps many.
 
 </details>
 
@@ -536,7 +564,7 @@ Java itself uses both: `HashMap` chains (L04) and `IdentityHashMap` probes linea
 
 <details><summary>Answer</summary>
 
-The measured transition is at a load of about 0.5 of the total 2,048 slots, that is about **1,024 keys**: builds were reliable up to 0.45 (about 920 keys) and failed in about half of the tries at 0.52 (about 1,065). In the run of section 13, the expected number of evictions per insert rose from 0.30 to 0.74 across that range. A lookup examines **exactly two** slots (one per table), at any load. Both statements are for two tables and two hash functions; with more tables the threshold moves.
+The measured transition is at a load of about 0.5 of the total 2,048 slots, that is about **1,024 keys**: builds were reliable up to 0.45 (about 920 keys) and failed in about half of the tries at 0.52 (about 1,065). In the run of section 13, the expected number of evictions per insert rose from 0.56 to 0.86 across that range. A lookup examines **at most two** slots (one per table), at any load. Both statements are for two tables and two hash functions; with more tables the threshold moves.
 
 </details>
 
@@ -562,16 +590,68 @@ Either works; the question is the rule. With **linear probing** (compact, no nod
 | Crash with a negative index | `hash % m` with a negative hash, or `Math.abs(Integer.MIN_VALUE)` | Test keys with a negative hash, including the minimum | Mask with `m - 1` on a power-of-two table, or clear the sign bit |
 | Resize loses entries | Entries copied to the same slot numbers instead of being rehashed | Compare size and lookups before and after a resize | Re-place every key with the new capacity (L04 section 13) |
 
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "To delete a key, empty its slot." | A lookup stops at an empty slot, so the keys behind it disappear from view (section 8). Use a tombstone or shift the keys back. |
+| "Tombstones cost nothing." | They count as occupied for every failed search. Without a rebuild, failed searches degraded from 1.5 to 609 probes at constant live load (section 10). |
+| "Any step works for double hashing." | The step must share no factor with m: on a power-of-two table it must be odd. Step 6 in 16 slots visits only 8 of them (section 4). |
+| "Quadratic probing always visits every slot." | The triangular form i(i + 1)/2 does on a power-of-two table; other forms and sizes may not (section 4). |
+| "Linear probing and double hashing cost the same at the same load." | At α = 0.8 a failed search costs 13.0 probes with linear probing and 5.0 with double hashing (section 6). |
+| "An open-addressing table can be filled to the last slot." | The cost grows like 1/(1 − α). Keep α near 0.5 (section 6). |
+| "Cuckoo hashing makes every operation constant time." | Lookups take at most two probes. Inserts can run into a cycle of evictions and then need a rebuild, and the load must stay below about 0.5 (sections 12, 13). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Open addressing** | every entry is stored in the table's array; no lists |
+| **Probe, probe sequence** | one slot examined; the order s(k, 0), s(k, 1), … in which a key tries the slots |
+| **Linear, quadratic probing, double hashing** | step 1; steps by triangular numbers; step g(k) from a second hash |
+| **Cluster, primary clustering** | a run of full slots; the effect that long runs grow faster than short ones |
+| **Reachability invariant** | no slot between a key's start slot and its actual slot is empty |
+| **Tombstone** | a marker in a deleted slot: a lookup continues past it, an insert may reuse it |
+| **Backward shifting** | deletion for linear probing that moves later keys of the run back into the hole |
+| **Cuckoo hashing** | each key has exactly two possible slots; an insert evicts the current occupant to its other slot |
+| **Perfect hashing** | a function without collisions, built for a fixed key set |
+
 ## 16. The lecture on one page
 
 - **Open addressing** stores entries in the array itself. A key follows its probe sequence; a lookup stops at an **empty** slot (absent) or at the key (found). This is correct because of the **reachability invariant**: nothing between a key's start and its slot is ever empty.
 - **Clusters.** In linear probing a run of L full slots grows with probability about (L + 2)/m per insert, so big runs get bigger (primary clustering). **Quadratic** probing (triangular numbers) and **double hashing** (odd step) visit every slot of a power-of-two table, as proved above, and spread the collisions.
 - **Cost.** Idealised open addressing costs **1/(1 − α)** probes for a failed search and (1/α) ln(1/(1 − α)) for a successful one; double hashing matches these. Linear probing costs ½(1 + 1/(1 − α)²) and ½(1 + 1/(1 − α)): 13.0 against 5.0 probes at α = 0.8. Keep α near 0.5.
 - **Deletion** must keep the invariant. Emptying the slot hides the keys behind it (probe by probe in section 8). A **tombstone** keeps the search going, but `put` must not write into one before the key is known to be absent, and a rebuild policy must count tombstones (without it, failed searches degrade from 1.5 to 609 probes at constant live load). **Backward shifting** removes the hole for linear probing.
-- **Cuckoo hashing** gives lookups of exactly two probes by evicting; it needs load at most about 0.5 (two tables). **Perfect hashing** does the same for static key sets.
+- **Cuckoo hashing** gives lookups of at most two probes by evicting; it needs load at most about 0.5 (two tables). **Perfect hashing** does the same for static key sets.
 - Choose chaining or probing from the **workload**, deletions and what must be guaranteed, and measure probes, not seconds.
 
-**Can you explain it?** Close the page and tell somebody, or the wall: (1) insert 3, 11, 19 into 8 slots with h(k) = k mod 8 and say how many probes each takes; (2) why does a lookup stop at an empty slot? (3) remove 11 by emptying its slot and show which lookup goes wrong, probe by probe; then show the same lookup with a tombstone; (4) why must `put` keep searching after the first tombstone? (5) draw the eviction chain when E enters the cuckoo table. If you get stuck on one, go back to that section. If not, do [Lab 2](../labs/LAB2_Hash_Tables.md).
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+
+1. A table of 8 slots uses linear probing with h(k) = k mod 8. Insert 3, 11, 19 and 4. Where does each key land, and how many probes does each insert take? (1, 3)
+2. In that table, how many probes does a lookup of the absent key 27 take? (2)
+3. Delete 11 by emptying its slot, then look up 19. What goes wrong? Do the same lookup with a tombstone in slot 4. (8, 9)
+4. On a table of 8 slots, list the slots that quadratic probing i(i + 1)/2 visits from slot 0, and those that double hashing with step 2 visits. Which one fails, and why? (4)
+5. What do idealised open addressing and linear probing cost at α = 0.5, for a failed and for a successful search? (6)
+6. Why must `put` not write a new key into the first tombstone it meets? (9)
+7. Why does backward shifting work for linear probing but not for double hashing? (11)
+8. Why does a cuckoo lookup take at most two probes, and what does that cost in memory? (12, 13)
+
+<details><summary>Answers with reasons</summary>
+
+1. 3 lands in slot 3 (1 probe). 11 starts at 3, which is taken, and lands in 4 (2 probes). 19 starts at 3 and lands in 5 (3 probes). 4 starts at 4, which is taken, and lands in 6 (3 probes).
+2. 27 mod 8 = 3. The lookup reads slots 3, 4, 5 and 6, all full with other keys, and stops at the empty slot 7: 5 probes.
+3. With slot 4 empty, the lookup of 19 reads slot 3 (3), then slot 4, finds it empty and answers "absent" after 2 probes, although 19 is in slot 5. With a tombstone it reads 3, passes the tombstone in 4 and finds 19 in slot 5: 3 probes.
+4. Quadratic: 0, 1, 3, 6, 2, 7, 5, 4, every slot once. Step 2: 0, 2, 4, 6, 0, …, only four slots. The step 2 shares the factor 2 with m = 8; an odd step would visit all eight.
+5. Idealised: 1/(1 − α) = 2 probes for a failed search and (1/α) ln(1/(1 − α)) = 2 ln 2 ≈ 1.39 for a successful one. Linear probing: ½(1 + 1/(1 − α)²) = 2.5 and ½(1 + 1/(1 − α)) = 1.5.
+6. The same key may already be stored further along its probe sequence, behind the tombstone. Writing it into the tombstone would store it twice. `put` must first search up to an empty slot; only if the key is absent may it reuse the first tombstone.
+7. In linear probing the slots a key tried are exactly the run from its start slot to its own slot. So a later key of the run may move into the hole when the hole lies between its start slot and its slot, and the hole moves on until the run ends. With double hashing the slots a key tried are scattered over the table, a hole can lie on the sequences of keys anywhere, and there is no run to shift.
+8. Every key is in one of its two possible slots, so a lookup reads at most those two and is done. The price is that the load must stay below about 0.5, so about half of the slots are empty.
+
+</details>
+
+If all eight are right, do [Lab 2](../labs/LAB2_Hash_Tables.md).
 
 **Next:** [L06](L06_Sorting_I_Merge_Sort_And_The_Lower_Bound.md) begins sorting: simple sorts, merge sort and the Ω(n log n) lower bound for comparison sorting.
 

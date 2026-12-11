@@ -67,7 +67,7 @@ def outputs(page, tmp):
     """Run every command that the page names, in the first linked folder that has the program."""
     folders = [os.path.join(HERE, x) for x in sorted(set(re.findall(r"\.\./labs/(lab\d+)/", page)))]
     text, problems = [], []
-    commands = sorted(set(re.findall(r"java -cp out [A-Z]\w+(?: [\w.]+)*|python [a-z]\w+\.py(?: [\w.]+)*", page)) - {"python check_tables.py " + x for x in re.findall(r"check_tables\.py (\w+)", page)})
+    commands = sorted(set(re.findall(r"java -cp out [A-Z]\w+(?: [\w.]+)*|python [a-z]\w+\.py(?: [\w./]+)*", page)) - {"python check_tables.py " + x for x in re.findall(r"check_tables\.py (\w+)", page)})
     for number, folder in enumerate(folders):
         out = os.path.join(tmp, "out%d" % number)
         os.makedirs(out, exist_ok=True)
@@ -90,7 +90,7 @@ def outputs(page, tmp):
         else:
             run = [sys.executable] + words[1:]
         p = subprocess.run(run, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=folder, timeout=600)
-        if p.returncode:
+        if p.returncode and not p.stdout.strip():          # a grader run on a wrong solution may fail, but must print
             problems.append("%s ended with code %d: %s" % (command, p.returncode, p.stderr.strip()[-200:]))
         text += p.stdout.splitlines() + [""]        # the empty line keeps the tables of two commands apart
     return commands, text, problems
