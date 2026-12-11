@@ -156,8 +156,9 @@ In binary: 0.0001100110011001100110011...₂  (REPEATING)
 
 Like 1/3 = 0.333... in decimal, 1/10 cannot be represented exactly in binary.
 
-IEEE 754 stores: 0.0001100110011001100110011001101  (23 bits, rounded)
-                = 0.10000000000000000555111512313₁₀  (approximate!)
+IEEE 754 binary64 rounds 0.1 to 0x1.999999999999ap-4.
+That stored value is exactly 3602879701896397 / 36028797018963968,
+approximately 0.10000000000000000555 in decimal.
 ```
 
 **0.2 in binary:** similarly repeating, similarly rounded.
@@ -173,18 +174,13 @@ False
 True   ← use epsilon comparison, not ==
 ```
 
-**Rule:** NEVER compare floats with `==`. Always use epsilon: `|a - b| < epsilon`.
+Choose the comparison from the contract. Exact comparison can test a value that the calculation must produce exactly, such as a count representable as a floating-point integer. For approximate outputs, choose tolerances from the units and acceptable error. Check the intended behaviour for nonfinite values separately.
 
 ### Relative vs Absolute Epsilon
 
 ```python
-def float_equal(a, b, rel_tol=1e-9, abs_tol=1e-12):
-    # Relative tolerance for large numbers, absolute for values near 0
-    return abs(a - b) <= max(rel_tol * max(abs(a), abs(b)), abs_tol)
-
-# Python 3.5+: math.isclose(a, b, rel_tol=1e-9, abs_tol=0.0)
 import math
-math.isclose(0.1 + 0.2, 0.3)  # True
+math.isclose(0.1 + 0.2, 0.3, rel_tol=1e-9, abs_tol=1e-12)  # True
 ```
 
 ---

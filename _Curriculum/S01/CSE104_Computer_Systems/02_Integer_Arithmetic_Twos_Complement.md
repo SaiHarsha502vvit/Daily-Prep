@@ -38,7 +38,7 @@ For 8-bit numbers, addition discards anything above bit 7. So we want: `+5 + (-5
 
 Therefore: `-5 = 256 - 5 = 251 = 11111011₂`.
 
-This gives us **two's complement**: the negative of a number n is `(2ⁿ - n)` for n-bit numbers.
+For an n-bit word representing the value $x$, the bit pattern for its modular negation is $(-x) \bmod 2^n$. For $0 < x < 2^n$, this is $2^n-x$. Negating zero yields zero. The minimum signed value also keeps its bit pattern when negated at the same width, because its positive counterpart lies outside the signed range.
 
 **Computing -n in two's complement:**
 1. Flip all bits (one's complement).
@@ -90,14 +90,16 @@ Weight:  -128   64   32   16   8   4   2   1
 
 ## Integer Types and Their Ranges
 
-| Type (Java/C) | Bits | Min | Max |
-|---------------|------|-----|-----|
-| `byte` / `int8_t` | 8 | -128 | 127 |
-| `short` / `int16_t` | 16 | -32,768 | 32,767 |
-| `int` / `int32_t` | 32 | -2,147,483,648 | 2,147,483,647 |
-| `long` / `int64_t` | 64 | ≈ -9.2 × 10¹⁸ | ≈ 9.2 × 10¹⁸ |
-| `unsigned byte` / `uint8_t` | 8 | 0 | 255 |
-| `unsigned int` / `uint32_t` | 32 | 0 | 4,294,967,295 |
+| Java type or interpretation | C exact-width type, where available | Bits | Min | Max |
+| --- | --- | ---: | ---: | ---: |
+| `byte` | `int8_t` | 8 | -128 | 127 |
+| `short` | `int16_t` | 16 | -32,768 | 32,767 |
+| `int` | `int32_t` | 32 | -2,147,483,648 | 2,147,483,647 |
+| `long` | `int64_t` | 64 | -9,223,372,036,854,775,808 | 9,223,372,036,854,775,807 |
+| Read a `byte` with `Byte.toUnsignedInt` | `uint8_t` | 8 | 0 | 255 |
+| Read an `int` with `Integer.toUnsignedLong` | `uint32_t` | 32 | 0 | 4,294,967,295 |
+
+In Java the widths of the named primitive types are fixed. In C, the exact-width names above come from `<stdint.h>`, and their availability depends on the implementation. Check an expression's promoted type before deciding the width of its arithmetic. [Java Language Specification §4.2](https://docs.oracle.com/javase/specs/jls/se21/html/jls-4.html#jls-4.2)
 
 Unsigned integers simply use all bits for magnitude (no two's complement, no sign bit).
 
@@ -119,7 +121,7 @@ x = x + 1;
 System.out.println(x);      // -2,147,483,648  (wraps to MIN_VALUE!)
 ```
 
-**In unsigned C (well-defined modular arithmetic):**
+**Unsigned C arithmetic and conversion.** The narrow operand in this example promotes to `int`. The addition produces 256. Assignment to `uint8_t` then converts modulo 256.
 ```c
 uint8_t x = 255;
 x = x + 1;   // x is now 0  (256 mod 256 = 0)

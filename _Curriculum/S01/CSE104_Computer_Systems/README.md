@@ -1,6 +1,37 @@
-# CSE104 — Introduction to Computer Systems
+# B1-ARCH. Introduction to Computer Architecture
 
-> **Semester 1 · Course 4** | [← CSE103 Linear Algebra](../CSE103_Linear_Algebra/README.md) | [→ S02 Courses](../../S02/)
+> [Programme](../../PROGRAMME.md) · Term B1 · Course folder CSE104
+
+The assessed path covers digital logic, assembly, control and memory using Python models of clocked behavior and an RV32I subset. The TUM reference offering also includes VHDL. Use Python 3.10 or later to run the labs. A first programming course is helpful for the assignments. [TUM IN0004 course description](https://www.ce.cit.tum.de/caps/lehre/wintersemester-25-26/vorlesungen/einfuehrung-in-die-rechnerarchitektur-era/)
+
+**Status.** The assessed path is complete. The verification section records the scope of the checks. The earlier chapters remain available as additional reading.
+
+## Learning outcomes
+
+1. Interpret bits, arithmetic flags and byte order under stated representation rules.
+2. Derive combinational outputs and trace the state of a clocked circuit.
+3. Decode a subset of RV32I and connect its observable behavior to internal register transfers.
+4. Predict pipeline and cache behavior under a stated model and explain the limits of the calculation.
+5. Translate addresses, explain permission checks and trace the roles of the CPU, OS and device in I/O.
+
+## Study sequence
+
+| Weeks | Unit | Learner evidence |
+| --- | --- | --- |
+| 1–2 | Representation and arithmetic | Derive fixed-width results, carry, signed overflow and byte order. Use [Lesson 1](lectures/L01_Fixed_Width_Words.md) and [Lab 1](labs/LAB1_Check_Arithmetic_Boundaries.md). |
+| 3–4 | Gates and registers | Derive a full adder and trace a register update across clock edges. Use [Lesson 2](lectures/L02_Gates_Adders_And_Registers.md) and [Lab 2](labs/LAB2_Trace_A_Clocked_Counter.md). |
+| 5–7 | Instruction set and control | Trace an RV32I program and derive the register transfers for an instruction. Use [Lesson 3](lectures/L03_Decode_An_Instruction.md), [Lab 3](labs/LAB3_Execute_A_Short_Instruction_Trace.md) and [Sheet 1](exercises/SHEET1_Representation_And_Instruction_Decoding.md). |
+| 8–10 | Pipelines and memory | Compare pipeline schedules and calculate cache hits. Use [Lesson 4](lectures/L04_Pipeline_And_Cache_Traces.md) and [Lab 4](labs/LAB4_Derive_Cache_Hits.md). |
+| 11–12 | System interfaces | Trace address translation and device I/O. Use [Lesson 5](lectures/L05_Address_Translation_And_IO.md), [Lab 5](labs/LAB5_Translate_An_Address.md) and [Sheet 2](exercises/SHEET2_Timing_And_Memory.md). |
+| 13–15 | Assessment | Submit the [processor-trace project](project/PROJECT_Trace_A_Program.md) and take the [written exam](exam/EXAM.md). |
+
+Labs and homework account for 35%, the project for 25% and the written exam for 40%. Each assessment specifies its expected evidence and grading. Complete the hand traces before running the reference implementations.
+
+## Verification
+
+All five lab references and the project passed on CPython 3.13 on Windows. The graders rejected incomplete submissions and deliberate errors involving overflow flags, reset priority, branch targets, cache tags, page offsets and fetch order. The [homework and exam checker](exam/check_answers.py) reproduced the numerical examples. The week-by-week path states the hardware assumptions of its software models. Selected integer, floating-point and cache explanations in the older chapters were corrected. An independent simulation reproduced the 4,096 row-major and 65,536 column-major misses in the stated set-associative cache example, and 4,096 column-major misses when every block could occupy any line.
+
+Use the reference RV32I register, integer arithmetic and control-transfer sections alongside Lesson 3. For the difference between Java integer and floating-point operations, read Java Language Specification §§4.2.2–4.2.4. [RISC-V RV32I specification](https://docs.riscv.org/reference/isa/v20260120/unpriv/rv32.html) · [JLS 21, chapter 4](https://docs.oracle.com/javase/specs/jls/se21/html/jls-4.html)
 
 ---
 
@@ -52,8 +83,8 @@ Bits & Numbers → Machine Code → CPU → Memory → OS Abstractions → Concu
 | System concept | Why it bites you |
 |----------------|-----------------|
 | Integer overflow | Silent data corruption; silent security bugs |
-| Float imprecision | `0.1 + 0.2 ≠ 0.3` in every language |
-| Cache misses | Same algorithm, 50× slower for poor memory access pattern |
+| Binary floating-point rounding | Under IEEE 754 binary64 round-to-nearest, the sum of the stored values for `0.1` and `0.2` differs from the stored `0.3`. Decimal arithmetic can represent these three values exactly. |
+| Cache misses | Different access orders can change locality and execution time. |
 | Virtual memory | Stack overflow, null pointer dereference, OOM kills |
 | Race conditions | Non-deterministic bugs that vanish under debugger |
 | Process isolation | Why your crashed service doesn't crash the kernel |

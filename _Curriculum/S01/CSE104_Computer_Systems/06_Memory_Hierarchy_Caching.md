@@ -6,9 +6,7 @@
 
 ## The Biggest Performance Problem in Modern Computing
 
-Your CPU runs at 3.5 GHz — it can execute billions of operations per second. But DRAM (main memory) takes ~100 nanoseconds to respond to a request. At 3.5 GHz, 100ns = **350 CPU cycles** wasted waiting for data.
-
-The CPU is 350× faster than main memory. If your program accesses random memory locations, it spends nearly all its time waiting for data, not computing.
+At an illustrative clock rate of 3.5 GHz, a 100 ns memory response spans about 350 clock cycles. A chain of dependent loads can spend much of that interval waiting, since each next address depends on the previous result. Actual latency depends on where the access is served and what other requests are pending. Independent instructions and independent memory requests can overlap part of the wait.
 
 **The solution:** A hierarchy of progressively smaller, faster, more expensive memories, so that frequently used data stays close to the CPU.
 
@@ -39,7 +37,7 @@ Speed (fast → slow):   Register > L1 > L2 > L3 > DRAM > SSD > HDD
 | NVMe SSD | ~50,000 cycles | 256 GB - 4 TB |
 | SATA SSD | ~100,000 cycles | same |
 
-The ~70× gap between L3 cache and DRAM is what dominates performance for data-intensive programs.
+Using the illustrative table, a DRAM access takes about five to seven and a half times the L3 hit latency. Whether that gap dominates the programme depends on its hit rates, dependency chains and overlap.
 
 ---
 
@@ -47,7 +45,7 @@ The ~70× gap between L3 cache and DRAM is what dominates performance for data-i
 
 A cache is a small, fast memory that stores **copies** of recently accessed main memory blocks.
 
-**Cache line:** The unit of transfer between cache and DRAM. Typically **64 bytes** (8 × 8-byte words). When you access one byte, the entire 64-byte cache line containing it is fetched.
+**Cache line.** A line contains a block of consecutive addresses and metadata. On a load miss, a cache with a fill policy allocates a line for the addressed block and obtains the data from the next level that can supply it. The examples here use 64-byte lines.
 
 **Why 64 bytes?** Because accessing adjacent memory is nearly free (it's already in the cache line). This exploits **spatial locality** — the tendency for programs to access nearby memory locations.
 
@@ -55,10 +53,11 @@ A cache is a small, fast memory that stores **copies** of recently accessed main
 
 **Cache hit:** The data you need is in the cache. Served at cache speed (4-40 cycles depending on level).
 
-**Cache miss:** The data is NOT in cache. Must fetch from the next level (DRAM or lower cache). Stalls the CPU for hundreds of cycles.
+**Cache miss.** This cache does not hold a valid line for the block. The next memory level can supply the line if it has it. The missed instruction and its dependents can wait while other work proceeds, subject to hardware resources.
 
 ```
-Access pattern: arr[0], arr[1], arr[2], ..., arr[7]  (8 ints = 32 bytes < 64 bytes)
+Access pattern: arr[0], arr[1], arr[2], ..., arr[16]
+Assume aligned four-byte ints, cold cache, and no prefetch or interference.
 
 On first access (arr[0]): MISS. Fetches 64-byte cache line containing arr[0]..arr[15].
 On arr[1]: HIT (already in cache line!).
@@ -67,7 +66,8 @@ On arr[2]: HIT.
 On arr[15]: HIT.
 On arr[16]: Miss again (new cache line).
 
-Result: 1 miss per 16 integers = 1/16 miss rate. Excellent!
+The first complete line costs one miss for 16 accesses. The 17-access trace
+also opens a second line, so its observed miss rate is 2/17.
 ```
 
 ---
@@ -110,9 +110,7 @@ for (int j = 0; j < 1000; j++) {
 }
 ```
 
-**Performance difference:** 5-50× on large matrices. The column-major version has nearly 100% L1 cache miss rate.
-
-Why? Each row is 1000 × 4 = 4000 bytes = 62.5 cache lines. The column-major access jumps 4000 bytes between accesses, missing the cache every time. The row-major access hits 16 elements per cache line.
+With four-byte elements, the inner loop across a row advances by four bytes. Down a column, it advances by 4,000 bytes. A successive row in that column lies in another line, but the next column can reuse a previously filled line if it is still resident. The hit count depends on alignment, set placement, capacity, replacement and prefetching. Use the [worked cache model](lectures/L04_Pipeline_And_Cache_Traces.md) to see one case where the traversals have identical miss counts and another where they differ.
 
 ### Linked List vs Array Traversal
 
@@ -208,6 +206,7 @@ In Java, the JIT compiler sometimes generates prefetch instructions automaticall
 > - Number of sets: 32 KB / (8 ways × 64 bytes) = 64 sets
 >
 > A program processes a 2D array `int A[256][256]` (256 × 256 × 4 = 262,144 bytes = 256 KB).
+> Assume a 64-byte-aligned array, a cold cache, index = block number modulo 64, true LRU within each set and a fill on each load miss. Count only these array accesses. Ignore prefetching.
 >
 > **Q1:** How many cache lines does the entire array occupy?
 >
@@ -259,29 +258,18 @@ Only 1 miss per 16 accesses — excellent. HW prefetcher handles this well.
 
 Q4: Column-major traversal — cache misses
 
-One column = 256 ints, one from each row.
-Between consecutive column elements: stride = 256 ints × 4 bytes = 1,024 bytes.
-1,024 bytes >> 64 bytes (cache line size) → EVERY access is a separate cache line.
+One row spans 1,024 bytes, so consecutive accesses down a column have
+block numbers 16 apart. Modulo 64, their indices cycle through four sets.
+Each set must serve 64 distinct row lines, but has eight ways.
 
-Does any cache line stay "warm" between accesses? No — 256 accesses to different
-cache lines happen between column[0] and column[1] in the next column.
-(256 rows × 4 bytes per row step = 1,024 byte stride between same-column elements.)
+On a later column within the same 16-element group, the reuse of a line in
+one set arrives after 63 other distinct blocks mapped to that set. True LRU
+has evicted it. The trace therefore gives 256 misses per column and 65,536
+misses overall. A fully associative 512-line cache could keep the 256
+active row lines of each column group, giving 4,096 misses instead.
 
-Actually: accessing A[0][0], A[1][0], A[2][0], ... A[255][0]:
-  Each A[i][0] is on a different cache line (1,024-byte stride >> 64 bytes).
-  The L1 cache can hold 32 KB / 64 = 512 cache lines.
-  But 256 different rows need 256 different cache lines.
-  Each accesses load A[i][*] cache line, then the next row loads a DIFFERENT line.
-  Previous lines may be evicted.
-
-For small caches: every access is a miss. Miss rate → nearly 100%.
-
-Misses per column: 256 (one per access).
-Total misses: 256 × 256 = 65,536 (every access is a miss!)
-Miss rate: 65,536 / 65,536 = 100%
-
-Time ratio (approximate): row-major is 16× faster than column-major.
-(Each column-major access must wait 200 cycles; row-major waits 200 cycles every 16.)
+The 16× ratio describes miss counts in the stated set-associative model.
+Compute elapsed time separately using a timing model or a measurement.
 
 ──────────────────────────────────────────────────────
 
@@ -313,16 +301,16 @@ TILING (loop blocking) approach:
     B[jj..jj+31][ii..ii+31] fits in cache (4 KB)
     Total: 8 KB < 32 KB L1 ✓
 
-  Cache misses for each block:
-    A block: 32 rows × 2 cache lines per row (32×4/64 = 2) = 64 misses
-    B block: similar = 64 misses
-    Total per block: ~128 misses
+  Distinct lines per tile, assuming both arrays aligned:
+    A tile: 32 rows × 2 cache lines per row = 64 distinct lines
+    B tile: 32 rows × 2 cache lines per row = 64 distinct lines
+    With write allocation and no eviction before reuse, that is about 128 fills.
 
   Number of blocks: (256/32)² = 64 blocks
-  Total misses: 64 × 128 = 8,192
-
-  Compare to naive column-major read: 65,536 misses
-  Improvement: 8× fewer misses!
+  Estimated fills under those extra assumptions: 64 × 128 = 8,192.
+  Check set mapping as well as capacity. The source and destination tiles
+  can compete for the same sets, and store policies change the traffic.
+  Compare algorithms with the same counted operations, including stores.
 
   CACHE-OBLIVIOUS approach (Frigo et al.):
   Recursively split the matrix in half until sub-problems fit in cache automatically.
