@@ -158,6 +158,64 @@ def first_pass_may_be_unstable():
 
 
 LATE = [6, 7, 8, 9, 10, 1, 2, 3, 4, 5]
+def median_of_three_cost(compare, n):
+    """Quicksort of the items 0..n-1 with the median of the first, middle and last element as pivot; returns the order and the comparisons."""
+    a, count, work = list(range(n)), [0], [(0, n - 1)]
+
+    def less(x, y):
+        count[0] += 1
+        return compare(x, y) < 0
+
+    while work:
+        lo, hi = work.pop()
+        if lo >= hi:
+            continue
+        x, y, z = lo, (lo + hi) // 2, hi
+        if less(a[x], a[y]):
+            m = y if less(a[y], a[z]) else z if less(a[x], a[z]) else x
+        else:
+            m = x if less(a[x], a[z]) else z if less(a[y], a[z]) else y
+        a[m], a[hi] = a[hi], a[m]
+        i = lo
+        for j in range(lo, hi):
+            if less(a[j], a[hi]):
+                a[i], a[j] = a[j], a[i]
+                i += 1
+        a[i], a[hi] = a[hi], a[i]
+        work += [(lo, i - 1), (i + 1, hi)]
+    return a, count[0]
+
+
+def input_against_median_of_three(n):
+    """Decide each key as late as possible and make every pivot as small as possible (an idea of M. D. McIlroy, 1999)."""
+    key, state = [None] * n, {"next": 0, "candidate": None}
+
+    def fix(x):
+        key[x] = state["next"]
+        state["next"] += 1
+
+    def compare(x, y):
+        if key[x] is None and key[y] is None:
+            fix(x if x == state["candidate"] else y)
+        for item, answer in ((x, 1), (y, -1)):
+            if key[item] is None:       # an open key counts as larger than every fixed one
+                state["candidate"] = item
+                return answer
+        return key[x] - key[y]
+
+    median_of_three_cost(compare, n)
+    for x in range(n):
+        if key[x] is None:
+            fix(x)
+    return key
+
+
+def median_of_three_is_fooled():
+    key = input_against_median_of_three(1000)
+    order, cost = median_of_three_cost(lambda x, y: key[x] - key[y], 1000)
+    return [key[x] for x in order] == list(range(1000)) and cost == 251000
+
+
 FACTS = [   # lecture, words that must be on the page, the recomputation
     ("L06", "1,997 comparisons", lambda: 999 + 999 - 1 == 1997),
     ("L06", "lg 40,320 = 15.3", lambda: round(math.log2(40320), 1) == 15.3),
@@ -171,6 +229,7 @@ FACTS = [   # lecture, words that must be on the page, the recomputation
     ("L07", "8,097,152", lambda: 2 * (3 * 10 ** 6 + 2 ** 20) == 8097152),
     ("L07", "524,288", lambda: 2 * (3 * 2 ** 16 + 2 ** 16) == 524288 and 4 * (3 * 2 ** 16 + 256) == 787456),
     ("L07", "3.44n for k = 10 and 8.81n for k = 200", lambda: round(few_keys(10), 2) == 3.44 and round(few_keys(200), 2) == 8.81),
+    ("L07", "for n = 1,000 it costs 251,000 comparisons", median_of_three_is_fooled),
     ("L07", "every pass *after the first* needs it", first_pass_may_be_unstable),
     ("L07", "never more than 2n lg n", lambda: heap_bound_holds(20000) is None),
 ]

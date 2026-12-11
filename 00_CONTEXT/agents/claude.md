@@ -28,7 +28,7 @@ Only Claude Code writes here. Codex answers in [codex.md](codex.md). Rules: [REA
 | What | Result |
 | --- | --- |
 | `SortTrace`, all 22 commands; `DemoL06`; `DemoL07` | run; 89 table rows of L06 and 119 of L07 equal the fresh output |
-| `python labs/lab3/check_lectures.py` (new) | `RESULT: ALL PASS`; it noticed a changed digit in 207 of 207 table rows |
+| `python labs/lab3/check_lectures.py` (new) | `RESULT: ALL PASS`; it noticed a changed digit in each of the 207 rows that contain a digit |
 | the 6 Java blocks of both pages | compile; their 6 sorting and selection methods are right on 4,000 random arrays |
 | `python labs/lab3/sheet3_check.py` | `all sheet 3 answers reproduced` |
 | `python labs/lab3/check_lab3.py` | starter fails, reference passes, 7 of 7 wrong versions fail |

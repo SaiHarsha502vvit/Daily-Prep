@@ -110,7 +110,7 @@ Implement `quickSelect(Item[] a, int k, CountingComparator c, Random rnd)`: retu
 python check_lab3.py Lab3Student.java ; echo "exit=$?"
 ```
 
-**What it checks.** It compiles your file together with the provided classes in a temporary folder, runs the harness for each check in a separate JVM under a 30-second timeout (a hang counts as a failure and the remaining checks of that algorithm are skipped, so the grader always ends), and prints one line per check: that no library sort is called; mergeSort correct *and stable* on empty, one-element, all-equal, sorted, reversed, many-duplicate and random input, within n⌈lg n⌉ comparisons, and at least 8,500 comparisons on 1,000 random keys (fewer than one random order in 500 million can be sorted with so few, L06 section 11, so a lower count means you bypassed the counter); quickSort correct on the same seven kinds of input, with the comparison limits of Step 6; quickSelect correct for many ranks, with the limits of Step 7.
+**What it checks.** It compiles your file together with the provided classes in a temporary folder, runs the harness for each check in a separate JVM under a 30-second timeout (a hang counts as a failure and the remaining checks of that algorithm are skipped, so the grader always ends), and prints one line per check: that no library sort is called; mergeSort correct *and stable* on empty, one-element, all-equal, sorted, reversed, many-duplicate and random input, within n⌈lg n⌉ comparisons, and at least 8,500 comparisons on 1,000 distinct keys in random order (fewer than one random order in 500 million can be sorted with so few, L06 section 11, so a lower count means you bypassed the counter); quickSort correct on the same seven kinds of input, with the comparison limits of Step 6; quickSelect correct for many ranks, with the limits of Step 7.
 
 **Expected when done** (the numbers after the last colon of some lines depend on your pivot choices and will differ; the `[PASS]` lines and the last line must not):
 
@@ -271,7 +271,7 @@ Why it is correct. **Merge sort:** `sort(a, aux, lo, hi)` sorts the half-open ra
 ## Questions to answer in your lab notes
 
 1. In Step 3, the all-equal column was as bad as the sorted column for quicksort with the last element as pivot. Why? What does the three-way partition do differently on all-equal input?
-2. The grader demands at least 8,500 comparisons from merge sort on 1,000 *random* keys. A correct insertion sort makes only 999 on *sorted* keys. Why is the demand fair for random keys, why would it be wrong for sorted ones, and what would a count of 0 tell you?
+2. The grader demands at least 8,500 comparisons from merge sort on 1,000 distinct keys in *random* order. A correct insertion sort makes only 999 on *sorted* keys. Why is the demand fair for random keys, why would it be wrong for sorted ones, and what would a count of 0 tell you?
 3. The reference quickselect averaged about 2.7n comparisons on random input, while the bound proved in L07 is 8n. Where does the proof lose that factor?
 4. Why does the stability check need the `id` field, and why would a test on plain `int` arrays never catch the `<` against `<=` bug?
 
