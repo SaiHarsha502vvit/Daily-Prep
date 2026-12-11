@@ -22,6 +22,7 @@ SKIP_DIRS = {"node_modules", ".git", ".kimchi", ".claude", "dist", "__pycache__"
 CSE_TO_PROGRAMME = {
     "CSE101": "B1-DISC", "CSE102": "B1-PROG", "CSE103": "B2-LA", "CSE104": "B1-ARCH",
     "CSE201": "B2-ADS", "CSE202": "B2-ADS", "CSE203": "B4-PROB", "CSE204": "B2-ARCHLAB", "CSE205": "B2-SE",
+    "CSE206": "B2-FPV",
     "CSE301": "B5-ELEC-OOD", "CSE302": "B3-DB", "CSE303": "B4-TCS", "CSE304": "B5-NUM",
     "CSE401": "B3-OS", "CSE402": "B4-NET", "CSE403": "B3-SEC", "CSE404": "B5-ELEC-IR",
     "CSE501": "TRK-FRONTEND", "CSE502": "TRK-FRONTEND", "CSE503": "TRK-FRONTEND", "CSE504": "TRK-FRONTEND",

@@ -11,6 +11,8 @@ path,course,role,confidence,note
 00_CONTEXT/README.md,META,index,high,folder index
 00_CONTEXT/REPO_MAP.md,META,meta,high,
 00_CONTEXT/UPDATE_PROTOCOL.md,META,meta,high,
+00_CONTEXT/agents/README.md,META,index,high,folder index
+00_CONTEXT/agents/claude.md,META,meta,high,
 00_CONTEXT/agents/codex.md,META,meta,high,
 00_CURRICULUM/AUDIT_REPORT.md,META,meta,medium,
 00_CURRICULUM/CURRICULUM_OVERVIEW.md,META,meta,medium,
@@ -1343,6 +1345,18 @@ _Curriculum/S01/CSE101_Discrete_Mathematics/10_Recurrence_Relations.md,B1-DISC,l
 _Curriculum/S01/CSE101_Discrete_Mathematics/11_Graph_Theory_Foundations.md,B1-DISC,lecture,high,course folder CSE101
 _Curriculum/S01/CSE101_Discrete_Mathematics/12_Boolean_Algebra_Circuits.md,B1-DISC,lecture,high,course folder CSE101
 _Curriculum/S01/CSE101_Discrete_Mathematics/README.md,B1-DISC,index,high,folder index
+_Curriculum/S01/CSE101_Discrete_Mathematics/exam/final_exam.md,B1-DISC,exercise,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/exercises/SHEET1_Logic_And_Quantifiers.md,B1-DISC,exercise,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/exercises/SHEET2_Proof_And_Induction.md,B1-DISC,exercise,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/exercises/SHEET3_Sets_Relations_Functions.md,B1-DISC,exercise,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/exercises/SHEET4_Counting_Pigeonhole_Recurrences.md,B1-DISC,exercise,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/exercises/SHEET5_Graphs_And_Boolean_Algebra.md,B1-DISC,exercise,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/labs/LAB1_Truth_Tables_And_Quantifiers.md,B1-DISC,lab,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/labs/LAB2_Proof_Or_Finite_Check.md,B1-DISC,lab,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/labs/LAB3_Relations_And_Functions.md,B1-DISC,lab,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/labs/LAB4_Counting_Pigeonhole_Recurrences.md,B1-DISC,lab,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/labs/LAB5_Graphs_And_Boolean_Functions.md,B1-DISC,lab,high,course folder CSE101
+_Curriculum/S01/CSE101_Discrete_Mathematics/portfolio/README.md,B1-DISC,index,high,folder index
 _Curriculum/S01/CSE102_Programming_Fundamentals/README.md,B1-PROG,index,high,folder index
 _Curriculum/S01/CSE102_Programming_Fundamentals/exam/EXAM.md,B1-PROG,exercise,high,course folder CSE102
 _Curriculum/S01/CSE102_Programming_Fundamentals/exercises/SHEET1_Values_And_Expressions.md,B1-PROG,exercise,high,course folder CSE102
@@ -1481,6 +1495,21 @@ _Curriculum/S02/CSE205_Software_Engineering/lectures/L04_Git_And_Review_Evidence
 _Curriculum/S02/CSE205_Software_Engineering/lectures/L05_Build_Release_And_Recovery.md,B2-SE,lecture,high,course folder CSE205
 _Curriculum/S02/CSE205_Software_Engineering/project/PROJECT_Release_A_Compatible_Change.md,B2-SE,project,high,course folder CSE205
 _Curriculum/S02/CSE205_Software_Engineering/project/RUBRIC.md,B2-SE,project,high,course folder CSE205
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/README.md,B2-FPV,index,high,folder index
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/exam/EXAM.md,B2-FPV,exercise,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/exercises/SHEET1_Functions_Trees_And_Folds.md,B2-FPV,exercise,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/exercises/SHEET2_Invariants_And_Composition.md,B2-FPV,exercise,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/labs/LAB1_Check_A_Pure_Transition.md,B2-FPV,lab,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/labs/LAB2_Check_A_Recursive_Transformation.md,B2-FPV,lab,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/labs/LAB3_Prove_A_Fold_Law.md,B2-FPV,lab,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/labs/LAB4_Check_A_Loop_Invariant.md,B2-FPV,lab,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/labs/LAB5_Check_An_Untyped_Boundary.md,B2-FPV,lab,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/lectures/L01_Pure_Transitions.md,B2-FPV,lecture,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/lectures/L02_Recursion_And_Structural_Induction.md,B2-FPV,lecture,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/lectures/L03_Generic_Folds_And_Laws.md,B2-FPV,lecture,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/lectures/L04_Prove_A_Search_Loop.md,B2-FPV,lecture,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/lectures/L05_Verify_A_Module_Boundary.md,B2-FPV,lecture,high,course folder CSE206
+_Curriculum/S02/CSE206_Functional_Programming_And_Verification/project/PROJECT_Verify_A_Booking_Batch.md,B2-FPV,project,high,course folder CSE206
 _Curriculum/S02/README.md,META,index,high,folder index
 _Curriculum/S03/CSE301_OOP_And_Design_Patterns/README.md,B5-ELEC-OOD,index,high,folder index
 _Curriculum/S03/CSE302_Databases_And_SQL/README.md,B3-DB,index,high,folder index
@@ -1677,6 +1706,7 @@ _Curriculum/S08/CSE803_Ethics_And_Professional_Practice/06_Capstone_Ethical_Risk
 _Curriculum/S08/CSE803_Ethics_And_Professional_Practice/README.md,B-SOFTSKILLS,index,high,folder index
 _Curriculum/S08/CSE804_Career_Mastery_And_Interview_Readiness/README.md,PRACTICE-INTERVIEW,index,high,folder index
 _Curriculum/S08/README.md,META,index,high,folder index
+_Curriculum/TEMPLATES/LEARNING_DOC_STANDARD.md,META,meta,high,curriculum infrastructure
 _Curriculum/TEMPLATES/assignment_template.md,META,meta,high,curriculum infrastructure
 _Curriculum/TEMPLATES/course_authoring_guide.md,META,meta,high,curriculum infrastructure
 _Curriculum/TEMPLATES/lab_template.md,META,meta,high,curriculum infrastructure

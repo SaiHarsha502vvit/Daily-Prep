@@ -50,7 +50,7 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | B1-PROG | Introduction to Informatics and Programming | TUM CIT123001 Einführung in die Informatik und das Programmieren (12) | [CSE102](S01/CSE102_Programming_Fundamentals/README.md): seven Java lessons and graded labs, two worked exercise sheets, a command-line project and final exam | ✅ Meets standard (2026-12-11) |
 | B1-ARCH | Introduction to Computer Architecture | TUM IN0004 Einführung in die Rechnerarchitektur (8) | [CSE104](S01/CSE104_Computer_Systems/README.md), five verified lessons and labs, two worked homework sheets, a processor-trace project and final exam | ✅ Meets standard (2026-12-11) |
-| B1-DISC | Discrete Structures | TUM IN0015 Diskrete Strukturen (8) | [CSE101 Discrete Mathematics](S01/CSE101_Discrete_Mathematics/README.md), chapter review and lab work assigned to Claude Code | 🔨 In rebuild |
+| B1-DISC | Discrete Structures | TUM IN0015 Diskrete Strukturen (8) | [CSE101 Discrete Mathematics](S01/CSE101_Discrete_Mathematics/README.md), 12 corrected chapters, five graded labs, worked homework, a proof portfolio and an exam | ✅ Meets D016 (2026-12-11) |
 
 ### B2 — second semester
 
@@ -58,7 +58,7 @@ flowchart TD
 | --- | --- | --- | --- | --- |
 | B2-SE | Introduction to Software Engineering | TUM IN0006 Einführung in die Softwaretechnik (6) | [CSE205](S02/CSE205_Software_Engineering/README.md): five lessons and labs, two worked sheets, a compatible release project and a final exam | ✅ Meets standard (2026-12-11) |
 | B2-ADS | Algorithms and Data Structures | TUM IN0007 Grundlagen: Algorithmen und Datenstrukturen (6) | [Course page](S02/CSE201_Data_Structures/README.md) (CSE201 and CSE202 merged): 13 lectures, 7 Java labs with graders, 7 sheets, project, exam; builds on `02_Data_Structures`, `03_Algorithms`, `14_Mental_Models`; practice in `05_Problem_Solving`, `04_Patterns_Templates` | ✅ |
-| B2-FPV | Functional Programming and Verification | TUM IN0003 Funktionale Programmierung und Verifikation (5) | No course. Partial: functional style in `07_Modern_Java` (Ch06) | ⬜ Gap |
+| B2-FPV | Functional Programming and Verification | TUM IN0003 Funktionale Programmierung und Verifikation (5) | [CSE206](S02/CSE206_Functional_Programming_And_Verification/README.md), five checked labs, two worked sheets, a verification project and 120-minute exam | ✅ Meets standard, independently reviewed (2026-12-12) |
 | B2-LA | Linear Algebra | TUM MA0901 Lineare Algebra für Informatik (8) | [CSE103 Linear Algebra](S01/CSE103_Linear_Algebra/README.md), 14 chapters | 🟨 Chapters exist |
 | B2-ARCHLAB | Computer Architecture Lab | TUM IN0005 Grundlagenpraktikum: Rechnerarchitektur (5) | [CSE204 Computer Architecture](S02/CSE204_Computer_Architecture/README.md), 10 chapters; the lab component is missing | 🟨 Chapters exist |
 

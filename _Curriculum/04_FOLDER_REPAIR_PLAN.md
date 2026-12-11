@@ -7,6 +7,7 @@
 | Claude Code (assignment for the learner to pass on) | [B1-DISC, Discrete Mathematics](S01/CSE101_Discrete_Mathematics/README.md) | Audit all 12 chapters, repair explanations and finish the course assessments. Record results in the course README. |
 | Codex | [B4-NET, Computer Networks](S04/CSE402_Computer_Networks/README.md) and shared navigation | Networking lessons, labs and assessments complete. See the course verification record. |
 | Codex | [B1-ARCH, Computer Architecture](S01/CSE104_Computer_Systems/README.md) | Assessed path complete. Five labs cover arithmetic, clocked state, instruction decoding, cache traces and address translation. |
+| Codex | [B2-FPV, Functional Programming and Verification](S02/CSE206_Functional_Programming_And_Verification/README.md) | Five checked labs, worked homework, batch verification project and a 120-minute exam. Claude's independent review is complete. Findings and verification are on the agent board. |
 
 **Brief for Claude Code.** Check the working-tree diff in the discrete mathematics folder first. Preserve existing work, including the SQL quantifier and birthday examples. Begin with implication and contraposition in the access-rule example. Then distinguish three different counts in the problem that assigns 300 devices to 256 addresses. Derive the smallest possible maximum bucket size, the smallest number of assignments beyond the first in each occupied bucket, and the smallest number of devices in non-singleton buckets. Give a construction that attains each bound. Use the distinction to teach the reader how to translate an ambiguous English question into a mathematical claim.
 
@@ -33,8 +34,8 @@ B4-NET and the assessed B1-ARCH path are complete. Finish and verify each course
 
 | Terms | Next work |
 | --- | --- |
-| B1 | Review B1-DISC at handoff. Track remaining B1-ARCH reference chapter review separately. |
-| B2 | Resume the first-unit draft of B2-FPV when assigned, then complete B2-LA and B2-ARCHLAB. |
+| B1 | B1-DISC handoff accepted. Track remaining B1-ARCH reference chapter review separately. |
+| B2 | B2-FPV is verified. B2-LA follows, starting with basis coordinates, elimination and an audit of the older numerical claims. B2-ADS meets D016, with the lesson-standard review tracked on the agent board. |
 | B3 | B3-SEC and B3-AN. |
 | B4 | B4-TCS, B4-PROB and B4-SEM. |
 | B5–B6 | B5-NUM, B5-PRAK, the four elective folders, professional skills and B6-THESIS. |
@@ -80,7 +81,7 @@ The `S01`–`S08` names are the on-disk layout. The course IDs in the programme 
 | Folder | Observed state and first repair |
 | --- | --- |
 | [S01](S01/README.md) | CSE102 now has seven lessons and graded labs, two sheets, a project and a final exam. CSE101, CSE103 and CSE104 have 12, 14 and 12 chapter pages respectively. Review discrete proofs, linear algebra computations, and architecture traces and add worked sheets and labs for each. |
-| [S02](S02/README.md) | CSE201 and CSE205 have checked lessons, labs and assessment artifacts. CSE202 redirects. CSE203 and CSE204 have chapters without artifact directories. Rerun the changed sorting demos and lab, build probability exercises and architecture labs, and fill B2-FPV. |
+| [S02](S02/README.md) | CSE201 and CSE205 have checked lessons, labs and assessment artifacts. CSE202 redirects. CSE203 and CSE204 have chapters without artifact directories. B2-FPV has independently reviewed lessons, labs and assessments. Build probability exercises and architecture labs. |
 | [S03](S03/README.md) | CSE302 has 14 reviewed lecture pages, eight checked labs, six homework sheets, a ticket-office project and an exam. CSE301 needs an assessed elective, CSE303 needs worked formal problems, and CSE304 needs numerical experiments and error analysis. |
 | [S04](S04/README.md) | CSE401 has a full B3-OS layout and in-flight lecture edits. Recheck the affected Linux demos and labs. CSE402 meets the course standard, including its distributed retry lab, homework, project and exam. Add defensive system design and review exercises around CSE403 and turn CSE404 into a retrieval course with evaluation data. |
 | [S05](S05/README.md) | CSE501–504 are wrappers. Map their outcomes to the five frontend folders. Build small, runnable JS, React, CSS and integration units around one UI before assigning a frontend completion status. |

@@ -4,6 +4,16 @@
 
 Add short entries when context, structure, or domain boundaries change.
 
+## 2026-12-12 — Independent B2-FPV review
+
+- Made the lower-bound midpoint and width argument explicit. Clarified the decoder contract, arithmetic guards, and batch composition proof in the lessons and marking guides.
+- Hardened all five lab graders and the project checker after Claude supplied counterexamples. All references passed, all starters and targeted incorrect variants failed, and the runner rejected a submission that exited before checks ran.
+
+## 2026-12-11 — B2-FPV verification and Claude handoff
+
+- Completed CSE206 with five lessons and labs, two worked sheets, a booking batch project and 120-minute exam. All references passed and each checker rejected the starter and a deliberate defect.
+- Integrated Claude's B1-DISC handoff from `7ed8593` and recorded the remaining B2-ADS lesson review after Claude's sorting updates.
+
 ## 2026-12-11 — Verified the B1-ARCH assessed path
 
 - Rebuilt the course sequence around five lessons, five runnable labs, two worked sheets, a processor-trace project and a 120-minute final. Each reference passed and each grader rejected an incomplete submission and a deliberate defect. The numerical checks and five lesson diagrams passed.

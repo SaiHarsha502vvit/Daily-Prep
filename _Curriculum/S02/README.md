@@ -35,6 +35,7 @@
 - [CSE203 — Probability & Statistics](./CSE203_Probability_And_Statistics/)
 - [CSE204 — Computer Architecture](./CSE204_Computer_Architecture/)
 - [CSE205 — Software Engineering](./CSE205_Software_Engineering/README.md)
+- [CSE206 — Functional Programming and Verification](./CSE206_Functional_Programming_And_Verification/README.md)
 
 ## Capstone
 

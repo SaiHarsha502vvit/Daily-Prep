@@ -104,10 +104,10 @@ At most three agents work in parallel, each on separate files; the coordinator v
 | --- | --- | --- | --- |
 | B1-PROG | CSE102 | Seven Java lessons and graded labs, two sheets, a command-line project and final exam | ✅ 2026-12-11 |
 | B1-ARCH | CSE104 | Five lessons and checked labs, worked homework, processor-trace project and exam | ✅ 2026-12-11 |
-| B1-DISC | CSE101 | Chapter review and lab work assigned to Claude Code | 🔨 |
+| B1-DISC | CSE101 | 12 corrected chapters, five graded labs, worked homework, proof portfolio and exam | ✅ 2026-12-11 |
 | B2-SE | CSE205 | Five lessons and checked labs, two worked sheets, compatible release project and final exam | ✅ 2026-12-11 |
 | B2-ADS | CSE201 (CSE202 merged) | 13 lectures, 7 Java labs with graders and mutants, 7 sheets, project, exam | ✅ 2026-12-10 |
-| B2-FPV | — | Gap | ⬜ |
+| B2-FPV | CSE206 | Five lessons and checked labs, two worked sheets, booking batch project and exam | ✅ Reviewed 2026-12-12 |
 | B2-LA | CSE103 | 14 chapters | 🟨 |
 | B2-ARCHLAB | CSE204 | 10 chapters, no lab component | 🟨 |
 | B3-DB | CSE302 | 14 lectures, eight checked labs, six homework sheets, a ticket-office project and a final exam | ✅ 2026-12-11 |
