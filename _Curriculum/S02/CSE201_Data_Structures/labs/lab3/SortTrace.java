@@ -612,7 +612,7 @@ public class SortTrace {
     }
 
     static void twodigit() {
-        int[] start = {21, 11, 22, 12};
+        int[] start = {22, 12, 21, 11};
         head("tens pass", "keys before", "keys after", "correct?");
         int[] u = digitPass(start, 1, true);
         for (int mode = 0; mode < 2; mode++) {

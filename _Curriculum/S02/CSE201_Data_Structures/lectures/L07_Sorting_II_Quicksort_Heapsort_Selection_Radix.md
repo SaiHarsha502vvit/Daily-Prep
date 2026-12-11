@@ -4,13 +4,39 @@
 
 | | |
 | --- | --- |
-| **What you can do afterwards** | (1) run a partition by hand, writing the array after every step of i and j, and state its loop invariant; (2) show with counted comparisons that quicksort with a fixed pivot rule takes n(n−1)/2 comparisons on sorted input, and that a random pivot on the same array does not; (3) derive the expected number of comparisons of randomised quicksort, 2(n+1)H(n) − 4n ≈ 2n ln n, first for n = 3 by listing the cases and then in general, and compare it with measurement; (4) explain why duplicates ruin two-way partitioning and show three-way partitioning on an array with many equal keys; (5) run heap sort with array and tree side by side after each sift; (6) select the k-th smallest element in expected linear time, and describe how median of medians makes it worst-case linear; (7) run counting sort and LSD radix sort digit by digit, say why they are not bound by L06's lower bound, why every pass after the first must be stable, and choose the radix |
+| **Why this matters** | Quicksort is usually the fastest way to sort in memory, and with the wrong pivot rule it becomes quadratic on sorted data, which is exactly what real programs feed it. This lecture shows how to avoid that, how to find a median without sorting, and how to sort integers without comparing them. |
+| **What you can do afterwards** | (1) run a partition by hand, writing the array after every step of i and j, and state its loop invariant; (2) show with counted comparisons that quicksort with a fixed pivot rule takes n(n−1)/2 comparisons on sorted input, and that a random pivot on the same array does not; (3) derive the expected number of comparisons of randomised quicksort, 2(n+1)H(n) − 4n ≈ 2n ln n, first for n = 3 by listing the cases and then in general, and compare it with measurement; (4) explain why duplicates ruin the simple partition of section 1 and show three-way partitioning on an array with many equal keys; (5) run heap sort with array and tree side by side after each sift; (6) select the k-th smallest element in expected linear time, and describe how median of medians makes it worst-case linear; (7) run counting sort and LSD radix sort digit by digit, say why they are not bound by L06's lower bound, why every pass after the first must be stable, and choose how many bits to take per pass |
 | **You need** | L06 (comparison counting, merge sort, stability, the lower bound); L01 (recurrences); L04 (linearity of expectation, indicator variables); L05 (harmonic numbers); B1-DISC (counting, probability of equally likely cases) |
 | **Reading** | algs4 §2.3 *Quicksort* and §2.5 *Sorting Applications*; ODS Ch 11 *Sorting Algorithms* |
-| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–7 (quicksort), Part 2 is sections 8–11 (heap sort and selection), Part 3 is sections 12–18 (counting and radix sort, choosing, summary) |
+| **Time and route** | About 4.5 hours in three sittings of 90 minutes: Part 1 is sections 1–7 (quicksort), Part 2 is sections 8–11 (heap sort and selection), Part 3 is sections 12–18 (counting and radix sort, choosing, summary). Core path: sections 1 to 4, 6, 8, 10, 13 and 14. Deep dives: sections 5, 7, 9, 11 and 15. Practice: seven challenges, the self-test, then [Lab 3](../labs/LAB3_Sorting_And_Selection.md) and Sheet 3, exercises 3, 4, 6 and 8 to 10. |
 | **Verified on** | Windows 11 Home (10.0.26200), JDK 1.8.0_211 (`javac`/`java` from Git Bash), Python 3.13.14. Every table of counts and every trace is printed by [`SortTrace.java`](../labs/lab3/SortTrace.java) or [`DemoL07.java`](../labs/lab3/DemoL07.java) in [`../labs/lab3/`](../labs/lab3/). Compile once with `javac -d out *.java` from that folder, then run for example `java -cp out SortTrace partition`; the command is named in each section. The programs use fixed seeds and count comparisons or array operations, never time. [`check_lectures.py`](../labs/lab3/check_lectures.py) compares the tables on this page with a fresh run, recomputes the numbers of the challenges and tests the Java code. Nothing checks the proofs but a reader. |
 
-**The whole lecture in a few sentences.** Quicksort does its hard work before the recursive calls: it partitions the array around a pivot so that nothing has to be merged afterwards. Its cost depends entirely on how even the split is: a pivot that is always the smallest or largest costs n(n−1)/2 comparisons, a random pivot costs about 1.39 n lg n on average for every input, and equal keys need a three-way partition. Heap sort guarantees n log n in place; quickselect finds the k-th smallest without sorting, in expected linear time, by following only one side of the partition. Finally, counting sort and radix sort do not compare keys at all: they use a key as an array index, which is outside the model of L06, so the lower bound does not apply. Radix sort sorts by one digit after another, and it works because its passes are stable.
+## Before you start
+
+- **Cost means counted comparisons,** as in L06. For n = 1,000 merge sort needs at most 8,977, a quadratic sort 499,500. (Sections 13 to 15 count array operations, because their algorithms compare nothing.) As before, **lg** means log₂ and **ln** the natural logarithm.
+- **Stable** means that records with equal keys keep their input order (L06 section 8).
+- **Expected value.** The average of all outcomes, weighted by their probabilities. If a cost is 3, 2 or 3 with probability 1/3 each, the expected cost is 8/3. Expected values add up, also for events that depend on each other (linearity, L04).
+- **Harmonic number.** H(n) = 1 + 1/2 + 1/3 + … + 1/n. For example H(4) = 25/12 ≈ 2.08. It grows very slowly: H(n) ≈ ln n + 0.58 (L05).
+- **L06's lower bound** holds for algorithms that only compare keys. Part 3 uses that "only".
+
+## The big picture
+
+```mermaid
+flowchart LR
+    P["Partition around a pivot"] -->|"continue on both sides"| Q["Quicksort"]
+    P -->|"continue on one side"| S["Quickselect: the k-th smallest"]
+    Q -->|"pivot always the smallest or the largest"| B["n(n−1)/2 comparisons"]
+    Q -->|"random pivot"| G["about 1.39 n lg n on average"]
+    H["Max-heap in the array"] --> HS["Heap sort: never more than 2n lg n"]
+    K["Use the key as an array index"] --> CS["Counting sort"]
+    CS -->|"one digit after the other"| RS["Radix sort: no comparisons of keys"]
+```
+
+**How to read this diagram.** The three boxes without an incoming arrow are the three ideas of the lecture. Each arrow says what you do with the idea and leads to an algorithm or to its cost. Partitioning gives two algorithms, and the choice of the pivot decides whether the first one is fast or slow.
+
+**Five questions lead through the lecture.** Why can quicksort be so slow, and why does a random pivot help (sections 1 to 5)? What do equal keys change (6, 7)? Is there a guarantee without extra memory (8, 9)? Do you have to sort to find the median (10, 11)? How can a sort be faster than L06 seems to allow (12 to 15)?
+
+**The whole lecture in a few sentences.** Quicksort does its hard work before the recursive calls: it partitions the array around a pivot so that nothing has to be merged afterwards. Its cost depends entirely on how even the split is: a pivot that is always the smallest or largest costs n(n−1)/2 comparisons, a random pivot costs about 1.39 n lg n on average for every input with distinct keys, and equal keys need a three-way partition. Heap sort guarantees n log n in place; quickselect finds the k-th smallest without sorting, in expected linear time, by following only one side of the partition. Finally, counting sort and radix sort do not compare keys at all: they use a key as an array index, which is outside the model of L06, so the lower bound does not apply. Radix sort sorts by one digit after another, and it works because its passes are stable.
 
 ---
 
@@ -115,7 +141,7 @@ The three bad inputs cost **exactly** n(n−1)/2, and doubling n multiplies the 
 
 ## 3. The same sorted array, with a random pivot
 
-**The situation.** Pick the pivot **uniformly at random** from the part being sorted (swap it to the end, then partition as before). Run the same sorted array `1 2 3 4 5 6 7`. `java -cp out SortTrace badpivot`, second table (the random numbers have a fixed seed). The first row shows the array after the random pivot has been swapped to the end:
+**The situation.** Pick the pivot **uniformly at random** from the part being sorted (swap it to the end, then partition as before). Run the same sorted array `1 2 3 4 5 6 7`. `java -cp out SortTrace badpivot`, second table (the random numbers have a fixed seed). Every row shows the part after the random pivot has been swapped to its end:
 
 | depth | part before partitioning | pivot | comparisons | part after: smaller [pivot] larger |
 | --- | --- | --- | --- | --- |
@@ -211,7 +237,7 @@ And on the **sorted** input, n = 10,000, five runs with random pivots: 154,073, 
 2. The last column is only the *leading term*, 2n ln n ≈ 1.39 n lg n. It overestimates by 18% at n = 10,000 because the lower-order term −2.85n is still large (the ratio of measurement to leading term is 0.85 at n = 10,000 and 0.88 at n = 100,000). Use the exact formula for predictions at this size and the leading term for growth rates.
 3. The last line shows what randomness bought: the **same sorted input** that cost 49,995,000 comparisons with the last-element rule (n = 10,000: n(n−1)/2) costs about 150,000, and the five runs differ because the *algorithm* flipped different coins, not because the input changed.
 
-**Two cautions.** The standard deviation is 0.6n to 0.7n in the table (the theory gives 0.648n for large n, stated without proof). So the expectation is not a promise for any single run: one standard deviation is about 3.4% of the mean at n = 10⁵. The probability of anything near quadratic is astronomically small, which is the sense in which randomised quicksort has "no bad inputs". And a three-way partition that compares every element of the part with the pivot (including the pivot itself) makes n comparisons per partition and so runs somewhat higher (section 7).
+**Two cautions.** The standard deviation says how far a single run typically lies from the average. It is 0.6n to 0.7n in the table (the theory gives 0.648n for large n, stated without proof). So the expectation is not a promise for any single run: one standard deviation is about 3.4% of the mean at n = 10⁵. The probability of anything near quadratic is astronomically small, which is the sense in which randomised quicksort has "no bad inputs". And a three-way partition that compares every element of the part with the pivot (including the pivot itself) makes n comparisons per partition and so runs somewhat higher (section 7).
 
 ---
 
@@ -221,7 +247,7 @@ And on the **sorted** input, n = 10,000, five runs with random pivots: 154,073, 
 
 <details><summary>Answer</summary>
 
-On sorted input each partition removes only the pivot, so there are n − 1 = 1,999 partitions of sizes 2,000, 1,999, …, 2, costing 1,999 + 1,998 + … + 1 = **1,999,000** comparisons (the last row of the table in section 2), with all 1,999 partitions nested inside each other. With perfect halving B(n) = n − 1 + B(⌊(n−1)/2⌋) + B(⌈(n−1)/2⌉). For n = 2ᵏ − 1 this is (n + 1) lg(n + 1) − 2n (check n = 7: 24 − 14 = 10 = 6 + 2 + 2). For n = 2,000 the recurrence gives **17,964**, about 111 times less, with only 10 partitions nested. The gap between the two is the difference between a split of 1 : n − 1 and a split of 1 : 1, and the whole analysis of quicksort is the study of how far from the worst split a random pivot lands on average.
+On sorted input each partition removes only the pivot, so there are n − 1 = 1,999 partitions of sizes 2,000, 1,999, …, 2, costing 1,999 + 1,998 + … + 1 = **1,999,000** comparisons (the last row of the table in section 2). All of them are nested inside each other: the first is at depth 0 and the last at depth 1,998. With perfect halving B(n) = n − 1 + B(⌊(n−1)/2⌋) + B(⌈(n−1)/2⌉). For n = 2ᵏ − 1 this is (n + 1) lg(n + 1) − 2n (check n = 7: 24 − 14 = 10 = 6 + 2 + 2). For n = 2,000 the recurrence gives **17,964**, about 111 times less, and the deepest partition is at depth 9. The gap between the two is the difference between a split of 1 : n − 1 and a split of 1 : 1, and the whole analysis of quicksort is the study of how far from the worst split a random pivot lands on average.
 
 </details>
 
@@ -309,7 +335,7 @@ With 10 distinct keys and n = 10,000: Lomuto 5,039,919 comparisons, Hoare 161,91
 - On distinct keys all three are within 25% of each other, with different profiles. Hoare's scheme makes far fewer swaps (31,462 against Lomuto's 84,313, about 37%) at the price of more comparisons in this implementation.
 - The three-way scheme makes more swaps (155,381). In each partition it swaps *every* element that differs from the pivot, and Lomuto swaps only the smaller ones, about half. (Both counts include swaps of a slot with itself.) It also makes one extra comparison per partition (162,035 against 154,444).
 - On duplicates the picture changes completely. **All-equal input costs exactly n = 10,000 comparisons** with the three-way scheme: one partition and done, against 49,995,000 for Lomuto (n(n−1)/2 again). Hoare's scheme is not quadratic there (149,214, of the size of n lg n = 132,877) because it splits equal elements down the middle.
-- With ten distinct keys the three-way scheme needs 29,870 comparisons, about 3n, against Hoare's 161,916, because after a few levels every part consists of a single key and is finished. In general, three-way quicksort with k distinct keys makes O(n log k) comparisons on average. Why: an element takes part in a partition only until its own value is chosen as the pivot, and the pivot values form a tree over the k values. The average depth of such a random tree is about 2 ln k (L09 section 3 derives it). If all k values occur equally often, and more than once, the exact average is n·(2(1 + 1/k)H(k) − 3), which is 3.44n for k = 10 and 8.81n for k = 200.
+- With ten distinct keys the three-way scheme needs 29,870 comparisons in this one run, about 3n, against Hoare's 161,916, because after a few levels every part consists of a single key and is finished. In general, three-way quicksort with k distinct keys makes O(n log k) comparisons on average. Why: an element takes part in a partition only until its own value is chosen as the pivot, and the pivot values form a tree over the k values. The average depth of such a random tree is about 2 ln k (L09 section 3 derives it). If all k values occur equally often, and more than once, the exact average is n·(2(1 + 1/k)H(k) − 3), which is 3.44n for k = 10 and 8.81n for k = 200. (The run above was a lucky one.)
 
 **Libraries.** Java's `Arrays.sort` for `int[]` is a dual-pivot quicksort, and its details differ between JDK releases, so they are not part of this course. The robust general technique is **introsort**: run quicksort, and if the recursion depth exceeds about 2 lg n, switch that part to heap sort (next part), which guarantees O(n log n) in the worst case at a modest constant cost.
 
@@ -393,7 +419,11 @@ The sorted array is `1 2 3 5 7 8`; 16 comparisons were made, against the bound 2
 - **Sort phase** (the rest). The maximum of a heap is at slot 0. Swap it with the last slot of the heap: it is now in its final place (8 in slot 5, then 7 in slot 4, …), and the heap is one slot shorter. The value that came from the end is small and sinks back down.
 - The array ends sorted ascending because the maximum is placed last, then the next largest just before it, and so on.
 
-**Cost, in two phases.** **Building** calls `siftDown` for each of the n/2 nodes that have children. A node at height h sinks at most h levels, and at most ⌈n/2^(h+1)⌉ nodes have height h. Most nodes are near the bottom, so the heights add up to less than n, and the build needs fewer than 2n comparisons: linear, not n log n (L08 section 5 counts it exactly). **Sorting down** performs n − 1 swaps and sifts. A sift in a heap of m slots costs at most 2⌊lg m⌋ comparisons, so all sifts together cost at most 2(⌊lg 1⌋ + … + ⌊lg(n − 1)⌋) ≤ 2 lg n!, which is about 2n lg n − 2.9n (L06 section 11). The 2.9n saved here is more than the 2n of the build, so heap sort makes **never more than 2n lg n** comparisons (recomputed for every n up to 20,000). The repository's [heap sort section](../../../../03_Algorithms/02b_Sorting_Advanced/02_the_idea.md#code) has the same algorithm with a recursive `heapify`; its [step-by-step trace](../../../../03_Algorithms/02b_Sorting_Advanced/02_the_idea.md#visual-trace) was checked by hand and the code was tested against `Arrays.sort` (its comment `SPACE: O(1)` was corrected to mention the O(log n) recursion stack of that version).
+**Cost, in two phases.** *Building* calls `siftDown` for each of the n/2 nodes that have children. A node at height h sinks at most h levels, and at most ⌈n/2^(h+1)⌉ nodes have height h. Most nodes are near the bottom, so the heights add up to less than n, and the build needs fewer than 2n comparisons: linear, not n log n (L08 section 5 counts it exactly).
+
+*Sorting down* performs n − 1 swaps and sifts. A sift in a heap of m slots costs at most 2⌊lg m⌋ comparisons, so all sifts together cost at most 2(⌊lg 1⌋ + … + ⌊lg(n − 1)⌋) ≤ 2 lg (n − 1)!, which is below 2n lg n by about 2.9n (L06 section 11). The build adds back less than 2n. So heap sort makes **never more than 2n lg n** comparisons. (For small n "about" is not a proof, so this bound, build included, was computed for every n from 2 to 20,000.)
+
+The repository's [heap sort section](../../../../03_Algorithms/02b_Sorting_Advanced/02_the_idea.md#code) has the same algorithm with a recursive `heapify`; its [step-by-step trace](../../../../03_Algorithms/02b_Sorting_Advanced/02_the_idea.md#visual-trace) was checked by hand and the code was tested against `Arrays.sort` (its comment `SPACE: O(1)` was corrected to mention the O(log n) recursion stack of that version).
 
 ## 9. Heap sort at scale, and what it costs
 
@@ -441,7 +471,7 @@ static int quickSelect(int[] a, int k) {                // k-th smallest (0-base
 
 The answer is 5, and the sorted array indeed has 5 at slot 4.
 
-**What happened?** Round 1 partitioned all nine elements and threw away the pivot block and the larger part (7, 9, 8). Round 2 worked on six, round 3 on three. Each round asks one question: on which side of the pivot's block is rank k? The work is a *geometric* series of partition costs (9 + 6 + 3 comparisons here) and not a tree in which every level costs n.
+**What happened?** Round 1 partitioned all nine elements and threw away the pivot block and the larger part (7, 9, 8). Round 2 worked on six, round 3 on three. Each round asks one question: on which side of the pivot's block is rank k? The work is one chain of partitions on ever smaller parts (9 + 6 + 3 comparisons here) and not a tree in which every level costs n.
 
 ```mermaid
 flowchart TD
@@ -589,9 +619,9 @@ static int[] countingSort(int[] a, int k) {          // keys in 0..k-1
 | correct output | true |
 | worst case of every comparison sort for n = 1,000,000: at least ⌈lg n!⌉ comparisons | 18,488,885 |
 
-That is 3 operations per element, against 18.5 comparisons per element as a floor for any comparison sort. The catch is k: counting sort is sensible only when the key range is not much larger than n. For arbitrary 31-bit keys the count array would need 2³¹ = 2,147,483,648 entries. The repository's [counting-sort section](../../../../03_Algorithms/02b_Sorting_Advanced/03_non_comparison_sorting_algorithms.md#counting-sort) shows the same method with a worked example (its code was compiled and tested against `Arrays.sort`, including negative numbers).
+That is 3 array operations per element. Any comparison sort needs 18.5 comparisons per element in the worst case. (An array operation and a comparison are not the same unit, but both are cheap steps.) The catch is k: counting sort is sensible only when the key range is not much larger than n. For arbitrary 31-bit keys the count array would need 2³¹ = 2,147,483,648 entries. The repository's [counting-sort section](../../../../03_Algorithms/02b_Sorting_Advanced/03_non_comparison_sorting_algorithms.md#counting-sort) shows the same method with a worked example (its code was compiled and tested against `Arrays.sort`, including negative numbers).
 
-## 14. LSD radix sort: digit by digit, and why every pass must be stable
+## 14. LSD radix sort: digit by digit, and which passes must be stable
 
 **The situation.** Keys with many digits are too wide for one counting sort. Sort them one **digit** at a time, from the **least** significant digit to the most (LSD), with a stable counting sort for each pass.
 
@@ -635,12 +665,12 @@ The program prints `sorted: false`. **Where does it go wrong?** Look at the last
 
 This time the program prints `sorted: true`. The units pass put 90 before 170, but it had no earlier work to protect. The proof below shows why that is no accident.
 
-**The smallest example.** Sort `21 11 22 12` (`java -cp out SortTrace twodigit`). After the stable units pass the order is `21 11 22 12`. The tens pass:
+**The smallest example.** Sort `22 12 21 11` (`java -cp out SortTrace twodigit`). After the stable units pass the order is `21 11 22 12`. The tens pass:
 
 | tens pass | keys before | keys after | correct? |
 | --- | --- | --- | --- |
-| stable | 21 11 22 12 (after the stable units pass of 21 11 22 12) | 11 12 21 22 | yes |
-| not stable | 21 11 22 12 (after the stable units pass of 21 11 22 12) | 12 11 22 21 | no |
+| stable | 21 11 22 12 (after the stable units pass of 22 12 21 11) | 11 12 21 22 | yes |
+| not stable | 21 11 22 12 (after the stable units pass of 22 12 21 11) | 12 11 22 21 | no |
 
 **Why it works: the proof.** *Claim: after pass t the keys are sorted by their last t digits.* By induction on t.
 
@@ -652,7 +682,7 @@ Stability is used only in step 3, so every pass *after the first* needs it. (If 
 
 ## 15. Choosing the radix
 
-**The situation.** Treat each key as b bits and process r bits per pass: each pass is a counting sort with k = 2ʳ buckets, and there are d = ⌈b/r⌉ passes. One pass costs about 3n + 2ʳ operations, so the total is **d(3n + 2ʳ)**. A large r means few passes but a big count array; a small r means a tiny array and many passes. The demo counts operations for n = 1,000,000 random 31-bit keys (`java -cp out DemoL07`, section 6):
+**The situation.** Treat each key as b bits and process r bits per pass: each pass is a counting sort with k = 2ʳ possible digit values (this number is called the **radix**), and there are d = ⌈b/r⌉ passes. One pass costs about 3n + 2ʳ operations, so the total is **d(3n + 2ʳ)**. A large r means few passes but a big count array; a small r means a tiny array and many passes. The demo counts operations for n = 1,000,000 random 31-bit keys (`java -cp out DemoL07`, section 6):
 
 | bits per pass (radix) | passes | array operations | correct |
 | --- | --- | --- | --- |
@@ -664,7 +694,9 @@ Stability is used only in step 3, so every pass *after the first* needs it. (If 
 
 Counting sort directly on 31-bit keys would need a count array of 2³¹ = 2,147,483,648 entries.
 
-**What happened?** The best row is r = 16 with two passes (6.1 million operations, about 6 per element, against the comparison floor of 18.5 per element). **How to find it:** for each number of passes take the smallest r that is enough, and keep the count array not much larger than the data (2ʳ at most about n). Two passes over 31 bits need r ≥ 16. A larger r saves no pass and only makes the count array bigger: r = 20 costs 2·(3·10⁶ + 2²⁰) = 8,097,152. One pass would need r = 31, with more than two thousand million counters. In symbols, radix sort costs O(n · b / lg n) for b-bit keys when r ≈ lg n: **linear in n when b is a constant**. The repository's [radix sort section](../../../../03_Algorithms/02b_Sorting_Advanced/03_non_comparison_sorting_algorithms.md#radix-sort) shows the decimal version; its code, as originally written, failed on negative numbers (a negative digit indexes the count array out of bounds, found by testing and now stated there), so negative keys need a shift by the minimum or separate handling of the sign.
+**What happened?** The best row is r = 16 with two passes (6.1 million operations, about 6 per element, against the comparison floor of 18.5 per element). **How to find it:** for each number of passes take the smallest r that is enough, and keep the count array not much larger than the data (2ʳ at most about n). Two passes over 31 bits need r ≥ 16. A larger r saves no pass and only makes the count array bigger: r = 20 costs 2·(3·10⁶ + 2²⁰) = 8,097,152. One pass would need r = 31, with more than two thousand million counters. In symbols, with r ≈ lg n radix sort costs O(n · ⌈b / lg n⌉) for b-bit keys: **linear in n when b is a constant**.
+
+The repository's [radix sort section](../../../../03_Algorithms/02b_Sorting_Advanced/03_non_comparison_sorting_algorithms.md#radix-sort) shows the decimal version; its code, as originally written, failed on negative numbers (a negative digit indexes the count array out of bounds, found by testing and now stated there), so negative keys need a shift by the minimum or separate handling of the sign.
 
 **Neither algorithm is a universal replacement.** They need keys with a known, bounded structure (small integers, fixed-width integers, fixed-length strings); they use O(n + 2ʳ) auxiliary memory; they cannot sort by an arbitrary comparator; and their advantage over n lg n shrinks as the keys get wider (b/lg n passes against lg n levels of comparison sorting). They are the right tool for a million 32-bit identifiers, or ages, or postcodes, and the wrong one for sorting records by a caller-supplied `Comparator`.
 
@@ -712,24 +744,75 @@ flowchart TD
 
 | Symptom | Cause | How to find it | Fix |
 | --- | --- | --- | --- |
-| Quicksort is fast in tests, quadratic in production | Fixed pivot (first, last or even median of three) on sorted, reversed or organ-pipe data | Count comparisons on sorted, reversed and all-equal inputs, not only on random ones | Random pivot; three-way partition; introsort fallback |
-| Quadratic time on a column with few distinct values | Two-way partition sends all equal keys to one side | Count comparisons on an input with 10 distinct keys | Three-way (or Hoare) partition |
+| Quicksort is fast in tests, quadratic in production | Fixed pivot: the first or last element on sorted or reversed data, or the median of three on data built against it | Count comparisons on sorted, reversed and all-equal inputs, not only on random ones | Random pivot; three-way partition; introsort fallback |
+| Quadratic time on a column with few distinct values | Lomuto's partition sends all equal keys to one side | Count comparisons on an input with 10 distinct keys | Three-way (or Hoare) partition |
 | `StackOverflowError` on large sorted input | Recursion depth n with a bad pivot rule | Print the maximum depth | Recurse into the smaller part and loop on the larger; random pivot |
 | Radix sort returns garbage for negative numbers | A negative digit indexes the count array out of bounds, or the sign bit sorts last | Test with negative keys and `Integer.MIN_VALUE` | Shift keys by the minimum, or flip the sign bit before the top pass |
 | Radix sort output is wrong in the low digits | An unstable pass after the first one (for example, a counting sort that places equal digits in reverse order, section 14) | Sort `21 11 22 12`-style inputs with ties in the low digit | Place elements in input order (or scan backwards with decrementing counters) |
 | Quickselect answer is right but the lab's comparison count is too high | Two `compare` calls per element, or recursing into both sides | Count compare calls per partition: it should be the part's size | Call `compare` once per element and keep the result; continue in one side |
 | Heap sort result unstable, someone relies on order of ties | Heap sort is not stable | Carry original positions in test records | Use merge sort, or sort (key, position) pairs |
 
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "A random pivot makes quicksort safe on every input." | Only if the keys are different. On equal keys the partition of section 1 (Lomuto's) is quadratic whatever the pivot is. Equal keys need the three-way partition. |
+| "The median of three solves the problem of bad pivots." | It repairs sorted input. Other inputs still fool it, because the rule is fixed. |
+| "2n ln n tells you the count." | It is the leading term and 18% too high at n = 10,000. The exact formula is 2(n + 1)H(n) − 4n. |
+| "A heap is a sorted array." | Only parents and children are ordered. `8 7 5 1 3 2` is a max-heap and not sorted. |
+| "Quickselect halves the array in each round." | The pivot is random, so the sizes are too. On average they shrink fast enough for a linear total. |
+| "Radix sort breaks L06's theorem." | The theorem is about algorithms that only compare. Radix sort never compares two keys. |
+| "Every radix pass must be stable, or the numbers come out wrong." | The first pass has no earlier work to protect. All passes after it must be stable. |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Pivot** | the element around which a part of the array is divided |
+| **Partition** | rearrange a part so that the smaller elements stand left of the pivot and the others right of it |
+| **Three-way partition** | the same with a third block in the middle for all keys equal to the pivot |
+| **Randomised algorithm** | an algorithm that makes random choices; its expected cost is an average over these choices, not over inputs |
+| **Rank** | the position of an element in the sorted order, here counted from 0 |
+| **Quickselect** | partition, then continue only on the side that contains the wanted rank |
+| **Median of medians** | a pivot rule that guarantees a constant fraction of the elements on each side |
+| **Max-heap** | a tree stored level by level in an array, in which no child is larger than its parent |
+| **Sift down** | let a value sink below its larger child until the heap order holds |
+| **Counting sort** | count the keys, compute the first slot of each value, place the keys |
+| **LSD radix sort** | a stable counting sort for each digit, the least significant digit first |
+| **Introsort** | quicksort that switches to heap sort when the recursion gets too deep |
+
 ## 18. The lecture on one page
 
 - **Quicksort** partitions around a pivot and recurses on both sides, in place; one partition of m elements costs m − 1 comparisons. With the last element as pivot it makes exactly n(n−1)/2 comparisons on sorted, reversed or all-equal input (21 for n = 7; 499,500 for n = 1,000).
 - **Random pivots** remove the bad inputs. A pair zᵢ, zⱼ is compared with probability 2/(j − i + 1) (checked for n = 3 and n = 4), so the expected number of comparisons is 2(n+1)H(n) − 4n ≈ 2n ln n ≈ 1.39 n lg n (155,772 measured at n = 10,000).
-- **Duplicates** make two-way partitioning quadratic; **three-way partitioning** finishes a block of equal keys in one pass (all-equal input costs n comparisons) and is the scheme the lab asks for.
+- **Duplicates** make Lomuto's partition quadratic; **three-way partitioning** finishes a block of equal keys in one pass (all-equal input costs n comparisons) and is the scheme the lab asks for.
 - **Heap sort** never makes more than 2n lg n comparisons and works in place (build the heap in O(n), then n − 1 sifts). It is not stable, and it makes more comparisons than quicksort or merge sort.
 - **Quickselect** finds the k-th smallest in expected O(n) (proved ≤ 8n, measured 3.3n for the median) by following one side only; **median of medians** makes it worst-case linear (about 8n measured).
 - **Counting sort** (O(n + k)) and **LSD radix sort** (O(d(n + 2ʳ))) beat n lg n by using keys as indices, not comparisons. Every radix pass after the first must be stable, because it has to protect the order that the earlier passes made. Take the smallest digit width for the number of passes, with 2ʳ at most about n.
 
-**Can you explain it?** Close the page and tell somebody, or the wall: (1) partition `4 7 2 6 3` around its last element, writing the array after every step; (2) why does a sorted array cost n(n−1)/2 with the last-element pivot, and what does a random pivot change? (3) for three keys, list the pivot choices and the expected number of comparisons; (4) partition `2 2 1 2 3 2` three ways and say which parts are finished; (5) which passes of radix sort must be stable, and where does the proof use it? If you get stuck on one, go back to that section. If not, do [Lab 3](../labs/LAB3_Sorting_And_Selection.md).
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+
+1. Partition `4 7 2 6 3` around its last element with the scheme of section 1. Write the array after every swap. (1)
+2. Why does a sorted array cost n(n−1)/2 with the last element as pivot, and what exactly does a random pivot change? (2, 3)
+3. List the pivot choices for three different keys and compute the expected number of comparisons. (4)
+4. Partition `2 2 1 2 3 2` three ways around 2. How many comparisons, and which parts must still be sorted? (6)
+5. Which passes of radix sort must be stable, and where does the proof use it? (14)
+6. You may not allocate a second array. Name one advantage of heap sort over randomised quicksort, and one the other way round. (5, 8, 9)
+
+<details><summary>Answers with reasons</summary>
+
+1. The pivot is 3. 4 < 3? no. 7 < 3? no. 2 < 3? yes, swap slots 0 and 2: `2 7 4 6 3`. 6 < 3? no. Last, swap the pivot into slot 1: `2 3 4 6 7`. Four comparisons for five elements.
+2. The last element of a sorted part is its maximum, so each partition of m elements costs m − 1 comparisons and removes only the pivot. A random pivot does not change the input, and bad pivots are still possible. But no input makes them likely any more.
+3. Smallest or largest first: 2 + 1 = 3 comparisons. Middle one first: 2. Expected (3 + 2 + 3)/3 = 8/3.
+4. The result is `1 | 2 2 2 2 | 3` after 6 comparisons, one per element. Nothing is left to do, because both outer parts have one element.
+5. All passes after the first. If two keys have the same digit in this pass, only their order from the earlier passes is right, and the pass must not change it (step 3 of the proof).
+6. Heap sort has a guarantee: never more than 2n lg n comparisons. Quicksort makes fewer comparisons on average: 10,981 against 16,827 at n = 1,000 on random input.
+
+</details>
+
+If all six are right, do [Lab 3](../labs/LAB3_Sorting_And_Selection.md).
 
 **Next:** [L08](L08_Priority_Queues_Binary_Heaps_And_Decrease_Key.md) builds the binary heap properly (insert, delete-min, decrease-key) and compares it with other priority queues; heap sort is its simplest application.
 

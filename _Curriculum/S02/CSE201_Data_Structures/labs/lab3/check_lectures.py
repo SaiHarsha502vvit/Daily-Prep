@@ -25,7 +25,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 LECTURES = os.path.join(HERE, "..", "..", "lectures")
 # Tables that no program prints: advice, definitions, and the symptom tables. Named by their first header cells.
-BY_HAND = ("", "Symptom", "The tempting idea", "Term", "Symbol", "You need", "Sort", "Claim", "Question")
+BY_HAND = ("", "Symptom", "Tempting idea", "Term")
 DIGITS = str.maketrans("₀₁₂₃₄₅₆₇₈₉−", "0123456789-")
 problems = []
 
@@ -157,9 +157,11 @@ def first_pass_may_be_unstable():
     return wrong[0] == 0 and wrong[1] > 0 and wrong[2] > 0
 
 
+LATE = [6, 7, 8, 9, 10, 1, 2, 3, 4, 5]
 FACTS = [   # lecture, words that must be on the page, the recomputation
     ("L06", "1,997 comparisons", lambda: 999 + 999 - 1 == 1997),
     ("L06", "lg 40,320 = 15.3", lambda: round(math.log2(40320), 1) == 15.3),
+    ("L06", "has 25 inversions, more than half of the maximum 45", lambda: sum(x > y for i, x in enumerate(LATE) for y in LATE[i:]) == 25 and 10 * 9 // 2 == 45),
     ("L06", "5% above", lambda: round(merge_worst(1000) / math.ceil(lg_factorial(1000)), 2) == 1.05),
     ("L06", "2.5% above", lambda: round(merge_worst(10 ** 6) / math.ceil(lg_factorial(10 ** 6)), 3) == 1.025),
     ("L06", "2⁻²⁹", lambda: -30 < 8500 - lg_factorial(1000) < -29),

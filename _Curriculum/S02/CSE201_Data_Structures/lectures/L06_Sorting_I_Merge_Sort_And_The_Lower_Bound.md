@@ -4,11 +4,38 @@
 
 | | |
 | --- | --- |
-| **What you can do afterwards** | (1) run selection, insertion and bubble sort by hand on five values, writing the array after every round, and state exactly how many comparisons each makes on sorted, reversed and random input; (2) merge two sorted runs with two fingers, and say how many comparisons the merge needs; (3) write merge sort, draw its calls as a tree with the numbers in it, and bound the cost by n⌈log₂ n⌉ level by level; (4) define stability, follow two equal records through a merge with `<` and with `<=`, and find the one-character bug that breaks it; (5) draw the decision tree of a comparison sort for three values completely, and prove that every comparison sort needs at least ⌈log₂ n!⌉ comparisons, which is Ω(n log n); (6) say precisely what that bound does and does not claim |
+| **Why this matters** | Sorting is the first step of many other algorithms, so its cost is paid again and again. A quadratic sort is fine for 1,000 records and hopeless for a million. This lecture shows a method that works for both, and proves that no method based on comparing can be much better. |
+| **What you can do afterwards** | (1) run selection, insertion and bubble sort by hand on five values, writing the array after every round, and state how many comparisons each makes: exactly on sorted and reversed input, on average on random input; (2) merge two sorted runs with two fingers, and say how many comparisons the merge needs; (3) write merge sort, draw its calls as a tree with the numbers in it, and bound the cost by n⌈log₂ n⌉ level by level; (4) define stability, follow two equal records through a merge with `<` and with `<=`, and find the one-character bug that breaks it; (5) draw the decision tree of a comparison sort for three values completely, and prove that every comparison sort needs at least ⌈log₂ n!⌉ comparisons, which is Ω(n log n); (6) say precisely what that bound does and does not claim |
 | **You need** | L01 (counting operations, Landau notation, recurrences); B1-PROG (Java arrays and recursion); B1-DISC (induction, logarithms, factorials) |
 | **Reading** | algs4 §2.1 *Elementary Sorts* and §2.2 *Mergesort*; ODS Ch 11 *Sorting Algorithms* |
-| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–4 (counting and the simple sorts), Part 2 is sections 5–9 (merging, merge sort, stability), Part 3 is sections 10–15 (the lower bound, practice, summary) |
+| **Time and route** | About 4.5 hours in three sittings of 90 minutes: Part 1 is sections 1–4 (counting and the simple sorts), Part 2 is sections 5–9 (merging, merge sort, stability), Part 3 is sections 10–15 (the lower bound, summary). Core path: sections 2, 3, 5 to 8, 10 and 11. Deep dives: sections 9 and 12. Practice: six challenges, the self-test, then [Lab 3](../labs/LAB3_Sorting_And_Selection.md) and Sheet 3, exercises 1 to 5 and 7. |
 | **Verified on** | Windows 11 Home (10.0.26200), JDK 1.8.0_211 (`javac`/`java` from Git Bash), Python 3.13.14. Every table of counts and every trace is printed by [`SortTrace.java`](../labs/lab3/SortTrace.java) or [`DemoL06.java`](../labs/lab3/DemoL06.java) in [`../labs/lab3/`](../labs/lab3/). Compile once with `javac -d out *.java` from that folder, then run for example `java -cp out SortTrace selection`; the command is named in each section. The programs use fixed seeds, count comparisons and never read a clock. [`check_lectures.py`](../labs/lab3/check_lectures.py) compares the tables on this page with a fresh run and tests the Java code of section 6. Nothing checks the proofs but a reader. |
+
+## Before you start
+
+Four things from earlier courses are used all the time. Check that you can do the small example in each line.
+
+- **lg n means log₂ n.** It says how often you can halve n until you reach 1: lg 8 = 3. Also 2ʰ ≥ n means the same as h ≥ lg n. ⌈x⌉ rounds up and ⌊x⌋ rounds down: ⌈lg 5⌉ = 3 (L01 section 5).
+- **n! = 1 · 2 · … · n** counts the orders of n different things: 3! = 6.
+- **A recursive algorithm gives an equation for its cost.** T(n) = 2T(n/2) + n means: two calls on halves, and n steps for the rest. You solve it by adding up the levels of the call tree (L01 sections 17 to 19).
+- **Half-open ranges.** `a[lo..hi)` contains `a[lo]` but not `a[hi]`, so it has hi − lo elements.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    P["Put n records in order"] --> C["Count the comparisons"]
+    C --> S["Simple sorts: up to n(n−1)/2"]
+    C --> M["Merge sort: at most n⌈lg n⌉"]
+    M --> T["Equal keys keep their order if the left one wins a tie"]
+    C --> D["Draw any comparison sort as a tree of questions"]
+    D --> L["Every such tree needs at least lg n! questions"]
+    M -. "only a few percent above" .-> L
+```
+
+**How to read this diagram.** Start on the left. The two upper branches are algorithms that you run by hand: slow ones, then a fast one. The lower branch does not describe an algorithm. It is an argument about *all* comparison sorts at once. The dotted arrow is the result of the lecture: the fast algorithm and the limit nearly meet.
+
+**Four questions lead through the lecture.** What do the simple sorts cost, and why (Part 1)? Why is merging cheap, and how does that make sorting cheap (Part 2)? What happens to records with equal keys (section 8)? Could somebody invent a much better method (Part 3)?
 
 **The whole lecture in a few sentences.** Sorting is measured by counting comparisons. The three simple sorts cost about n²/2 comparisons in the worst case, and the cost of insertion sort follows the disorder of the input. Merge sort splits the array in half, sorts the halves, and merges them with two fingers; because merging two sorted runs is cheap, every level of its call tree costs at most n comparisons, and there are about log₂ n levels. Equal keys keep their order only if the merge takes the left one on a tie, and that is the property (stability) that lets you sort by several keys in turn. Finally, no comparison sort can beat n log₂ n − 1.44n in the worst case or on average, because a decision tree that tells all n! orders apart needs n! leaves, and a binary tree of height h has at most 2ʰ.
 
@@ -22,7 +49,7 @@
 
 **What kind of algorithm.** This lecture and the next study **comparison sorts**: algorithms that learn about the order of the keys *only* by asking "is `a` smaller than `b`?" and acting on the answer. Every sort in the Java standard library for objects works this way, and so does every algorithm below except the ones in L07 sections 13 to 15. Because the comparison is the only source of information, the number of comparisons is the natural cost measure, and we can count it exactly. The lab does the same: a provided `CountingComparator` increments a counter on every call, so the cost of your algorithm is a number that does not depend on the machine, the JVM warm-up or the clock.
 
-**A warning about the measure.** Counting comparisons ignores the memory system: a comparison of two adjacent array cells is cheaper than a comparison that touches two far-apart cache lines, and a comparison through a `Comparator` object costs a method call. Two algorithms with the same count can differ in running time by a constant factor, and which one wins in practice is **not measured here**. What the count gives is a machine-independent statement of how the work grows with n, and a number a grader can check without a stopwatch.
+**A warning about the measure.** Counting comparisons ignores the memory system: a comparison of two adjacent array cells is cheaper than a comparison of two cells that lie far apart in memory, and a comparison through a `Comparator` object costs a method call. Two algorithms with the same count can differ in running time by a constant factor, and which one wins in practice is **not measured here**. What the count gives is a machine-independent statement of how the work grows with n, and a number a grader can check without a stopwatch.
 
 **Two definitions used throughout.**
 
@@ -82,7 +109,7 @@ Check it on the table: `4 2 5 1 3` has the inversions (4,2), (4,1), (4,3), (2,1)
 | 1 2 3 4 5 | 0 | 0 | 0 + 4 - 0 = 4 | 4 |
 | 5 4 3 2 1 | 10 | 4 | 10 + 4 - 4 = 10 | 10 |
 
-The formula is not a rule of thumb: it is an exact accounting of what the inner loop does. It says that the cost of insertion sort **grows with the disorder** of the input: about n comparisons to look at every key, plus one for each inversion. That gives n − 1 on sorted input and n(n−1)/2 on reversed input. That is why insertion sort is the right tool for small or nearly sorted arrays, and why library sorts use it for short runs.
+The formula is not a rule of thumb: it is an exact accounting of what the inner loop does. It says that the cost of insertion sort **grows with the disorder** of the input: about n comparisons to look at every key, plus one for each inversion. That gives n − 1 on sorted input and n(n−1)/2 on reversed input. That is why insertion sort is the right tool for small or nearly sorted arrays, and why library sorts use it for short pieces of the array.
 
 **What people mix up.** "Only one element is out of place" does not mean "only a few extra comparisons". `java -cp out SortTrace ch1` shows it: on 1, 2, …, 999, 0 insertion sort makes 1,997 comparisons, and on a sorted array 999. The 0 has to pass all 999 others, one comparison per position. That is still cheap, because selection sort makes 499,500 on the same array. Insertion sort becomes expensive only when *many* elements have far to travel.
 
@@ -114,7 +141,7 @@ The reference values are n(n−1)/2 = 499,500, n − 1 = 999 and n²/4 = 250,000
 
 **Why the gap to n log n is not a matter of constants.** Using these formulas, sorting n = 1,000 elements takes about 500 thousand comparisons with a quadratic sort and about 10 thousand with n log₂ n, a factor of 50. For n = 10⁶ the quadratic sort needs 5·10¹¹ comparisons against 2·10⁷, a factor of about 25,000. Now buy a machine that is one hundred times faster. In the same time as before, the quadratic sort handles an input 10 times as large. The n log n sort handles one about 76 times as large (from n = 10⁶ to 7.6·10⁷).
 
-**In short:** all three simple sorts are quadratic in the worst case; selection sort ignores the input, insertion sort follows the number of inversions, and bubble sort gains something only on input that is already nearly sorted.
+**In short:** all three simple sorts are quadratic in the worst case; selection sort ignores the input, insertion sort follows the number of inversions, and bubble sort gains a lot only if no small element stands far to the right. On 1, 2, …, 999, 0 the 0 moves one place per pass, so bubble sort makes all 499,500 comparisons where insertion sort makes 1,997.
 
 ---
 
@@ -158,7 +185,7 @@ Merge `1 2 3` with `4 5 6`:
 | 3 | (1) (2) (3) | [4] 5 6 | 4 < 3? no | 3 (left) | [1, 2, 3] |
 | copy the rest |  |  | none | 4 5 6 | [1, 2, 3, 4, 5, 6] |
 
-**What happened?** Every comparison puts exactly one element into its final place in the output. When the runs interleave (first example) the merge needs p + q − 1 = 3 comparisons: the last element is placed for free. When one run is entirely smaller than the other (second example), the merge ends as soon as that run is used up, here after 3 comparisons, and the other run is copied for free. In general merging runs of sizes p and q takes **at least min(p, q) and at most p + q − 1** comparisons: one of the runs has to be used up, and the last element never needs a comparison. The minimum is reached when the *shorter* run holds the smaller values. If the longer run holds them, as in `1 2 3 4 5` with `8 9`, the merge needs 5 comparisons and not 2. The cost depends on how the runs interleave, but the algorithm is the same either way.
+**What happened?** Every comparison puts exactly one element into its final place in the output. When the runs interleave (first example) the merge needs p + q − 1 = 3 comparisons: the last element is placed for free. When one run is entirely smaller than the other (second example), the merge ends as soon as that run is used up, here after 3 comparisons, and the other run is copied for free. In general merging runs of sizes p and q takes **at least min(p, q) and at most p + q − 1** comparisons: one of the runs has to be used up, and the last element never needs a comparison. The minimum is reached when every element of the *shorter* run is smaller than every element of the longer one. If the longer run holds the smaller values, as in `1 2 3 4 5` with `8 9`, the merge needs 5 comparisons and not 2. The cost depends on how the runs interleave, but the algorithm is the same either way.
 
 ## 6. Merge sort: the code, and why it is correct
 
@@ -235,9 +262,10 @@ flowchart TD
     F -. "merge: 1 comparison, gives 2 8" .-> C
     G -. "merge: 1 comparison, gives 4 6" .-> C
     C -. "merge: 3 comparisons, gives 2 4 6 8" .-> A
+    A -. "last merge: 7 comparisons" .-> R["1 2 3 4 5 6 7 8"]
 ```
 
-**How to read this diagram.** Solid arrows go down: each call splits its range in half until single elements remain (the bottom row). Dotted arrows go back up and carry the merge that happens when the two recursive calls return, labelled with what that merge did on this input. The thing to notice is the cost per level: the four bottom merges handle two elements each, the two middle merges four elements each, and the root merge all eight.
+**How to read this diagram.** Solid arrows go down: each call splits its range in half until single elements remain (the bottom row). Dotted arrows go back up and show what each merge did on this input, when its two recursive calls had returned. The last merge leads from the top box to the result. The thing to notice is the cost per level: the four bottom merges handle two elements each, the two middle merges four elements each, and the root merge all eight.
 
 **Add the levels.** The second table of the same program groups the merges by level:
 
@@ -271,7 +299,7 @@ The total is 4 + 6 + 7 = **17**, and n lg n − n + 1 = 24 − 8 + 1 = 17 as wel
 2. By the induction hypothesis, W(n) ≤ ⌊n/2⌋(k − 1) + ⌈n/2⌉(k − 1) + n − 1.
 3. The first two terms add up to n(k − 1), so W(n) ≤ n(k − 1) + n − 1 = nk − 1 < n⌈lg n⌉. ∎
 
-The recurrence has the closed form W(n) = n⌈lg n⌉ − 2^⌈lg n⌉ + 1 (third column above); the demo checked it for every n from 1 to 100,000. The lab grader uses the simpler bound n⌈lg n⌉ as its limit, so a correct merge sort cannot be flagged.
+The recurrence has the closed form W(n) = n⌈lg n⌉ − 2^⌈lg n⌉ + 1 (third column above); the demo checked it for every n from 1 to 100,000. The lab grader uses the simpler bound n⌈lg n⌉ as its limit, so a correct merge sort never exceeds it.
 
 **At larger n.** The first table of `java -cp out DemoL06`, section 2: best (sorted input), random input, worst (a constructed input in which no merge can finish early) and the bound:
 
@@ -284,7 +312,7 @@ The recurrence has the closed form W(n) = n⌈lg n⌉ − 2^⌈lg n⌉ + 1 (thir
 | 1,024 | 5,120 | 8,945 | 9,217 | 9,217 | 10,240 |
 | 1,000,000 | 9,884,992 | 18,673,532 | 18,951,425 | 18,951,425 | 20,000,000 |
 
-Three things stand out. First, merge sort is **almost insensitive to the input**: for n = 1,000,000 the random input costs 98.5% of the worst case and even sorted input costs 52%, so there is neither a catastrophic input nor a big reward for helpful ones. Second, n⌈lg n⌉ overestimates when n is not a power of two (for n = 1,000: 10,000 against 8,977). Third, at n = 1,024 = 2¹⁰ the sorted input costs exactly (n/2)·lg n = 5,120.
+Three things stand out. First, merge sort is **almost insensitive to the input**: for n = 1,000,000 the random input costs 98.5% of the worst case and even sorted input costs 52%, so there is neither a catastrophic input nor a big reward for helpful ones. Second, n⌈lg n⌉ is always above W(n): by 2^⌈lg n⌉ − 1, which is between n − 1 and 2n (10,000 against 8,977 for n = 1,000). Third, at n = 1,024 = 2¹⁰ the sorted input costs exactly (n/2)·lg n = 5,120.
 
 **Other resources.** Merge sort needs an auxiliary array of n elements (**O(n) extra space**), it is **stable** (next section), and its access pattern is sequential, which is why it is the basis of external sorting and of the stable object sort in Java: `Arrays.sort(Object[])` uses TimSort, a merge sort that first finds already-sorted runs. On 1,000,000 sorted objects it makes 999,999 comparisons, n − 1 (section 6 of the output of `DemoL06`).
 
@@ -341,7 +369,7 @@ W(2) = 0 + 0 + 1 = 1. W(3) = W(1) + W(2) + 2 = 0 + 1 + 2 = **3**. W(4) = 2·W(2)
 | merge, take right only if strictly smaller | 1b 1d 2a 2c 2e |
 | merge, take left only if strictly smaller | 1d 1b 2e 2c 2a |
 
-- **Selection sort is not stable.** Round 1 swaps `2a` with `1b`, which gives `1b 2a 2c 1d 2e`. Round 2 swaps `2a` with `1d`, and now `2a` jumps over `2c`, which stood between them: `1b 1d 2c 2a 2e`. A swap can carry an element past equal keys without ever comparing it with them.
+- **Selection sort is not stable.** Round 1 swaps `2a` with `1b`, which gives `1b 2a 2c 1d 2e`. Round 2 swaps `2a` with `1d`, and now `2a` jumps over `2c`, which stood between them: `1b 1d 2c 2a 2e`. The swap only looks at the slot that it fills. It does not care what the other element jumps over.
 - **Insertion sort is stable** as written: a key slides left past *strictly larger* keys only (`key < a[j]`), so it stops behind equal keys and never passes them.
 - **Merge sort is stable if the merge prefers the left run on ties.**
 
@@ -365,7 +393,7 @@ The two expressions agree whenever `a[i] != a[j]`. When the keys are **equal**, 
 
 <details><summary>Answer</summary>
 
-(1) Instead of swapping the minimum into position i, **shift**: remove the minimum and move the elements in between one place right (a rotation), then place it at i. Equal keys never pass each other. Cost: up to n moves per round instead of one, so Θ(n²) element moves instead of n − 1 swaps, while the comparison count is unchanged. (2) Sort the pairs (key, original index) and use the index to break ties. Cost: n extra integers and a slightly more expensive comparison. In both cases selection sort's remaining selling point, few writes, is lost.
+(1) Instead of swapping the minimum into position i, **shift**: remove the minimum and move the elements in between one place right (a rotation), then place it at i. The round must take the *leftmost* minimum, which the strict comparison `<` does. Then equal keys never pass each other. Cost: up to n moves per round instead of one swap, so Θ(n²) element moves in the worst case instead of n − 1 swaps, while the comparison count is unchanged. (2) Sort the pairs (key, original index) and use the index to break ties. Cost: n extra integers and a slightly more expensive comparison. In both cases selection sort's remaining selling point, few writes, is lost.
 
 </details>
 
@@ -374,10 +402,10 @@ The two expressions agree whenever `a[i] != a[j]`. When the keys are **equal**, 
 ## 9. Three variations on merge sort
 
 - **Why not merge in place?** Merging two adjacent runs without an auxiliary array is possible, but the known in-place merges are far more complicated and slower by a large constant, so in practice we pay for n extra cells and keep the simple algorithm.
-- **Merging linked lists** needs no auxiliary array at all, because the merge only relinks nodes. That is why merge sort is the usual sort for linked lists (L03's lists have no random access, which rules out quicksort's partition and heap sort).
+- **Merging linked lists** needs no auxiliary array at all, because the merge only relinks nodes. That is why merge sort is the usual sort for linked lists (L03's lists have no random access, so heap sort, which jumps between slots i and 2i + 1, does not fit them).
 - **Counting inversions as a by-product.** When the merge takes an element from the right run while k elements remain in the left run, that right element is smaller than all k of them: exactly k inversions. Adding up k at every such step counts all the inversions of the input in O(n log n), instead of the Θ(n²) of checking every pair. For `4 2 5 1 3` this gives 6, the six inversions listed in section 3. `DemoL06` (section 6 of its output) compares the method with checking every pair: equal on 300 of 300 random arrays with duplicates. The repository's [variations page](../../../../03_Algorithms/02b_Sorting_Advanced/04_sorting_algorithm_variations.md) shows the same change to the code.
 
-The n⌈lg n⌉ bound does not use the input at all. That is both merge sort's strength (no bad inputs, so no adversary can slow it down) and its weakness (no good inputs either, which TimSort fixes by detecting runs).
+The n⌈lg n⌉ bound does not use the input at all. That is both merge sort's strength (no input is a disaster, so nobody can slow it down on purpose) and its weakness (no input is very cheap either, which TimSort improves by detecting runs).
 
 ---
 
@@ -432,7 +460,7 @@ flowchart TD
 1. **The tree needs at least n! leaves.** If two different input orders reached the same leaf, the algorithm would output the same permutation for both. But each order has exactly one correct output permutation (for distinct keys), so one of the two outputs would be wrong. There are n! orders, so at least n! leaves.
 2. **A binary tree of height h has at most 2ʰ leaves**, since each level at most doubles the number of nodes.
 3. So 2ʰ ≥ n!, that is **h ≥ lg n!**, and the worst case is the height.
-4. **Estimate lg n!.** From eⁿ = Σₖ nᵏ/k! ≥ nⁿ/n! (one term of the series), n! ≥ (n/e)ⁿ, hence lg n! ≥ n lg n − n lg e ≈ n lg n − 1.4427n. Alternatively, at least n/2 of the factors in n! = n(n−1)⋯1 are ≥ n/2, so n! ≥ (n/2)^(n/2) and lg n! ≥ (n/2) lg(n/2), which is already Ω(n log n) without Stirling's formula.
+4. **Estimate lg n!.** Here e ≈ 2.718 is Euler's number, and lg e ≈ 1.4427. The power series of the exponential function is eⁿ = Σₖ nᵏ/k!. All its terms are positive, so the sum is at least its term for k = n: eⁿ ≥ nⁿ/n!. So n! ≥ (n/e)ⁿ, hence lg n! ≥ n lg n − n lg e ≈ n lg n − 1.4427n. Alternatively, at least n/2 of the factors in n! = n(n−1)⋯1 are ≥ n/2, so n! ≥ (n/2)^(n/2) and lg n! ≥ (n/2) lg(n/2), which is already Ω(n log n) without Stirling's formula.
 5. **The other direction,** so that Θ(n) is justified and not only a lower bound: at least ⌊n/2⌋ of the factors of n! are ≤ n/2 and the others are ≤ n, so n! ≤ nⁿ/2^⌊n/2⌋ and lg n! ≤ n lg n − ⌊n/2⌋. Together with line 4, lg n! lies between n lg n − 1.4427n and n lg n − ⌊n/2⌋. ∎
 
 **How big is lg n! really?** `java -cp out SortTrace lgfact`:
@@ -451,7 +479,7 @@ The crude bound (n/2) lg(n/2) has the right growth but only about half the size.
 
 **Two small consequences.** With 4 comparisons the tree has at most 2⁴ = 16 leaves, but 4! = 24 orders need distinct leaves, so **4 comparisons cannot sort every array of 4 elements**; with 5 comparisons the capacity is 32 ≥ 24, so the argument does not rule it out. And for 8 elements: lg 8! = 15.3, so at least 16 comparisons.
 
-**Duplicates and randomness do not help.** The orders of *distinct* keys are a subset of all inputs, so the argument applies to that subset; redundant comparisons only make the tree taller. A randomised comparison sort is a probability distribution over such trees, and its expected number of comparisons on a random input is at least the **average** leaf depth, which for a binary tree with L leaves is at least lg L (Sheet 3, Exercise 7 proves it). So both the worst case and the average case are bounded below by about n lg n − 1.44n.
+**Duplicates and randomness do not help.** The orders of *distinct* keys are a subset of all inputs, so the argument applies to that subset; redundant comparisons only make the tree taller. On a random order of the keys, the expected number of comparisons of *one* tree is the **average depth** of its leaves, and in a binary tree with L leaves that average is at least lg L (Sheet 3, Exercise 7 proves it). A randomised sort first picks one of many trees by chance. Each of them obeys this bound, so their average does too. So both the worst case and the average case are bounded below by about n lg n − 1.44n.
 
 **What the bound says about one single run.** Nothing certain. For n = 1,000 the bound is 8,530, and insertion sort makes 999 comparisons on sorted input. There is no contradiction: 8,530 is a floor for the *worst* input, and 8,529.4 for the *average* over all 1000! orders. But on a random input a count far below the floor is nearly impossible. A binary tree has at most 2ᵈ leaves at depth d or less, so at most 2ᵈ of the n! orders can be sorted with d comparisons or fewer. For d = 8,500 that is a fraction of at most 2⁸⁵⁰⁰/1000! < 2⁻²⁹, about one order in 700 million. So if your sort reports 5,000 comparisons on a random array of 1,000 keys, do not celebrate: some comparisons bypass the counter, or the output is wrong. The lab's grader uses exactly this.
 
@@ -468,7 +496,7 @@ flowchart LR
 
 ## 12. How tight is the bound?
 
-**The situation.** The bound says "at least ⌈lg n!⌉". Is it reachable? For small n we can find out by brute force: for each n enumerate all n! orders and find the smallest d such that some decision tree of height d separates all of them (trying every possible comparison at every node, with memoisation). `java -cp out DemoL06`, section 5:
+**The situation.** The bound says "at least ⌈lg n!⌉". Is it reachable? For small n we can find out by brute force: for each n enumerate all n! orders and find the smallest d such that some decision tree of height d separates all of them (trying every possible comparison at every node, and storing the results for sets of orders that come up again). `java -cp out DemoL06`, section 5:
 
 | n | n! | ⌈lg n!⌉ | best possible (search) | merge sort worst |
 | --- | --- | --- | --- | --- |
@@ -511,7 +539,7 @@ With 4 comparisons the tree has height 4 and at most 2⁴ = 16 leaves, but there
 
 <details><summary>Answer</summary>
 
-(a) No. The theorem bounds the number of *comparisons* a comparison-only algorithm makes; with 10⁶ numbers in a range of 1,000 the counting sort of L07 needs about 3·10⁶ array operations and no comparison of keys at all. The ⌈lg n!⌉ comparisons (about 18.5 million) are the floor only for algorithms restricted to the model. (b) The proof's second step uses that a *comparison* has only two outcomes, so after the worse of the two answers at least half of the candidate orders are still possible. An operation such as "use the key as an array index" has as many outcomes as the array has cells, so one step can split the candidates many ways and the tree is no longer binary; the bound 2ʰ ≥ n! becomes (branching factor)ʰ ≥ n!, which only forces h ≥ lg n!/lg(branching factor).
+(a) No. The theorem bounds the number of *comparisons* a comparison-only algorithm makes; with 10⁶ numbers in a range of 1,000 the counting sort of L07 needs about 3·10⁶ array operations and no comparison of keys at all. The ⌈lg n!⌉ comparisons (about 18.5 million) are the floor only for algorithms restricted to the model. (b) The proof uses that a *comparison* has only two outcomes: every node has at most two children, and so a tree of height h has at most 2ʰ leaves. An operation such as "use the key as an array index" has as many outcomes as the array has cells, so a node can have that many children and the tree is no longer binary; the bound 2ʰ ≥ n! becomes (branching factor)ʰ ≥ n!, which only forces h ≥ lg n!/lg(branching factor).
 
 </details>
 
@@ -530,16 +558,62 @@ With 4 comparisons the tree has height 4 and at most 2⁴ = 16 leaves, but there
 | "My sort uses far fewer than lg n! comparisons on random input" | Comparisons not going through the counter, or a bug that skips elements | Compare the count with lg n! (section 11 says why this works on random input only); verify that the output is a permutation of the input | Route every comparison through one method; test correctness separately from counts |
 | Comparator inconsistent, so sort throws or misorders | `compare` returns `a - b` and overflows, or is not transitive | Test with extreme values (`Integer.MIN_VALUE`) | Use `Integer.compare(a, b)` and keep the comparator a total order |
 
-**A checklist for the exam.** Without notes you should be able to: count the comparisons insertion and selection sort make on a small array; merge two runs and say how many comparisons the merge took; write the recurrence for a merge-sort variant (for example, splitting into three parts) and bound it by the level argument; say whether a given sort is stable and give a three-record example if it is not; compute ⌈lg n!⌉ for a small n and say what it means; and explain in five sentences why no comparison sort can do better than n lg n − 1.44n. Sheet 3, Exercises 1 to 5 and 7 practise exactly these.
+**A checklist for the exam.** Without notes you should be able to: count the comparisons insertion and selection sort make on a small array; merge two runs and say how many comparisons the merge took; write the recurrence for a merge-sort variant (for example, splitting into three parts) and bound it by the level argument; say whether a given sort is stable and give a small example if it is not; compute ⌈lg n!⌉ for a small n and say what it means; and explain in five sentences why no comparison sort can do better than n lg n − 1.44n. Sheet 3, Exercises 1 to 5 and 7 practise exactly these.
+
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "The array is nearly sorted, so insertion sort is fast." | The number of inversions decides. `6 7 8 9 10 1 2 3 4 5` looks nearly sorted, because it consists of two sorted halves. But it has 25 inversions, more than half of the maximum 45. |
+| "Merging p and q elements always costs p + q − 1." | That is the maximum. The merge stops comparing when one run is used up. |
+| "Selection sort is stable, it only moves the minimum." | A swap moves two elements. The *other* one can jump over records with an equal key. |
+| "The output is sorted, so the sort is correct." | For records with several fields that is not enough. Check the order of equal keys too. |
+| "The lower bound says that every run needs lg n! comparisons." | It speaks about the worst input and about the average over all orders. Insertion sort needs n − 1 on sorted input. |
+| "The lower bound says that sorting takes n lg n time." | It counts comparisons in algorithms that only compare. L07 sorts integers without comparing them. |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Comparison sort** | a sort that learns the order of the keys only by comparing two of them |
+| **Inversion** | two positions i < j with a[i] > a[j] |
+| **Run** | a part of the array that is already sorted |
+| **Merge** | combine two runs into one by always taking the smaller front element |
+| **Stable** | records with equal keys keep their input order |
+| **In place** | without a second array; a few variables and the call stack are allowed |
+| **Decision tree** | all possible courses of a comparison sort for one n: a node is a comparison, a leaf is an answer |
+| **Information bound** | ⌈lg n!⌉, the number of yes/no answers needed to tell n! orders apart |
 
 ## 15. The lecture on one page
 
 - **Counting.** Comparison sorts are measured by counted comparisons. Selection sort always makes n(n−1)/2; insertion sort makes (inversions + n − 1 − keys that reach the front), from n − 1 to n(n−1)/2; bubble sort is Θ(n²) on random input.
 - **Merge sort.** Merge two sorted runs with two fingers in at most p + q − 1 comparisons; sort by halving, recursing and merging. Every level of the call tree costs fewer than n comparisons and there are ⌈lg n⌉ levels, so W(n) = W(⌊n/2⌋) + W(⌈n/2⌉) + n − 1 ≤ n⌈lg n⌉; for n = 8 the tree costs 4 + 6 + 7 = 17. It needs O(n) extra space and is almost insensitive to the input order.
 - **Stability.** Equal keys keep their order if the merge takes the left one on a tie. Insertion and merge sort are stable; selection sort is not. The classic bug is one comparison operator, and it is what makes sorting by several keys in turn work.
-- **The lower bound.** The decision tree of a comparison sort needs n! leaves (6 for three values), a binary tree of height h has at most 2ʰ leaves, so h ≥ lg n! = n lg n − Θ(n). The average over all orders obeys the same bound; a single lucky input does not. Merge sort is within a few percent of it, and for n ≤ 6 the bound is attained. It says nothing about algorithms that use key values.
+- **The lower bound.** The decision tree of a comparison sort needs n! leaves (6 for three values), a binary tree of height h has at most 2ʰ leaves, so h ≥ lg n! = n lg n − Θ(n). The average over all orders obeys the same bound; a single lucky input does not. Merge sort's worst case is within 6% of it for n = 1,000 and within 3% for n = 1,000,000, and for n ≤ 6 the bound is attained. It says nothing about algorithms that use key values.
 
-**Can you explain it?** Close the page and tell somebody, or the wall: (1) run selection sort and insertion sort on `3 1 2` and write the array after each round; (2) merge `1 4` with `2 3` with two fingers and count the comparisons; (3) draw the call tree of merge sort for 4 values and add the comparisons level by level; (4) show that `<` against `<=` in the merge changes the output for two equal records; (5) why does a tree with 6 leaves need height 3, and what does the same argument say for 24 orders? If you get stuck on one, go back to that section. If not, do [Lab 3](../labs/LAB3_Sorting_And_Selection.md).
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+
+1. Run selection sort and insertion sort on `3 1 2`. Write the array after each round and count the comparisons. (2, 3)
+2. Merge `1 4` with `2 3` using two fingers. How many comparisons? (5)
+3. Draw the call tree of merge sort for 4 values and add the largest possible number of comparisons level by level. (7)
+4. Merge the runs `5a` and `5b` once with the rule "right one only if strictly smaller" and once with "left one only if strictly smaller". (8)
+5. Why does a decision tree with 6 leaves need height 3? What does the same argument say about 4 values? (10, 11)
+6. Insertion sort makes 999 comparisons on 1,000 sorted keys. The bound for n = 1,000 is 8,530. Is that a contradiction? (11)
+
+<details><summary>Answers with reasons</summary>
+
+1. Selection: `1 3 2` after 2 comparisons, `1 2 3` after 1 more: 3. Insertion: `1 3 2` after 1 (the key 1 reaches the front), `1 2 3` after 2 more (2 < 3 yes, 2 < 1 no): 3. The formula agrees: 2 inversions + 2 − 1 = 3.
+2. 2 < 1? no, take 1. 2 < 4? yes, take 2. 3 < 4? yes, take 3. Copy 4. Three comparisons, the maximum p + q − 1.
+3. The lower level has two merges of two elements, 1 comparison each: 2. The top merge joins 2 and 2 elements: at most 3. Total 5 = 4 · 2 − 4 + 1.
+4. First rule: 5 < 5? no, so the left one goes first: `5a 5b`. Second rule: 5 < 5? no, so the right one goes first: `5b 5a`. Both outputs are sorted, and only the first merge is stable.
+5. A tree of height 2 has at most 4 leaves, and 4 < 6. Height 3 gives 8. For 4 values there are 24 orders. Height 4 gives only 16 leaves, so at least 5 comparisons are needed in the worst case.
+6. No. 8,530 is a floor for the worst input of an algorithm. A sorted input is the best case of insertion sort, and on reversed input it makes 499,500.
+
+</details>
+
+If all six are right, do [Lab 3](../labs/LAB3_Sorting_And_Selection.md).
 
 **Next:** [L07](L07_Sorting_II_Quicksort_Heapsort_Selection_Radix.md) sorts in place with quicksort (and shows why its worst case matters), heap sort, selects the k-th smallest element in expected linear time, and then breaks the lower bound legally with counting sort and radix sort.
 
