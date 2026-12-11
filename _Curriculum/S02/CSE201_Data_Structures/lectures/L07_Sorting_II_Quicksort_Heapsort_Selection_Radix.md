@@ -137,7 +137,7 @@ The three bad inputs cost **exactly** n(n−1)/2, and doubling n multiplies the 
 
 **The second cost: depth.** The recursion is about n calls deep on these inputs, which overflows the call stack for large n. The standard repair is to recurse into the *smaller* part and loop on the larger, which bounds the depth by lg n whatever the pivots are; the time bound is unaffected.
 
-**Why not a cleverer fixed rule?** The median of the first, the middle and the last element helps on sorted input. But a rule that looks at a few fixed places can always be fooled: somebody who knows the rule can build an input on which nearly all elements land on one side every time, and the cost is quadratic again. `check_lectures.py` builds such an input against the median of three: for n = 1,000 it costs 251,000 comparisons, about n²/4, where a random input costs about 10,000. A rule that looks at *all* elements can find a good pivot for certain (section 11), but it costs too much for everyday sorting. The usual way out is randomness.
+**Why not a cleverer fixed rule?** The median of the first, the middle and the last element helps on sorted input. But a rule that looks at a few fixed places can always be fooled: somebody who knows the rule can build an input on which nearly all elements land on one side every time, and the cost is quadratic again. `check_lectures.py` builds such an input against the median of three: for n = 1,000 it costs 251,000 comparisons, about n²/4, where a random input costs about 11,000. A rule that looks at *all* elements can find a good pivot for certain (section 11), but it costs too much for everyday sorting. The usual way out is randomness.
 
 ## 3. The same sorted array, with a random pivot
 
