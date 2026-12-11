@@ -4,11 +4,36 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | You use growing arrays every day (`ArrayList`, Python's `list`). One wrong rule for growing makes a loop of a million appends copy 500 billion elements instead of one million. This lecture shows which rule is right and how to prove it. |
 | **What you can do afterwards** | (1) draw a dynamic array as cells before and after every append, including the moment it is copied; (2) derive, by counting copies, why growing by a constant needs Θ(n²) copies for n appends and growing by a factor needs Θ(n); (3) prove that append is amortised O(1) with the aggregate, accounting and potential methods, line by line; (4) explain why shrinking at half-full thrashes and shrinking at one quarter does not, with a potential-function proof; (5) say what an amortised bound does and does not promise; (6) choose a growth factor from a memory and latency budget |
 | **You need** | L01 (counting operations, Θ, geometric sums); B1-PROG (Java arrays) |
 | **Reading** | ODS Ch 2 *Array-Based Lists* |
-| **Time** | Three sittings of about 90 minutes: Part 1 is sections 1–7 (growing), Part 2 is sections 8–11 (amortised analysis), Part 3 is sections 12–18 (shrinking, limits, testing) |
-| **Verified on** | Windows 11, JDK 1.8.0_211, Python 3.13.14. Every table and number below is printed by [`ArrayTrace.java`](../labs/lab1/ArrayTrace.java), [`GrowthMeasure.java`](../labs/lab1/GrowthMeasure.java), [`ShrinkMeasure.java`](../labs/lab1/ShrinkMeasure.java), [`ListCapacity.java`](../labs/lab1/ListCapacity.java), [`shrink_threshold.py`](../labs/lab1/shrink_threshold.py) or [`l02_cpython_growth.py`](../labs/lab1/l02_cpython_growth.py) in [`../labs/lab1/`](../labs/lab1/). Compile once with `javac -d out *.java` from that folder and run with `java -cp out ArrayTrace cells` (the name of the command is given in each section). |
+| **Time and route** | About 4.5 hours in three sittings of 90 minutes: Part 1 is sections 1–7 (growing), Part 2 is sections 8–11 (amortised analysis), Part 3 is sections 12–18 (shrinking, limits, testing). Core path: sections 1 to 6, 8, 9, 12, 13 and 15. Deep dives: sections 7, 10, 14 and 16. Practice: seven challenges, the self-test, then [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md) and Sheet 1. |
+| **Verified on** | Windows 11, JDK 1.8.0_211, Python 3.13.14. Every table and number below is printed by [`ArrayTrace.java`](../labs/lab1/ArrayTrace.java), [`GrowthMeasure.java`](../labs/lab1/GrowthMeasure.java), [`ShrinkMeasure.java`](../labs/lab1/ShrinkMeasure.java), [`ListCapacity.java`](../labs/lab1/ListCapacity.java), [`shrink_threshold.py`](../labs/lab1/shrink_threshold.py) or [`l02_cpython_growth.py`](../labs/lab1/l02_cpython_growth.py) in [`../labs/lab1/`](../labs/lab1/). Compile once with `javac -d out *.java` from that folder and run with `java -cp out ArrayTrace cells` (the name of the command is given in each section). `python check_tables.py L02` in [`../labs/`](../labs/) compares the tables on this page with a fresh run. Nothing checks the proofs but a reader. |
+
+## Before you start
+
+Three things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **A Java array has a fixed length.** `int[] a = new int[4]` has the slots 0 to 3, and `a[4]` throws an exception.
+- **Doubling sums.** 4 + 8 + 16 = 32 − 4. A sum in which each number is twice the one before is the *next* number minus the first one.
+- **Growth.** If a count is multiplied by 100 when n is multiplied by 10, it is quadratic. If it is multiplied by 10, it is linear (L01 section 9).
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["The array is full"] --> B["Copy everything into a bigger one"]
+    B --> C{"How much bigger?"}
+    C -->|"a constant more"| D["Many copies: quadratic in total"]
+    C -->|"a factor more"| E["Few copies: linear in total"]
+    E --> F["Proof: cheap appends pay for the next copy"]
+    F --> G["Shrinking: keep a gap between the two limits"]
+```
+
+**How to read this diagram.** Follow the arrows from the left. The question in the middle decides everything. The upper branch is the mistake, the lower branch is the rule that real libraries use. The last two boxes are Part 2 and Part 3 of the lecture.
+
+**Three questions lead through the lecture.** How much bigger should the new array be (Part 1)? How do you prove that a *sequence* of operations is cheap when a single one can be expensive (Part 2)? When may the array become smaller again (Part 3)?
 
 **The whole lecture in a few sentences.** An array cannot grow, so a "growing array" allocates a bigger one and copies. That copy is expensive, but it happens rarely if the new array is a *multiple* of the old one, and then each append costs only a few steps on average. Amortised analysis turns "on average" into a proof about every sequence of operations, in three ways: add up the total, keep a savings account, or define a potential energy. Shrinking needs one more idea: the two thresholds for growing and for shrinking must be far apart, or the array copies itself on every operation.
 
@@ -380,7 +405,7 @@ It is never negative and is 0 exactly when the array is half full. At the start 
 | 16 | 1 | 15, 16 | 14 | 16, 16 | 16 | 3 |
 | 17 | 17 | 16, 16 | 16 | 17, 32 | 2 | 3 |
 
-**What happened?** Φ rises by 2 on every cheap append and falls by about cap on the resize: from 16 to 2 at append 17, which pays for the copy of 16. The amortised cost is 0 or 3 in every row, and never more than 3.
+**What happened?** From half full on, Φ rises by 2 on every cheap append. It falls by about cap on the resize: from 16 to 2 at append 17, which pays for the copy of 16. The amortised cost is 0 or 3 in every row, and never more than 3.
 
 **The three cases, with letters.** For a general append:
 
@@ -572,7 +597,7 @@ The shrink condition is size ≤ cap/4 = 16, so **one removal** (size 17 → 16)
 
 <details><summary>Answer</summary>
 
-On the way down the structure halves its capacity each time the size reaches a quarter of it, from about 2²⁰ slots to 256 through 12 shrinks, copying at most 2²⁰/4 + 2²⁰/8 + … < 2²⁰/2 ≈ 524,000 elements in total, once per hour; on the way up it doubles 12 times for about 10⁶ copies (less than 2 × 10⁶). Both are negligible per job over an hour, and the amortised bound guarantees it. (These figures are derived by hand and **not run here**.) Whether to shrink is a **memory** decision, not a time decision: holding a million slots through the quiet hour costs 4 MB for an `int[]` (4 to 8 MB of references for an object array, depending on the JVM) for nothing. If the memory is wanted elsewhere, shrink; if the pattern repeats and memory is plentiful, never shrinking saves the copies and the garbage-collection work of reallocation. A middle course is to shrink only when the size has stayed low for some time.
+On the way down the structure halves its capacity each time the size reaches a quarter of it, from about 2²⁰ slots to 256 through 12 shrinks, copying at most 2²⁰/4 + 2²⁰/8 + … < 2²⁰/2 ≈ 524,000 elements in total, once per hour; on the way up it doubles 12 times for about 10⁶ copies (less than 2 × 10⁶). Both are negligible per job over an hour, and the amortised bound guarantees it. Whether to shrink is a **memory** decision, not a time decision: holding a million slots through the quiet hour costs 4 MB for an `int[]` (4 to 8 MB of references for an object array, depending on the JVM) for nothing. If the memory is wanted elsewhere, shrink; if the pattern repeats and memory is plentiful, never shrinking saves the copies and the garbage-collection work of reallocation. A middle course is to shrink only when the size has stayed low for some time.
 
 </details>
 
@@ -595,7 +620,7 @@ On the way down the structure halves its capacity each time the size reaches a q
 
 For a batch job that cost vanishes in the total. For a service with a latency budget, such as a trading system or the frame loop of a game, one append that stalls for half a million copies is a **latency spike**, and a chart of the mean latency hides it. Three remedies, in order of use:
 
-1. **Pre-size when you know n:** `new ArrayList<>(n)` or `ensureCapacity(n)` allocates once, and no append copies while the size stays within the reservation. It costs nothing.
+1. **Pre-size when you know n:** `new ArrayList<>(n)` or `ensureCapacity(n)` allocates once, and no append copies while the size stays within the reservation. The price is unused memory if your n was too large.
 2. **Do not expect the factor to remove the spike.** The largest single copy is about the size at the last resize, whatever the rule (table above). What helps is **chunked storage**, an array of fixed-size blocks, where growing copies only the small array of block references and never the elements, at the price of two memory lookups per index (this layout is **not verified here**).
 3. **De-amortise:** allocate the new array early and copy a few elements with *every* append, so that no single operation copies more than a constant number. The structure becomes worst-case O(1) per append with more complicated code; used in real-time systems and **not verified here**.
 
@@ -612,7 +637,7 @@ The same argument returns later: L04 uses it for hash tables that double when th
 3. `capacity == 4` or `size > capacity / 4` (the quarter rule has had its chance to run);
 4. slots `0 … size − 1` hold the elements in order; slots from `size` upward have no meaning.
 
-**Why a resize keeps them.** A resize preserves (4) because it copies **exactly `size` elements** into the first slots of the new array, and it re-establishes (3) because after a grow the array is a little over half full and after a shrink exactly half full (the table of section 13). The proof of the amortised bound used (1) to (3): Φ is non-negative only because the size stays between a quarter and the whole of the capacity.
+**Why a resize keeps them.** A resize preserves (4) because it copies **exactly `size` elements** into the first slots of the new array, and it re-establishes (3) because after a grow the array is a little over half full and after a shrink exactly half full (the table of section 13). The proof of the amortised bound needs (2) and (3) as well: the last rows of its two tables are right only because the array grows exactly at size = capacity and shrinks exactly at a quarter of the capacity.
 
 **How the lab checks it.** The models in `GrowthMeasure` and `ShrinkMeasure` track only capacity, size and a copy counter. The Lab 1 grader checks the real implementation with the same two ingredients: it asserts invariants (2) and (3) after **every** step of a 200,000-operation random run (the first violation is reported with its step number) and compares the contents with `java.util.ArrayList`; and it reads the copy count from the counting class `Mem`, which is how "at most 2 copies per operation" is enforced without a clock.
 
@@ -629,6 +654,31 @@ The same argument returns later: L04 uses it for hash tables that double when th
 | Stale data after an append | Code kept a reference to the old backing array, which was replaced when the array grew | Check whether any code keeps the backing array | Never hold the backing array; go through the container |
 | An amortised bound "proved" by showing one cheap case | Only the cheap path was analysed | Check that every case of the potential table is present | Do all cases: no resize, resize, shrink, no shrink |
 
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "Adding 1,024 slots each time is nearly as good as doubling." | It is quadratic like adding 1. At n = 1,000,000 it copies 488 elements per append, doubling 1.05 (section 4). |
+| "Amortised O(1) means that every append is fast." | One append can still copy the whole array. The promise is about the total of a sequence. |
+| "Amortised is the same as average case." | An average case needs a probability distribution of inputs. An amortised bound holds for the worst sequence, without probability. |
+| "The coins are stored somewhere in the program." | They exist only in the proof. |
+| "If doubling when full is good, then halving when half full is good." | The array is then full after each shrink, and the next append copies again. Shrink at a quarter. |
+| "`ArrayList` gives memory back when I remove elements." | Its capacity stays. Only `trimToSize()` reduces it (section 7). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Capacity, size** | the number of slots of the array; the number of slots in use |
+| **Resize** | allocate an array with another capacity and copy all elements |
+| **Growth factor** | new capacity divided by old capacity |
+| **Amortised cost a** | every sequence of m operations costs at most a · m + b in total |
+| **Aggregate method** | add up the whole sequence, then divide |
+| **Accounting method** | every operation pays a fixed fee; the balance must never become negative |
+| **Potential Φ** | a number ≥ 0 that belongs to the state; amortised cost = actual cost + change of Φ |
+| **Thrashing** | the structure grows and shrinks again and again instead of working |
+| **Latency spike** | one operation that takes much longer than the others |
+
 ## 18. The lecture on one page
 
 - **The array.** A dynamic array owns a **capacity** and a **size**; `append` is a write unless the array is full, when it allocates a bigger array and **copies every element**.
@@ -637,7 +687,31 @@ The same argument returns later: L04 uses it for hash tables that double when th
 - **Shrinking** needs a gap: halve the capacity when the size reaches a **quarter**, so the array is left half full. Shrinking at half full thrashes: 2,048 copies per operation against 0 in the measurement.
 - **One operation** can still be slow: pre-size, chunk the storage or de-amortise if a single resize is too slow.
 
-**Can you explain it?** Close the page and tell somebody, or the wall: (1) draw an array of capacity 4 after each of the first six appends, and say when it is copied; (2) why does adding 100 slots each time give a quadratic total? (3) what does the savings account hold right after a resize, and why does a fee of 2 fail? (4) why does shrinking at half full copy on every operation, and what does the quarter rule change? (5) what does "amortised O(1)" not tell you? If you get stuck on one, go back to that section. If not, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the array part.
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+
+1. An array starts with capacity 4 and doubles when it is full. Which of the first 20 appends copy, and how many elements in total? (2, 3)
+2. The same array adds 4 slots each time instead. How many elements do 20 appends copy? (3)
+3. Why does adding 100 slots each time give a quadratic total, although 100 is a big step? (5)
+4. What does the savings account hold right after a resize with a fee of 3, and why does a fee of 2 fail? (9)
+5. Compute the amortised cost of the append that grows the array from 16 to 32, with the potential of section 10. (10)
+6. An array of capacity 16 holds 8 elements. You alternate one append and one removal. How many elements are copied per operation with "shrink at half", and how many with "shrink at a quarter"? (12, 13)
+7. A colleague says: "append is amortised O(1), so I can use it in a loop that must finish each step within a millisecond." What do you answer? (15)
+
+<details><summary>Answers with reasons</summary>
+
+1. Appends 5, 9 and 17 copy 4, 8 and 16 elements: 28.
+2. The array is full at sizes 4, 8, 12 and 16, so appends 5, 9, 13 and 17 copy 4 + 8 + 12 + 16 = 40. For 20 appends that is not much more than 28. The difference grows with n.
+3. The number of resizes is n/100 and each one copies everything so far. The sum 100 + 200 + … + n is about n²/200. A bigger step makes the number smaller, but the n² stays.
+4. 6 coins (with fee 3 the balance after each copy in the table is 6). With fee 2 each append saves only one coin. The c/2 elements added since the last resize hold c/2 coins, but copying needs c.
+5. Before: size 16, capacity 16, Φ = 2 · 16 − 16 = 16. Actual cost 16 + 1 = 17. After: size 17, capacity 32, Φ = 34 − 32 = 2. Amortised cost 17 + 2 − 16 = 3.
+6. It depends on the capacity after the first removal. With "shrink at half" the removal that leaves 8 elements shrinks the array to 8 slots, which are all in use. From then on every operation copies 8 elements. With "shrink at a quarter" nothing is copied, because the size stays between 8 and 9 and the limits are 4 and 16.
+7. Single appends can still copy the whole array. If the number of elements is known, reserve the capacity first. If not, measure the largest delay, or use a structure that grows in blocks.
+
+</details>
+
+If all seven are right, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the array part.
 
 **Next:** [L03](L03_Linked_Lists_Stacks_Queues_Deques.md) takes the other end of the design space: structures where inserting or removing at the **front** is as cheap as at the back. You compare the circular buffer, which is the dynamic array of this lecture with wrap-around indices (Lab 1's graded task), against linked lists, with counted costs.
 
