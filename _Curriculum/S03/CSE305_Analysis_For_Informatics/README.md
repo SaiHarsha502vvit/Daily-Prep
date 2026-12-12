@@ -8,7 +8,7 @@
 | **Modelled on** | TUM MA0902 *Analysis für Informatik* (8 ECTS) |
 | **Time** | 16 weeks, about 8 hours a week |
 | **Before you start** | School algebra and functions. [CSE101](../../S01/CSE101_Discrete_Mathematics/README.md): quantifiers (its chapter 2, section 4.3 is the "for every ε > 0" pattern this course uses all the time), proof by induction and contradiction. Basic Python for the labs. |
-| **Status** | In development (2026-12-12). This page and the plan exist; no lecture is written yet. |
+| **Status** | In development (2026-12-13). Lectures 1 and 2 are written and independently reviewed; lectures 3 to 12, the labs, the sheets and the exam are not written yet. |
 
 ## Why you need this course
 
@@ -24,8 +24,8 @@ A computer only ever does finitely many steps, so why does a programmer need lim
 
 | Week | Lecture | Lab or sheet |
 | --- | --- | --- |
-| 1 | 1. Real numbers: why the rationals have holes, and completeness | |
-| 2 | 2. Sequences and limits: the ε-N definition, monotone sequences | Sheet 1 |
+| 1 | [1. Real numbers: why the rationals have holes, and completeness](01_Real_Numbers_And_Completeness.md) | |
+| 2 | [2. Sequences and limits: the ε-N definition, monotone sequences](02_Sequences_And_Limits.md) | Sheet 1 |
 | 3 to 4 | 3. Series: geometric, harmonic, comparison, ratio and root tests | Lab 1: convergence, measured and proved |
 | 5 | 4. Continuity and the intermediate value theorem | Sheet 2 |
 | 6 | 5. The derivative: definition, rules, the chain rule | Lab 2: bisection and Newton |

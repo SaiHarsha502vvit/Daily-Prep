@@ -1,4 +1,4 @@
-> **Navigation**: [Course map](README.md) | Previous: none (first lecture) | Next: lecture 2, sequences and limits (not written yet) | Demos: [labs/lecture_demos](labs/lecture_demos/)
+> **Navigation**: [Course map](README.md) | Previous: none (first lecture) | Next: [lecture 2, sequences and limits](02_Sequences_And_Limits.md) | Demos: [labs/lecture_demos](labs/lecture_demos/)
 
 # Lecture 1: Real numbers and completeness
 
@@ -399,4 +399,4 @@ Answer first, then open the answers.
 - To build a number with a property, define it as a supremum and rule out the cases that fail (s² < 2 and s² > 2 in 3.3; any c < 1 in 5.2).
 - A loop that halves an interval stops at neighbouring doubles (section 6).
 
-**Next:** lecture 2, sequences and limits (not written yet).
+**Next:** [lecture 2, sequences and limits](02_Sequences_And_Limits.md).
