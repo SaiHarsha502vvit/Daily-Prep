@@ -355,12 +355,9 @@ E[T|B]P(B) = E[T × I_{B}] = Σ_ω T(ω)I_B(ω)P(ω) = Σ_{ω∈B} T(ω)P(ω). �
 
 ## Common Mistakes
 
-**Mistake 1: E[g(X)] ≠ g(E[X])** (Jensen's inequality)
-```
-E[X²] ≠ (E[X])²    (this would mean Var(X) = 0 always!)
-E[1/X] ≠ 1/E[X]    (concave function — E[1/X] > 1/E[X])
-E[√X] ≠ √E[X]      (concave function)
-```
+**Mistake 1: Moving an expectation through a nonlinear function**
+
+Jensen's inequality gives E[g(X)] ≥ g(E[X]) for convex g when the expectations exist. The square is convex, so E[X²] ≥ (E[X])². Equality holds here for constant X. The reciprocal is convex on positive inputs, so E[1/X] ≥ 1/E[X] for positive X with finite expectations. The square root is concave on nonnegative inputs, so its inequality goes in the other direction.
 This mistake appears constantly in financial modeling and physics.
 
 **Mistake 2: Var(X+Y) = Var(X) + Var(Y) only when independent**

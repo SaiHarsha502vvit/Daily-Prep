@@ -1,6 +1,6 @@
 # CSE203 — Probability & Statistics
 
-**Semester:** S02 | **Hours:** ~18h | **Prerequisite:** CSE101 Discrete Mathematics, CSE103 Linear Algebra
+**Folder:** S02 · **Programme:** [B4-PROB](../../PROGRAMME.md#b4--fourth-semester) · **Prerequisites:** [Discrete Mathematics](../../S01/CSE101_Discrete_Mathematics/README.md), [Linear Algebra](../../S01/CSE103_Linear_Algebra/README.md)
 
 ---
 
@@ -8,9 +8,33 @@
 
 Every CS decision involves uncertainty. How fast is this algorithm on average? Is this drug effective or just noisy data? Will this recommendation be clicked? Should I deploy v2 or wait for more A/B test data?
 
-Probability and statistics give you a quantitative language for uncertainty — one that machine learning, algorithm analysis, security, and system reliability all depend on. This course derives that language from scratch: not "here are the formulas" but "here is why these formulas are the only coherent way to reason under uncertainty."
+Use probability models to state what can happen, estimate how often it may happen, and explain which assumptions support the result. The chapters derive the formulas used in the labs and assessments.
 
 ---
+
+## Study and assessment
+
+Start with the 12 chapters and their solved challenges in the order below. Allow six weeks at about six hours per week for reading and assessment.
+
+| Weeks | Chapters and work | Outcome |
+| --- | --- | --- |
+| 1–2 | 01–06, including the counting and Bayes challenges | Define a sample space, distinguish conditioning from independence, and derive an expectation from a distribution. |
+| 3 | 07–10 and [Sheet 1](exercises/SHEET1_Probability_Models.md), [Lab 1](labs/LAB1_Load_Balancing_Tails.md) | Compute a tail probability, explain the effect of dependence, and compare an exact result with a bound. |
+| 4 | 11–12 and [Sheet 2](exercises/SHEET2_Inference.md), [Lab 2](labs/LAB2_Compare_Two_Proportions.md) | Design and interpret a fixed-sample experiment using a declared test, interval, and minimum effect. |
+| 5 | [Calibration project](project/PROJECT_Check_Experiment_Calibration.md) | Compare simulated decisions with exact outcome probabilities for a known data-generating process. |
+| 6 | [90-minute final exam](exam/EXAM.md) | Transfer the models to fresh examples with justified assumptions and calculations. |
+
+Use the stated rubrics when grading. Suggested weights are 20% for the two labs, 20% for the two sheets, 25% for the project, and 35% for the final. The assessed path uses Python 3 and no third-party packages. Chapters 07–12 use basic derivatives and integrals, sums, and square roots.
+
+### Verification
+
+Both lab checkers passed their references on Python 3.13 and rejected targeted calculation and eligibility errors. Checks cover larger binomial tails, both experiment groups, and completed test runs. Exact arithmetic and enumeration reproduced the worked sheet and exam answers. The calibration reference passed the hand case and reproduced the eligible mass independently for each scenario. The assessed path and the repaired examples were checked. A full line-by-line review of all 12 existing chapters remains open.
+
+### Further reading
+
+- For counting, conditional probability, and discrete distributions, use [MIT 6.041SC, Unit I](https://ocw.mit.edu/courses/6-041sc-probabilistic-systems-analysis-and-applied-probability-fall-2013/pages/unit-i/).
+- For random variables, inequalities, and convergence, use the [MIT 18.600 lecture notes](https://ocw.mit.edu/courses/18-600-probability-and-random-variables-fall-2019/pages/lecture-notes/).
+- For tests and confidence intervals on two proportions, use [Penn State STAT 200, Inference for Two Samples](https://online.stat.psu.edu/stat200/Lesson09).
 
 ## Course Arc
 
@@ -72,7 +96,7 @@ Unit 4: Statistical Inference
 |-------|---------------|
 | Bayes' Theorem | Spam filters, medical diagnosis, Naive Bayes classifier |
 | Distributions | Algorithm average-case analysis (Quicksort pivot), network traffic modeling |
-| CLT | Why averaging makes noise disappear; why large datasets become more Gaussian |
+| CLT | Why the standardized mean of independent draws with a common distribution and finite positive variance approaches a normal distribution |
 | Hypothesis testing | A/B testing for feature launches, drug trials, benchmark comparisons |
 | Confidence intervals | "95% CI for latency: [42ms, 58ms]" — what this actually guarantees |
 | Correlation | Feature selection in ML, Simpson's paradox |

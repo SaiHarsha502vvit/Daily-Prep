@@ -4,7 +4,7 @@
 
 The reading order is [PROGRAMME.md](PROGRAMME.md). This page is for whoever is building: what "done" means, how a course is rebuilt, and where each course stands.
 
-The [folder-by-folder repair plan](04_FOLDER_REPAIR_PLAN.md) records the audit and orders the work by prerequisite and learner impact.
+The [folder-by-folder repair plan](04_FOLDER_REPAIR_PLAN.md) records the audit and the [S01–S08 delivery queue](04_FOLDER_REPAIR_PLAN.md#course-folders-under-_curriculum). Use that queue for folder status and the programme for prerequisite order.
 
 ## Repair plan for the degree and industry tracks
 
@@ -111,16 +111,16 @@ At most three agents work in parallel, each on separate files; the coordinator v
 | B2-LA | CSE103 | 14 existing chapters, three checked labs, two worked sheets, a graded SVD image project, and a 90-minute exam with marking criteria. Duplicate guided pages are archived. | ✅ Assessed path complete 2026-12-12 |
 | B2-ARCHLAB | CSE204 | Ten existing chapters, three checked labs, two worked sheets, a checked architecture timing-budget project, and a 90-minute final with marking criteria. | ✅ 2026-12-12 |
 | B3-DB | CSE302 | 14 lectures, eight checked labs, six homework sheets, a ticket-office project and a final exam | ✅ 2026-12-11 |
-| B3-OS | CSE401 | 12 lectures, 7 labs with graders, 6 sheets, project, exam | ✅ 2026-11-30 |
-| B3-SEC | CSE403 | 13 chapters (crypto-heavy) | 🟨 |
+| B3-OS | CSE401 | 12 lectures, 7 labs with graders, 6 sheets, project, exam. All 12 lectures passed the lesson gate and the final four lectures' demos were rerun in WSL. | ✅ Assessed path 2026-11-30. Lecture review 2026-12-12. |
+| B3-SEC | CSE403 | 13 existing chapters. Chapter 13 now includes a checked authorization exercise. Audit the cryptography and identity chapters, then build defensive labs, worked sheets, a review project, and a marked exam. | 🟨 In development |
 | B3-AN | — | Gap | ⬜ |
 | B4-NET | CSE402 | Five lessons and checked labs, two worked sheets, an HTTPS release qualification project and a 90-minute exam | ✅ 2026-12-11 |
 | B4-TCS | CSE303 | 11 chapters | 🟨 |
-| B4-PROB | CSE203 | 12 chapters | 🟨 |
+| B4-PROB | CSE203 | 12 existing chapters, two checked labs, two worked sheets, a calibration project, and a marked 90-minute exam. | ✅ 2026-12-12 |
 | B4-SEM | — | Gap | ⬜ |
 | B5-NUM | CSE304 | 12 chapters | 🟨 |
 | B5-PRAK | CSE801 | Capstone chapters (partial fit) | 🟨 |
-| B5-ELEC-OOD | CSE301 | Wrapper over `06_OOP_Design` | 🟧 |
+| B5-ELEC-OOD | CSE301 | Three checked Java labs, two worked sheets, a checked parking-lot capstone, and a marked 90-minute final. | 🔨 Assessments ready. Reading audit open. |
 | B5-ELEC-IR | CSE404 | 8 chapters | 🟨 |
 | B5-ELEC-HCI | CSE802 | Chapters | 🟨 |
 | B5-ELEC-COMP | CSE701 | 10 chapters | 🟨 |

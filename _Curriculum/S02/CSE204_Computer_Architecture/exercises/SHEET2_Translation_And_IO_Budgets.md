@@ -5,7 +5,7 @@
 Allow 60 minutes. Distinguish CPU time, elapsed time, and bytes transferred. This sheet is worth 30 points.
 
 1. **Translation (10 points).** A two-entry fully associative LRU TLB starts cold. The access sequence is `A:2 B:2 A:2 A:3 B:2`. Only A:3 is nonpresent. Trace hits, successful walks, and faults with tags. Repeat with a flush on every untagged address-space switch. Count extra cycles at 30 per walk and 500 per fault, with no overlap.
-2. **DMA (10 points).** Move 2 MiB at 4 GB/s (decimal). Compute payload time. Setup costs 200 core cycles and completion costs 600. At 250 copies per second on a 2.5 GHz core, compute the CPU share of those overheads. A programmed copy uses an eight-byte device read and memory write per word at one cycle each. Compare CPU times for one DMA and one programmed copy.
+2. **DMA (10 points).** Move 2 MiB at 4 GB/s (decimal). Compute payload time. Setup costs 200 core cycles and completion costs 600. At 250 copies per second on a 2.5 GHz core, compute the CPU share of those overheads. A programmed copy uses one cycle to read each eight-byte word from the device and one more to write it to memory. Compare CPU times for one DMA and one programmed copy.
 3. **Offload (10 points).** A program takes four seconds. A kernel accounts for 60% of that time and an accelerator runs the kernel three times as fast. The transfer adds 0.2 s per run. Compute the end-to-end speedup. Give the threshold transfer time above which the offload is slower. State which part of this model assumes serialization.
 
 <details><summary>Worked answers and marking</summary>

@@ -283,23 +283,14 @@ Q5: Multiple testing with 50 A/B tests
 Under null (no effect in all 50 tests):
 Expected false positives = 50 × α = 50 × 0.05 = 2.5 false positives expected.
 
-If 5 tests show p < 0.05: these 5 may include real effects OR false positives.
-The 5 observations are suspicious given we expect 2.5 false positives by chance alone
-— but not conclusive.
+The count of five alone does not determine which results survive.
+Use the individual p-values and include all 50 tests in the family.
 
-Bonferroni correction:
-α_Bonferroni = α/m = 0.05/50 = 0.001.
+With the convention p ≤ α/m, the Bonferroni cutoff is 0.05/50 = 0.001.
+For example, with exact p-values {0.04, 0.03, 0.01, 0.001, 0.0008},
+the last two pass, including the value at the cutoff. If 0.001 is a
+rounded display value, check the unrounded result before classifying it.
 
-Apply to the 5 tests: only tests with p < 0.001 survive.
-
-If the 5 tests have p-values like {0.04, 0.03, 0.01, 0.001, 0.0008}:
-  Tests with p = 0.0008 (< 0.001): SURVIVES Bonferroni.
-  Tests with p = 0.001: borderline (equal to threshold, depends on strict/non-strict).
-  All others (p = 0.04, 0.03, 0.01): Do NOT survive.
-
-Only the most significant result (p = 0.0008) survives Bonferroni correction.
-This is why large-scale testing (genomics, A/B testing with many variants) requires
-proper multiple testing correction — many "significant" findings are false positives.
 ```
 
 </details>

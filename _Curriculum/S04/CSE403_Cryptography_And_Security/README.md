@@ -1,5 +1,11 @@
 # CSE403 — Cryptography & Security
 
+## Start here
+
+CSE403 is the teaching folder for [B3-SEC](../../PROGRAMME.md#b3--third-semester). The 13 chapters below already contain examples and review questions. The assessed path is in development.
+
+Start with the [worked authorization policy and checks](13_Threat_Modeling_Secure_SDLC.md#135-from-a-threat-to-an-authorization-test) for a short example of the kind of evidence you will produce. It traces a requirement across a trust boundary and turns it into regression tests. Then follow the chapter order below for the cryptographic foundations. Use the platform chapters on [secrets and PKI](../../../22_DevOps/25_Secrets_And_PKI.md) and [software supply chains](../../../22_DevOps/31_DevSecOps_Supply_Chain_And_Policy.md) when you reach deployment review.
+
 ## Description
 
 Security is not an afterthought — it is a first-class engineering concern. This course covers symmetric and asymmetric cryptography, hash functions, digital signatures, authentication protocols, TLS/SSL, common attack vectors (XSS, SQLi, CSRF), and secure software development practices. You will learn to think like an attacker in order to defend better.

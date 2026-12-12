@@ -37,8 +37,8 @@ B4-NET and the assessed B1-ARCH path are complete. Finish and verify each course
 | --- | --- |
 | B1 | B1-DISC handoff accepted. Track remaining B1-ARCH reference chapter review separately. |
 | B2 | All five programme courses meet the standard. B2-ARCHLAB uses its ten existing chapters, three checked labs, two worked sheets, a checked project, and a marked 90-minute exam. The ADS lesson-standard review continues on the agent board. |
-| B3 | B3-SEC and B3-AN. |
-| B4 | B4-TCS, B4-PROB and B4-SEM. |
+| B3 | [B3-SEC](S04/CSE403_Cryptography_And_Security/README.md) is in development. The first checked exercise traces authorization decisions. Review the existing cryptography and identity explanations next. Use the existing platform material for deployment review and add assessments after the examples pass. B3-AN remains a gap. |
+| B4 | B4-TCS and B4-SEM. B4-PROB has a complete assessed path in S02. |
 | B5–B6 | B5-NUM, B5-PRAK, the four elective folders, professional skills and B6-THESIS. |
 | M1 | Research methods, AI, security, advanced algorithms and internet protocols. |
 | M2–M3 | Software technology, distributed systems, data science and theoretical computer science. |
@@ -77,19 +77,20 @@ B4-NET and the assessed B1-ARCH path are complete. Finish and verify each course
 
 ## Course folders under `_Curriculum`
 
-The `S01`–`S08` names are the on-disk layout. The course IDs in the programme determine prerequisites and assessment order.
+Work through this table in folder order. Use the [programme](PROGRAMME.md) to check course prerequisites and the [course standard](03_BUILDOUT_PLAN.md#course-definition-of-done-decision-d016) to decide when a course is complete. The completion count uses the courses stored in each folder. CSE202 is a redirect to CSE201 and shares its assessment.
 
-| Folder | Observed state and first repair |
-| --- | --- |
-| [S01](S01/README.md) | CSE102 now has seven lessons and graded labs, two sheets, a project and a final exam. CSE101 and CSE104 have verified assessed routes. CSE103 has a verified assessed path using the 14 existing chapters. The three superseded guided copies are archived. |
-| [S02](S02/README.md) | CSE201 and CSE205 have checked lessons, labs and assessment artifacts. CSE202 redirects. CSE203 and CSE204 have chapters without artifact directories. B2-FPV has independently reviewed lessons, labs and assessments. Build probability exercises and architecture labs. |
-| [S03](S03/README.md) | CSE302 has 14 reviewed lecture pages, eight checked labs, six homework sheets, a ticket-office project and an exam. CSE301 needs an assessed elective, CSE303 needs worked formal problems, and CSE304 needs numerical experiments and error analysis. |
-| [S04](S04/README.md) | CSE401 has a full B3-OS layout and in-flight lecture edits. Recheck the affected Linux demos and labs. CSE402 meets the course standard, including its distributed retry lab, homework, project and exam. Add defensive system design and review exercises around CSE403 and turn CSE404 into a retrieval course with evaluation data. |
-| [S05](S05/README.md) | CSE501–504 are wrappers. Map their outcomes to the five frontend folders. Build small, runnable JS, React, CSS and integration units around one UI before assigning a frontend completion status. |
-| [S06](S06/README.md) | CSE601–604 are wrappers. Use CSE601 and CSE602 for the service and tests, CSE603 for deployment and recovery, and CSE604 for measured concurrency and JVM work after programming and OS. Each gets a lab or milestone with an observable outcome. |
-| [S07](S07/README.md) | CSE701, CSE702 and CSE704 have chapters. CSE703 is an ML wrapper. Add compiler traces and tests, distributed failure experiments, and advanced algorithm proofs. Fill the M1 AI and research-methods gaps through the programme and use CSE703 for the ML material it actually covers. |
-| [S08](S08/README.md) | CSE801–803 contain chapters and CSE804 is a career wrapper. Define capstone acceptance and review separate from thesis proposal, method, evidence and defence. Add HCI and ethics assessment. Route career work into the practice layer. |
-| [Templates](TEMPLATES/course_authoring_guide.md) | The guide and the learning-document standard define authoring requirements. Align templates and checker messages with the requirements for each artifact. Use B3-DB for trace-based explanations and B3-OS for runnable labs as starting models. |
+| Folder | Assessed courses complete | Remaining work |
+| --- | ---: | --- |
+| [S01](S01/README.md) | 4 of 4 | All four assessed paths are complete. Track the B1-ARCH reference review separately. |
+| [S02](S02/README.md) | 5 of 5 | All five assessed paths are complete. CSE203 supports B4 and has checked labs, worked sheets, a calibration project, and a final. |
+| [S03](S03/README.md) | 1 of 4 | CSE302 is complete. CSE301 has its three checked labs, two worked sheets, capstone and final. The schedule pointers, named Java demos, and bean-scope and replication explanations have been checked. Audit the remaining linked examples before promoting the course. Add worked formal problems to CSE303 and reproducible numerical experiments and error analysis to CSE304. |
+| [S04](S04/README.md) | 2 of 4 | CSE401 and CSE402 have assessed paths. The CSE401 lecture review is complete. All 12 lessons pass the gate, and the final four lessons' WSL demos and the Lab 6–7 references were rerun. Extend CSE403's checked authorization exercise into defensive assessments. Add evaluation data and assessed retrieval tasks to CSE404. |
+| [S05](S05/README.md) | 0 of 4 | Give CSE501–504 assessed routes through the existing JavaScript, TypeScript, React, CSS, and frontend integration lessons. Use one UI across the four courses so evidence carries forward. |
+| [S06](S06/README.md) | 0 of 4 | Build CSE601 and CSE602 around a checked service and its API tests. Use CSE603 to release and recover it. Use CSE604 to measure and explain concurrency and JVM behaviour. |
+| [S07](S07/README.md) | 0 of 4 | Assess compiler traces in CSE701, distributed failure experiments in CSE702, ML evaluation in CSE703, and proofs and measured comparisons in CSE704. |
+| [S08](S08/README.md) | 0 of 4 | Assess software delivery in CSE801, user research and interaction design in CSE802, evidence-based ethics decisions in CSE803, and timed technical practice with feedback in CSE804. |
+
+Keep the count current as each assessed path passes verification. The [authoring guide](TEMPLATES/course_authoring_guide.md) defines how to structure new material. Programme gaps without an S01–S08 folder remain in the [programme build order](PROGRAMME.md#build-order).
 
 ## Repository support and historical folders
 

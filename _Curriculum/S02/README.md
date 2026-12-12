@@ -15,7 +15,7 @@ Start with the prerequisites in each syllabus. The [B1 programme](../PROGRAMME.m
 ## Other course pages in this folder
 
 - [CSE202](CSE202_Algorithms_And_Complexity/) directs learners to the combined Algorithms and Data Structures course.
-- [CSE203 Probability and Statistics](CSE203_Probability_And_Statistics/) supports [B4](../PROGRAMME.md#b4--fourth-semester).
+- [CSE203 Probability and Statistics](CSE203_Probability_And_Statistics/) has a complete assessed path and supports [B4](../PROGRAMME.md#b4--fourth-semester). All five distinct courses stored in S02 now have assessed paths.
 
 ## Enterprise companion
 

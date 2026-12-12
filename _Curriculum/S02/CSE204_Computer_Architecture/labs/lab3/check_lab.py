@@ -1,5 +1,4 @@
 """Verify translation traces against distinct resident-page reuse distance."""
-import importlib.util
 from itertools import product
 from pathlib import Path
 import sys
@@ -31,11 +30,13 @@ class TranslationTests(unittest.TestCase):
     def test_context_identity_and_flush(self):
         addresses = [(1, 0), (2, 0), (1, 0), (2, 0)]
         before = addresses.copy()
-        self.assertEqual(candidate.trace_translations(addresses, RESIDENT, 2, tagged=True),
+        resident = set(RESIDENT)
+        self.assertEqual(candidate.trace_translations(addresses, resident, 2, tagged=True),
                          ("walk", "walk", "hit", "hit"))
-        self.assertEqual(candidate.trace_translations(addresses, RESIDENT, 2, tagged=False),
+        self.assertEqual(candidate.trace_translations(addresses, resident, 2, tagged=False),
                          ("walk", "walk", "walk", "walk"))
         self.assertEqual(addresses, before)
+        self.assertEqual(resident, RESIDENT)
 
     def test_fault_does_not_allocate_but_context_switch_still_flushes(self):
         self.assertEqual(candidate.trace_translations(
@@ -67,13 +68,14 @@ class TranslationTests(unittest.TestCase):
                     ), expected_trace(accesses, entries, tagged), (accesses, entries, tagged))
 
 
+
+def setup(submission):
+    global candidate
+    candidate = submission
+
+
 if __name__ == "__main__":
-    sys.dont_write_bytecode = True
-    path = Path(sys.argv.pop(1))
-    spec = importlib.util.spec_from_file_location("candidate", path)
-    candidate = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(candidate)
-    except SystemExit as error:
-        raise SystemExit("Candidate exited before the checker could run") from error
-    unittest.main(verbosity=2)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "tools"))
+    from check_python_submission import check
+
+    raise SystemExit(check(__file__, TranslationTests, setup))

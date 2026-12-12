@@ -1,33 +1,33 @@
 """Check branch predictions, LRU order, and cache traffic."""
-import importlib.util
 from itertools import product
 from pathlib import Path
+from random import Random
 import sys
 import unittest
 
 
-def expected_cache(trace, back, allocate):
+def expected_cache(trace, back, allocate, line_bytes=8, sets=2, ways=2):
     # An independent oracle. Last-use timestamps choose the oldest resident.
-    lines = [{}, {}]
+    lines = [{} for _ in range(sets)]
     dirty = set()
     hits = []
     reads = writes = 0
     for timestamp, (operation, address) in enumerate(trace):
-        block = address // 8
-        current_set = lines[block % 2]
+        block = address // line_bytes
+        current_set = lines[block % sets]
         present = block in current_set
         hits.append(present)
         if not present and operation == "W" and not allocate:
             writes += 1
             continue
         if not present:
-            reads += 8
-            if len(current_set) == 2:
+            reads += line_bytes
+            if len(current_set) == ways:
                 victim = min(current_set, key=current_set.get)
                 del current_set[victim]
                 if victim in dirty:
                     dirty.remove(victim)
-                    writes += 8
+                    writes += line_bytes
         current_set[block] = timestamp
         if operation == "W":
             if back:
@@ -86,14 +86,33 @@ class PolicyTests(unittest.TestCase):
                         trace, 8, 2, 2, write_back=back, write_allocate=allocate
                     ), expected_cache(trace, back, allocate), (trace, back, allocate))
 
+    def test_varied_cache_geometry(self):
+        rng = Random(204)
+        for case in range(400):
+            line_bytes = rng.choice((4, 8, 16, 32))
+            sets = rng.choice((1, 2, 4))
+            ways = rng.randrange(1, 5)
+            back, allocate = (rng.choice((True, False)) for _ in range(2))
+            trace = [(rng.choice("RW"), rng.randrange(12 * line_bytes))
+                     for _ in range(rng.randrange(10, 60))]
+            with self.subTest(case=case, line_bytes=line_bytes, sets=sets, ways=ways):
+                expected = expected_cache(trace, back, allocate, line_bytes, sets, ways)
+                before = trace.copy()
+                result = candidate.cache_trace(
+                    trace, line_bytes, sets, ways, write_back=back, write_allocate=allocate
+                )
+                self.assertEqual(result, expected)
+                self.assertTrue(all(type(hit) is bool for hit in result[0]))
+                self.assertEqual(trace, before)
+
+
+def setup(submission):
+    global candidate
+    candidate = submission
+
 
 if __name__ == "__main__":
-    sys.dont_write_bytecode = True
-    path = Path(sys.argv.pop(1))
-    spec = importlib.util.spec_from_file_location("candidate", path)
-    candidate = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(candidate)
-    except SystemExit as error:
-        raise SystemExit("Candidate exited before the checker could run") from error
-    unittest.main(verbosity=2)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "tools"))
+    from check_python_submission import check
+
+    raise SystemExit(check(__file__, PolicyTests, setup))

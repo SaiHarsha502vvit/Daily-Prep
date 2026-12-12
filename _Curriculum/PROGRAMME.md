@@ -70,7 +70,7 @@ All five courses meet the programme standard. See the [B2 semester guide](S02/RE
 | --- | --- | --- | --- | --- |
 | B3-DB | Databases | TUM IN0008 Grundlagen: Datenbanken (6) | [Course page](S03/CSE302_Databases_And_SQL/README.md): 14 lectures, eight checked labs, six homework sheets, a ticket-office project and a 90-minute final exam | ✅ Meets standard (2026-12-11) |
 | B3-OS | Operating Systems and System Software | TUM IN0009 Grundlagen: Betriebssysteme und Systemsoftware (5) | [CSE401](S04/CSE401_Operating_Systems/README.md) single page; verified kernel chapters [I01](../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md), [I02](../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md); `22_DevOps/16_Linux_Administration.md`; `13_Developer_Essentials/19_Concurrency_Models_Coroutines.md` — rebuilt as [12 lectures, 7 graded labs, 6 exercise sheets, a project and an exam](S04/CSE401_Operating_Systems/README.md) | ✅ Meets standard (2026-11-30) |
-| B3-SEC | IT Security | TUM IN0042 IT-Sicherheit (5) | [CSE403 Cryptography and Security](S04/CSE403_Cryptography_And_Security/README.md), 13 chapters (cryptography-heavy, so partial for this course); `22_DevOps/25` secrets and PKI, `22_DevOps/31` supply chain | 🟨 Chapters exist (partial fit) |
+| B3-SEC | IT Security | TUM IN0042 IT-Sicherheit (5) | [CSE403 Cryptography and Security](S04/CSE403_Cryptography_And_Security/README.md), 13 chapters (cryptography-heavy, so partial for this course); `22_DevOps/25` secrets and PKI, `22_DevOps/31` supply chain | 🟨 In development. First authorization exercise checked. |
 | B3-AN | Analysis for Informatics | TUM MA0902 Analysis für Informatik (8) | No course. (CSE304 Numerical Methods is a different subject and is not counted here.) | ⬜ Gap |
 
 ### B4 — fourth semester
@@ -79,7 +79,7 @@ All five courses meet the programme standard. See the [B2 semester guide](S02/RE
 | --- | --- | --- | --- | --- |
 | B4-NET | Computer Networks and Distributed Systems | TUM IN0010 Grundlagen: Rechnernetze und Verteilte Systeme (6) | [CSE402](S04/CSE402_Computer_Networks/README.md), five lessons and labs, worked homework, a release qualification project and a final exam | ✅ Meets standard (2026-12-11) |
 | B4-TCS | Introduction to Theoretical Computer Science | TUM IN0011 Einführung in die Theoretische Informatik (8) | [CSE303 Theory of Computation](S03/CSE303_Theory_Of_Computation/README.md), 11 chapters | 🟨 Chapters exist |
-| B4-PROB | Discrete Probability Theory | TUM IN0018 Diskrete Wahrscheinlichkeitstheorie (6) | [CSE203 Probability and Statistics](S02/CSE203_Probability_And_Statistics/README.md), 12 chapters | 🟨 Chapters exist |
+| B4-PROB | Discrete Probability Theory | TUM IN0018 Diskrete Wahrscheinlichkeitstheorie (6) | [CSE203 Probability and Statistics](S02/CSE203_Probability_And_Statistics/README.md), 12 chapters, two checked labs, two worked sheets, a calibration project, and a marked final | ✅ Assessed path complete (2026-12-12) |
 | B4-SEM | Seminar (reading, writing and presenting research) | TUM IN0014 Seminar (5) | No course | ⬜ Gap |
 
 ### B5–B6 — third year
@@ -88,7 +88,7 @@ All five courses meet the programme standard. See the [B2 semester guide](S02/RE
 | --- | --- | --- | --- | --- |
 | B5-NUM | Numerical Programming | TUM IN0019 Numerisches Programmieren (6) | [CSE304 Numerical Methods](S03/CSE304_Numerical_Methods/README.md), 12 chapters | 🟨 Chapters exist |
 | B5-PRAK | Practical Project (team software project) | TUM IN0012 Bachelor-Praktikum (10) | [CSE801 Capstone](S08/CSE801_Capstone_Project/README.md) (partial), `00_CURRICULUM/PROJECTS` | 🟨 Chapters exist (partial fit) |
-| B5-ELEC-OOD | Elective: Object-Oriented Design and Design Patterns | TUM "Wahlmodule Informatik" (at least 18 ECTS of electives in total) | [CSE301](S03/CSE301_OOP_And_Design_Patterns/README.md) wrapper over `06_OOP_Design` | 🟧 Wrapper |
+| B5-ELEC-OOD | Elective: Object-Oriented Design and Design Patterns | TUM "Wahlmodule Informatik" (at least 18 ECTS of electives in total) | [CSE301](S03/CSE301_OOP_And_Design_Patterns/README.md) uses existing design readings and has three checked labs, two worked sheets, a parking-lot capstone, and a marked final | 🔨 Assessments ready. Reading audit open. |
 | B5-ELEC-IR | Elective: Information Retrieval | Wahlmodule Informatik | [CSE404](S04/CSE404_Information_Retrieval/README.md), 8 chapters | 🟨 Chapters exist |
 | B5-ELEC-HCI | Elective: Human–Computer Interaction | Wahlmodule Informatik | [CSE802](S08/CSE802_Human_Computer_Interaction/README.md), chapters | 🟨 Chapters exist |
 | B5-ELEC-COMP | Elective: Compilers | Wahlmodule Informatik | [CSE701 Compilers](S07/CSE701_Compilers_And_Language_Processing/README.md), 10 chapters (also used in MS-SWTECH) | 🟨 Chapters exist |
@@ -153,6 +153,8 @@ Each track is a professional course to the same standard as a degree course: rea
 ---
 
 ## Build order
+
+The [S01–S08 delivery queue](04_FOLDER_REPAIR_PLAN.md#course-folders-under-_curriculum) records which course folders are complete and what remains in each. The course IDs on this page define the learner's prerequisite order.
 
 1. ~~B3-OS (pilot)~~ — done 2026-11-30.
 2. The rest of the **BSc spine**, wrappers and gaps first (B3-AN and B4-SEM), then the 🟨 courses checked and completed against the standard.

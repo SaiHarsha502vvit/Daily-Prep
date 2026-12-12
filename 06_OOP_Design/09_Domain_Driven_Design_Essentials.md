@@ -56,8 +56,8 @@ public class Ddd {
             Objects.requireNonNull(currency);
         }
         static Money usd(long cents) { return new Money(cents, "USD"); }
-        Money plus(Money o) { requireSame(o); return new Money(cents + o.cents, currency); }
-        Money times(int n) { return new Money(cents * n, currency); }
+        Money plus(Money o) { requireSame(o); return new Money(Math.addExact(cents, o.cents), currency); }
+        Money times(int n) { return new Money(Math.multiplyExact(cents, n), currency); }
         boolean exceeds(Money o) { requireSame(o); return cents > o.cents; }
         private void requireSame(Money o) {
             if (!currency.equals(o.currency)) throw new IllegalArgumentException("currency mismatch");

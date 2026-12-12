@@ -134,7 +134,7 @@ Singleton Pattern → ParkingLot instance (debatable, prefer DI)
 
 <details><summary>Answer</summary>
 
-**Who?** The thread executing `parkVehicle` acquires the intrinsic lock on the `ParkingLot` instance. **When?** At method entry, released at method exit. **Bug without synchronized:** Thread A calls `spots.stream().filter(canFit).findFirst()` and gets Spot #42. Thread B does the same BEFORE Thread A calls `spot.park()` — both threads see Spot #42 as available. Both park on the same spot → double-booking. The `synchronized` ensures atomicity of the check-then-act sequence. **Better alternative:** Use `ConcurrentLinkedQueue<ParkingSpot>` per size — `poll()` is atomic. Or use database-level `SELECT ... FOR UPDATE` in a real system.
+**Who?** The thread executing `parkVehicle` acquires the intrinsic lock on the `ParkingLot` instance. **When?** At method entry, released at method exit. **Bug without synchronized:** Thread A calls `spots.stream().filter(canFit).findFirst()` and gets Spot #42. Thread B does the same BEFORE Thread A calls `spot.park()` — both threads see Spot #42 as available. Both park on the same spot → double-booking. The `synchronized` ensures atomicity of the check-then-act sequence. A queue per size can make taking one free spot atomic, but the lot still needs to coordinate the active ticket and the vehicle's other claims. For a single lot instance, guard the whole operation with the same lock. With two processes, coordinate through shared storage, such as a database transaction that locks the relevant rows and enforces uniqueness.
 
 </details>
 

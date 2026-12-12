@@ -1,7 +1,7 @@
 """Check integration of the three existing lab models."""
-import importlib.util
+import copy
 from pathlib import Path
-import subprocess
+from random import Random
 import sys
 import unittest
 
@@ -67,44 +67,50 @@ class BudgetTests(unittest.TestCase):
                 })
 
 
-COMPLETION = "Verified architecture budget passed."
+    def test_varied_workloads_and_inputs_preserved(self):
+        rng = Random(405)
+        for case in range(300):
+            resident = {(context, page) for context in range(3) for page in range(4)
+                        if rng.randrange(2)}
+            trace = (
+                [(kind, None if kind == "store" else rng.randrange(5),
+                  tuple(rng.randrange(5) for _ in range(2)))
+                 for kind in (rng.choice(("alu", "load", "store"))
+                              for _ in range(rng.randrange(18)))],
+                "".join(rng.choice("TN") for _ in range(rng.randrange(18))),
+                [(rng.choice("RW"), rng.randrange(128)) for _ in range(rng.randrange(18))],
+                [(rng.randrange(3), rng.randrange(4)) for _ in range(rng.randrange(18))],
+                resident,
+            )
+            config = dict(
+                BASELINE, clock_ps=rng.randrange(100, 400), branch_initial=rng.randrange(4),
+                branch_penalty=rng.randrange(16), line_bytes=rng.choice((4, 8, 16, 32)),
+                sets=rng.choice((1, 2, 4)), ways=rng.randrange(1, 5),
+                write_back=rng.choice((True, False)), write_allocate=rng.choice((True, False)),
+                fill_cycles=rng.randrange(40), write_byte_cycles=rng.randrange(5),
+                tlb_entries=rng.randrange(1, 6), tagged=rng.choice((True, False)),
+                walk_cycles=rng.randrange(80), fault_cycles=rng.randrange(200, 600),
+            )
+            before = copy.deepcopy((trace, config))
+            with self.subTest(case=case):
+                expected = reference.evaluate(*trace, config)
+                actual = candidate.evaluate(*trace, config)
+                self.assertEqual(actual, expected)
+                self.assertTrue(all(type(value) is int for value in actual.values()))
+                self.assertEqual((trace, config), before)
 
 
-def run_candidate(path):
-    global candidate
-    sys.dont_write_bytecode = True
-    labs = Path(__file__).resolve().parents[1] / "labs"
-    for number in range(1, 4):
-        sys.path.insert(0, str(labs / f"lab{number}" / "reference"))
-    spec = importlib.util.spec_from_file_location("candidate", path)
-    candidate = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(candidate)
-    except SystemExit as error:
-        raise SystemExit("Candidate exited before the checker could run") from error
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(BudgetTests)
-    expected_tests = suite.countTestCases()
-    result = unittest.TextTestRunner(verbosity=2).run(suite)
-    if not result.wasSuccessful() or result.testsRun != expected_tests:
-        return 1
-    print(COMPLETION, flush=True)
-    return 0
-
-
-def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--candidate":
-        return run_candidate(Path(sys.argv[2]))
-    if len(sys.argv) != 2:
-        raise SystemExit("Usage: python check_project.py PATH_TO_YOUR_COPY")
-    result = subprocess.run(
-        [sys.executable, str(Path(__file__).resolve()), "--candidate", sys.argv[1]],
-        stdout=subprocess.PIPE, text=True,
-    )
-    print(result.stdout, end="")
-    if result.returncode != 0 or COMPLETION not in result.stdout.splitlines():
-        raise SystemExit("Submission did not complete the budget checks successfully.")
-    return 0
+def setup(submission):
+    global candidate, reference
+    candidate = submission
+    reference = load_module("reference_budget", Path(__file__).resolve().parent / "reference/budget.py")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    course = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(course.parents[2] / "tools"))
+    for number in range(1, 4):
+        sys.path.insert(0, str(course / "labs" / f"lab{number}" / "reference"))
+    from check_python_submission import check, load_module
+
+    raise SystemExit(check(__file__, BudgetTests, setup))

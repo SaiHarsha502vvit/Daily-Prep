@@ -1,220 +1,111 @@
 # CSE301 — OOP & Design Patterns
 
-## Semester 3 · Full-Stack Foundation
+## Start here
 
-> **Total estimated time:** ~130 hours (16 weeks, ~8h/week)
-> **Outcome:** You can refactor a legacy codebase using SOLID, recognize when a GoF pattern is the right tool (and when it's accidental complexity), and conduct LLD interviews from a position of derivation, not memorization.
-> **Capstone:** Refactor a real-world legacy module (parking lot, BookMyShow, ride-share) end-to-end using SOLID + 3-5 patterns. Defend every pattern choice in writing.
+CSE301 is the [object-oriented design elective](../../PROGRAMME.md#b5b6--third-year). The schedule uses the existing OOP module as its reading route. The assessments below are ready to run. The course stays in rebuild while the remaining linked explanations and examples are reviewed. Start with the [first worked exercise](#week-1--encapsulation-inheritance-polymorphism), then use the [OOP principles chapter](../../../06_OOP_Design/01_OOPS_Principles.md) and the [existing problem sets](../../../06_OOP_Design/06b_PROBLEM_SETS.md).
 
----
+Allow about 130 hours over 16 weeks, including the labs, written work, and capstone. Use JDK 21 for the graded code.
 
-## Navigation
+### Outcomes
 
-| Course                                                                | Description |
-| --------------------------------------------------------------------- | ----------- |
-| **CSE301 — OOP & Design Patterns**                                    | This course |
-| **[CSE302 — Databases & SQL](../CSE302_Databases_And_SQL/README.md)** | S03 sibling |
-| **[CSE303 — Theory of Computation](../CSE303_Theory_Of_Computation/README.md)** | S03 sibling |
-| **[CSE304 — Numerical Methods](../CSE304_Numerical_Methods/README.md)** | S03 sibling |
-
-| Related Modules                                       | Cross-Reference                                            |
-| ----------------------------------------------------- | ---------------------------------------------------------- |
-| `06_OOP_Design/`                                      | Primary source — every chapter cited below                 |
-| `07_Modern_Java/`                                     | Spring DI uses these patterns; required for Unit 6-7       |
-| `10_Enterprise_Systems/`                              | DDD, bounded contexts, aggregate roots                     |
-| `14_Mental_Models/`                                   | Decision frameworks for pattern selection                  |
-| `20_Interview_Mastery/`                               | LLD + System Design interview questions and rubrics        |
-
----
+- State and test a type's preconditions and postconditions.
+- Select a design pattern from the change it needs to support and explain its cost.
+- Keep order and booking state consistent across valid, rejected, and concurrent operations.
+- Defend a design using a hand trace, executable checks, and a review of its storage boundary.
 
 ## Prerequisites
 
-- `CSE102 Programming Fundamentals` — Java syntax + classes
-- `CSE201 Data Structures` — for the LLD problems (parking lot uses queues, BookMyShow uses trees)
-- `06_OOP_Design/01_OOPS_Principles.md` §1-2 — encapsulation/inheritance/polymorphism baseline
-
-**Constraint:** This course is NOT memorizing the 23 GoF patterns. It is learning to RECOGNIZE when a pattern is the right answer to a constraint. A learner who memorizes patterns and applies them everywhere creates worse code than one who knows zero patterns and writes clear procedural code.
-
----
-
-## 🗓️ Week-by-Week Plan
-
-### UNIT 1 — OOP Foundations (Weeks 1–2)
-
-**Learning Outcomes:**
-
-- Distinguish encapsulation from data hiding (they are not the same)
-- Apply composition over inheritance with concrete refactoring exercises
-- Reason about Liskov Substitution from the FAILURE direction (Boeing 737 MAX case study)
+- [B1-PROG](../../S01/CSE102_Programming_Fundamentals/README.md) for Java and tests.
+- [B2-ADS](../../S02/CSE201_Data_Structures/README.md) for reasoning about collection operations and their cost.
+- [B2-SE](../../S02/CSE205_Software_Engineering/README.md) for refactoring and review.
+- [B3-DB](../CSE302_Databases_And_SQL/README.md) for the capstone's shared-storage justification.
 
 ---
 
-#### Week 1 — Encapsulation, Inheritance, Polymorphism
+## Weekly plan
 
-| Day | Topic                                  | Read                                              | Do                                                       |
-| --- | -------------------------------------- | ------------------------------------------------- | -------------------------------------------------------- |
-| 1   | Encapsulation — what to hide and why   | `06_OOP_Design/01_OOPS_Principles.md` §1-2        | Find encapsulation violations in a sample codebase       |
-| 2   | Inheritance hierarchies — when to use  | `06_OOP_Design/01_OOPS_Principles.md` §3          | Trace: why does `Rectangle ↔ Square` violate LSP?        |
-| 3   | Polymorphism — runtime vs compile-time | `06_OOP_Design/01_OOPS_Principles.md` §4          | Write Java code where method overriding goes wrong       |
-| 4   | Composition over inheritance           | `06_OOP_Design/01_OOPS_Principles.md` §5          | Refactor a Vehicle inheritance tree to composition       |
-| 5   | Lab + Review                           | —                                                 | Lab: refactor `Bird → FlyingBird, NonFlyingBird` problem |
-| 6–7 | Review + Problem Set OOP-PS1           | —                                                 | `06_OOP_Design/06b_PROBLEM_SETS.md` PS-1                  |
+The readings below are the existing teaching pages. Start each unit by predicting an example, then work through the reading and verify your answer in the associated assessment. Code blocks labelled as sketches illustrate a design. Use the lab or named demo command for executable practice.
+
+| Weeks | Hours | Read | Work |
+| --- | ---: | --- | --- |
+| 1–2 | 16 | [OOP from first principles](../../../06_OOP_Design/01_OOPS_Principles/02_oop_from_first_principles.md) and [composition and inheritance](../../../06_OOP_Design/01_OOPS_Principles/03_composition_vs_inheritance.md) | State the contract for each interface in the [worked substitution example](#week-1--encapsulation-inheritance-polymorphism). Verify what Java accepts. |
+| 3–4 | 16 | [SOLID principles](../../../06_OOP_Design/01_OOPS_Principles/04_solid_principles.md), [Strategy](../../../06_OOP_Design/08_Design_Patterns_Java/03_behavioral_patterns.md#8-strategy--swap-algorithms-at-runtime), and [OOP-PS1](../../../06_OOP_Design/06b_PROBLEM_SETS.md#problem-set-oop-ps1--solid-principles) | Complete Lab 1. Add a strategy and show whether the caller contract changes. |
+| 5 | 8 | [Creational patterns](../../../06_OOP_Design/02_Design_Patterns/02_creational_patterns.md) and [remaining GoF patterns](../../../06_OOP_Design/12_Remaining_GoF_Patterns.md) for Prototype and Abstract Factory | Compare a constructor, a factory, and a builder for one required field and two optional fields. State what each caller must supply. |
+| 6 | 8 | [Structural patterns in Java](../../../06_OOP_Design/08_Design_Patterns_Java/02_structural_patterns.md) and the [DDD Order walkthrough](../../../06_OOP_Design/09_Domain_Driven_Design_Essentials.md#4-walkthrough) | Complete Lab 2 and Sheet 1. Separate a format conversion from the rule that rejects a state change. |
+| 7–8 | 16 | [Behavioral patterns in Java](../../../06_OOP_Design/08_Design_Patterns_Java/03_behavioral_patterns.md) and [OOP-PS2](../../../06_OOP_Design/06b_PROBLEM_SETS.md#problem-set-oop-ps2--design-patterns-gof) | Complete Lab 3 and Sheet 2. Trace a failed observer and a repeated operation. |
+| 9–12 | 30 | [Parking lot, movie booking, expense sharing, and elevator cases](../../../06_OOP_Design/07_LLD_Solved_Problems/01_the_lld_interview_framework.md) and the [LRU case](../../../02_Data_Structures/01c_LinkedList/04_proof_corner_three_derivations_from_first.md#problem-1-lru-cache--o1-get-and-put) | For each case, draw state ownership and trace an operation. Start the parking capstone in Week 9 and revisit the concurrency boundary after studying booking. |
+| 13–15 | 24 | [Request flow and replication](../../../06_OOP_Design/03_System_Design/05_practice_exercises.md) and [database integrity](../CSE302_Databases_And_SQL/lectures/L06_Integrity_Views_Triggers_And_Application_Access.md) | Trace a second application process through the same reservation policy. Explain where a shared constraint preserves the invariant and where a delayed read can disagree with the writer. |
+| 16 | 12 | [Parking-lot capstone](project/PROJECT_Refactor_A_Parking_Lot.md) and [90-minute final](exam/EXAM.md) | Finish the implementation and evidence, then take the exam. |
+
+## Week 1 — Encapsulation, Inheritance, Polymorphism
 
 **Section Challenge (Liskov Substitution failure):**
 
-> A `Bird` class has a `fly()` method. You add `Penguin extends Bird`. Penguins can't fly, so you throw `UnsupportedOperationException`. Now your `feedBirdsInZoo(List<Bird>)` method crashes whenever it encounters a Penguin. What does this reveal about the design, and what is the actual fix?
+> A `Bird` class has a `fly()` method. You add `Penguin extends Bird`. Penguins can't fly, so you throw `UnsupportedOperationException`. A caller uses `fly()` to move each bird to an enclosure. It crashes when it reaches a Penguin. What does this reveal about the design, and what is the actual fix?
 
 <details>
 <summary>Answer</summary>
 
+The base type promises that a caller can request flight on any `Bird`. The subtype violates that promise when it throws for a supported call. Feeding uses a different capability. Give the feeding operation the `Bird` interface and give the flight operation the narrower `Flyable` interface.
+
+Run this as `java SubstitutionDemo.java` with JDK 21. The feeding calls use both objects through the same interface. The flight call accepts the eagle through a separate interface.
+
+```java
+import java.util.List;
+
+class SubstitutionDemo {
+    interface Bird { String eat(); }
+    interface Flyable { String fly(); }
+
+    record Eagle() implements Bird, Flyable {
+        public String eat() { return "eagle fed"; }
+        public String fly() { return "eagle in flight"; }
+    }
+
+    record Penguin() implements Bird {
+        public String eat() { return "penguin fed"; }
+    }
+
+    static void feed(List<Bird> birds) {
+        for (Bird bird : birds) {
+            System.out.println(bird.eat());
+        }
+    }
+
+    static void moveByFlight(Flyable bird) {
+        System.out.println(bird.fly());
+    }
+
+    public static void main(String[] args) {
+        var eagle = new Eagle();
+        var penguin = new Penguin();
+        feed(List.of(eagle, penguin));
+        moveByFlight(eagle);
+    }
+}
 ```
-WHAT WENT WRONG:
-  Liskov Substitution Principle (LSP) says: anywhere you accept a Bird,
-  you must accept a Penguin (subtype) without changing behavior.
-  Throwing UnsupportedOperationException CHANGES behavior — the caller
-  designed for "all birds can fly" and Penguin breaks that contract.
 
-THE NAIVE FIX (wrong):
-  Add `if (bird instanceof Penguin) skip;` in every caller.
-  This makes EVERY caller aware of Penguin specifically — that's the
-  Open/Closed Principle violation. Every new flightless bird becomes
-  a code change in every caller.
-
-THE STRUCTURAL FIX:
-  The taxonomy is wrong. `Bird` is too broad to share a `fly()` method.
-  Refactor:
-    interface Bird { void eat(); String getName(); }
-    interface Flyable { void fly(); }
-    class Eagle implements Bird, Flyable { ... }
-    class Penguin implements Bird { ... } // no fly()
-  Now `flyBirdsOverField(List<Flyable>)` and `feedBirdsInZoo(List<Bird>)`
-  are different methods, accepting the precise capability they need.
-
-REAL-WORLD ECHO:
-  The Boeing 737 MAX MCAS system implicitly assumed all pilots
-  could disable the auto-trim with a specific procedure. Some pilots
-  COULDN'T (under specific stress conditions). The interface contract
-  "pilot disables MCAS" was violated by reality. People died.
-  Liskov violations in code are inconvenient; in physical systems
-  they kill. The principle matters because it represents a real
-  taxonomical truth about substitutability.
-```
+Expected output is `eagle fed`, `penguin fed`, and `eagle in flight`, on separate lines. Substitute `penguin` in the last call and predict what the compiler will report. Feeding still accepts the penguin because it provides the contract that method needs.
 
 </details>
 
 ---
 
-#### Week 2 — Abstraction & Coupling
+## Assessed practice
 
-| Day | Topic                                | Read                                              | Do                                                       |
-| --- | ------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- |
-| 1   | Abstract classes vs interfaces        | `06_OOP_Design/01_OOPS_Principles.md` §6          | When does each fit? Trace 3 scenarios                    |
-| 2   | Coupling — afferent and efferent     | `06_OOP_Design/01_OOPS_Principles.md` §7          | Measure coupling in a sample with ASM or JDepend         |
-| 3   | Cohesion — what belongs together     | `06_OOP_Design/01_OOPS_Principles.md` §8          | Split a God Class into cohesive units                    |
-| 4–5 | Lab + Review                         | —                                                 | Lab: refactor a 500-line God Class                       |
-| 6–7 | Problem Set OOP-PS2                  | —                                                 | `06_OOP_Design/06b_PROBLEM_SETS.md` PS-2                  |
+| Work | Weight | When to use it |
+| --- | ---: | --- |
+| [Lab 1. Route strategies](labs/LAB1_Register_And_Route_Strategies.md) | 10% | After the SOLID and Strategy readings. |
+| [Lab 2. Adapt quotes and protect orders](labs/LAB2_Adapt_Quotes_And_Protect_Orders.md) | 10% | After Adapter and Decorator. |
+| [Lab 3. Publish a placed order](labs/LAB3_Publish_A_Placed_Order.md) | 10% | After Observer. |
+| [Two worked sheets](exercises/WORKED_SHEETS.md) | 15% | Sheet 1 after Lab 2. Sheet 2 after Lab 3. |
+| [Parking-lot capstone](project/PROJECT_Refactor_A_Parking_Lot.md) | 30% | After the low-level design cases. |
+| [Final exam](exam/EXAM.md) | 25% | After the capstone. |
 
----
+Use the [existing problem sets](../../../06_OOP_Design/06b_PROBLEM_SETS.md) for more SOLID, pattern-selection, and low-level design practice.
 
-### UNIT 2 — SOLID Principles (Weeks 3–4)
+## Verification
 
-**Learning Outcomes:**
+The three lab references, parking-lot reference, and named Substitution, Adapter, GoF, and DDD examples ran on JDK 21. The capstone checker exercises 40 races for the last spot, rejects reused ticket IDs, and checks cancellations using all retired IDs in a 50-session trace. The routing lab checks case-sensitive gateway lookup.
 
-- Apply each SOLID principle with before/after refactoring examples
-- Recognize SRP violations via the "reasons to change" test
-- Use OCP to eliminate `if-instanceof` chains via polymorphism
-
-#### Week 3 — SRP, OCP
-
-`06_OOP_Design/01_OOPS_Principles.md` §9-10 — Single Responsibility (production failure story: UserService doing too much), Open/Closed (discount calculator extension).
-
-#### Week 4 — LSP, ISP, DIP
-
-`06_OOP_Design/01_OOPS_Principles.md` §11-13 — Liskov, Interface Segregation, Dependency Inversion + IoC containers (Spring preview).
-
----
-
-### UNIT 3 — Creational Patterns (Week 5)
-
-**Learning Outcomes:**
-
-- Implement Singleton, Factory Method, Abstract Factory, Builder, Prototype
-- Recognize when each pattern is overkill vs essential
-
-| Day | Topic                                | Read                                              | Do                                                       |
-| --- | ------------------------------------ | ------------------------------------------------- | -------------------------------------------------------- |
-| 1   | Singleton — thread-safe lazy init    | `06_OOP_Design/02_Design_Patterns.md` §3.1        | Implement 4 ways: eager, lazy+sync, DCL, holder; compare |
-| 2   | Factory Method + Abstract Factory    | `06_OOP_Design/02_Design_Patterns.md` §3.2-3.3    | Refactor `new Logger(type)` switch to Factory            |
-| 3   | Builder — when constructor explodes  | `06_OOP_Design/02_Design_Patterns.md` §3.4        | Build an immutable Email with 20 optional fields         |
-| 4   | Prototype + Object Pool              | `06_OOP_Design/02_Design_Patterns.md` §3.5        | When is shallow vs deep clone correct? Demonstrate       |
-| 5–7 | Review + Problem Set OOP-PS3         | —                                                 | `06_OOP_Design/06b_PROBLEM_SETS.md` PS-3                  |
-
----
-
-### UNIT 4 — Structural Patterns (Week 6)
-
-| Pattern | When                                                 | Read                                              |
-| ------- | ---------------------------------------------------- | ------------------------------------------------- |
-| Adapter | Convert one interface to another                     | `06_OOP_Design/02_Design_Patterns.md` §4.1        |
-| Bridge  | Decouple abstraction from implementation             | `06_OOP_Design/02_Design_Patterns.md` §4.2        |
-| Composite | Tree of objects treated uniformly                  | `06_OOP_Design/02_Design_Patterns.md` §4.3        |
-| Decorator | Add behavior without modification (Java IO streams) | `06_OOP_Design/02_Design_Patterns.md` §4.4        |
-| Facade  | Simplify complex subsystem                           | `06_OOP_Design/02_Design_Patterns.md` §4.5        |
-| Flyweight | Share state to reduce memory                       | `06_OOP_Design/02_Design_Patterns.md` §4.6        |
-| Proxy   | Lazy load, access control, remote                   | `06_OOP_Design/02_Design_Patterns.md` §4.7        |
-
----
-
-### UNIT 5 — Behavioral Patterns (Weeks 7–8)
-
-`06_OOP_Design/02_Design_Patterns.md` §5 — Observer, Strategy, Command, State, Template Method, Iterator, Chain of Responsibility, Mediator, Memento, Visitor, Interpreter.
-
----
-
-### UNIT 6 — Low-Level Design (Weeks 9–12)
-
-**Learning Outcomes:**
-
-- Design class diagrams for: Parking Lot, BookMyShow, Elevator, Splitwise, LRU Cache
-- Identify concurrency hazards (booking same seat by two users)
-- Justify every pattern used
-
-Read `06_OOP_Design/07_LLD_Solved_Problems.md` and work through each problem, hiding the solution.
-
-| Week | Problem                                | Read                                              |
-| ---- | -------------------------------------- | ------------------------------------------------- |
-| 9    | Parking Lot                            | `06_OOP_Design/07_LLD_Solved_Problems.md` §1     |
-| 10   | BookMyShow                             | `06_OOP_Design/07_LLD_Solved_Problems.md` §2     |
-| 11   | Elevator system                        | `06_OOP_Design/07_LLD_Solved_Problems.md` §3     |
-| 12   | Splitwise + LRU Cache                  | `06_OOP_Design/07_LLD_Solved_Problems.md` §4-5   |
-
----
-
-### UNIT 7 — System Design (Weeks 13–15)
-
-`06_OOP_Design/03_System_Design.md` — CAP theorem, consistent hashing, replication strategies, message queues, caching layers, database choices.
-
-| Week | Topic                                | Read                                              |
-| ---- | ------------------------------------ | ------------------------------------------------- |
-| 13   | CAP theorem + replication            | `06_OOP_Design/03_System_Design.md` §1-2          |
-| 14   | Consistent hashing + sharding        | `06_OOP_Design/03_System_Design.md` §3-4          |
-| 15   | Queues, caches, search, recommendations | `06_OOP_Design/03_System_Design.md` §5-7       |
-
----
-
-### Week 16 — Capstone Integration
-
-Refactor a real-world module of your choice. Justify every pattern choice in writing.
-
-**Capstone reference:** [`06_OOP_Design/07_LLD_Solved_Problems.md`](../../../06_OOP_Design/07_LLD_Solved_Problems.md) — extend with your own problem.
-
----
-
-## Problem Sets
-
-[`06_OOP_Design/06b_PROBLEM_SETS.md`](../../../06_OOP_Design/06b_PROBLEM_SETS.md) — 3 problem sets (SOLID, GoF patterns, LLD), each with theory + implementation parts.
-
-## Exam Prep
-
-- [`00_CURRICULUM/EXAM_BANK.md`](../../../00_CURRICULUM/EXAM_BANK.md) — S03 OOP section
-- [`20_Interview_Mastery/`](../../../20_Interview_Mastery/) — LLD and system design interview drills
+The Spring scope and PostgreSQL replication explanations were checked against their official documentation. Those checks used the published contracts. They did not run a Spring or replicated database fixture. The additional examples in the linked reading pages still need a line-by-line review.

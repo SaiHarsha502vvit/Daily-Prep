@@ -4,6 +4,41 @@
 
 Add short entries when context, structure, or domain boundaries change.
 
+## 2026-12-12 — Reviewed the CSE301 schedule and checker contracts
+
+- Replaced obsolete section numbers and unnamed lab tasks with links to the existing readings, checked labs, and assessed work. Verified the 130-hour total and ran the named Java examples.
+- Reproduced a checker gap where alternating ticket IDs passed. The capstone now checks every retired ID in a 50-session trace. Added the exact-name case to the strategy lab checker. Both altered implementations fail the updated checks.
+- Checked the assigned Spring scope and PostgreSQL replication claims against the official documentation and corrected the two readings.
+
+## 2026-12-12 — Built the remaining CSE301 assessments
+
+- Reused the existing Observer example and order model in Lab 3. Reused the parking-lot case in OOP-PS3 for the capstone. Both new references passed on JDK 21 and each checker rejected three targeted defects.
+- Added two short worked sheets and a marked 90-minute final. Checked question totals and exact unit conversions. The syllabus links the assessments and points directly to the existing low-level design cases.
+- Recorded assessments ready and the remaining reading audit in the programme and folder plan.
+
+## 2026-12-12 — Checked CSE301 structural patterns and order invariants
+
+- Replaced the floating-point conversion in the existing Adapter example and checked arithmetic overflow in the existing DDD example. Both examples ran on JDK 21.
+- Added one checked lab that composes an Adapter and Decorator with the order aggregate. All five test groups passed. The checker rejected six targeted defects.
+- Committed the six completed CSE401 review files by name in `af09dfd`.
+
+## 2026-12-12 — Finished the Operating Systems lecture handoff
+
+- Continued Claude's drafts for L09–L12 and the Lab 6 model. All 12 lectures passed the lesson gate.
+- Reran 23 demos on Ubuntu 24.04 WSL. Lab 6 and Lab 7 reported ALL PASS. The CPU quota and memory limit checks reproduced throttling and an OOM kill in their temporary scopes.
+- Aligned the ext4 scan example with the filesystem profiles and clarified page-cache advice, safe file replacement, and cgroup accounting. The course page records the verification scope.
+
+## 2026-12-12 — Verified the Probability review fixes and started CSE301 assessments
+
+- Moved the CSE204 runner to `tools/check_python_submission.py` and used it for both CSE203 labs. All six checker commands passed on the references. The Probability checks now cover larger loads, small cells in both groups, and invalid counts. The chapter, sheet, exam and project text reflect the reviewed calculations.
+- Ran CSE301's capability example on JDK 21 and verified the compile-time failure. Added a checked lab to the existing payment strategy problem. The reference passed. Duplicate replacement, lost delegation, and cross-instance state failed.
+
+## 2026-12-12 — Started the S01–S08 completion queue
+
+- Linked the folder counts and remaining work from the programme. CSE203 is the last assessed path to build in S02.
+- Corrected CSE203's worked A/B inference and load-balancing bounds. Reproduced the two A/B outputs, checked 108 small load scenarios, and verified all three problems on the first worked sheet.
+- Addressed C-26 in the CSE204 working tree. All 17 lab tests and six project tests passed, including 400 additional cache geometries and policies and 300 varied project scenarios. The four architecture checkers rejected incomplete runs and starters.
+
 ## 2026-12-12 — Addressed the B2-LA spectral review
 
 - Corrected conditions for simultaneous diagonalization, symmetric SVD, and numerical rank. Clarified the PCA covariance convention, SVD truncation bounds, and ratings challenge. The five chapter fixes are committed locally in `6c5123d`. All nine spectral Python examples passed.

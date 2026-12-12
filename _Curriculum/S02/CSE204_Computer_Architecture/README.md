@@ -73,7 +73,7 @@ Weight the three labs equally and the two sheets equally. Run the checkers with 
 
 ## Verification
 
-The three lab references passed 16 tests, including 12,869 generated trace and configuration cases. The project passed five checks. Its checker rejected missing branch costs, double-counted faults, a byte-to-line conversion error, and a missing clock conversion. The two sheet keys and the exam were recomputed. The teaching chapters remain the reading route, with executable verification scoped to the lab and project programs and the worked calculations named in the change journal.
+The three lab references passed 17 tests, including 13,269 generated trace and configuration cases. The project passed six tests, including 300 varied workloads and configurations. Its checker rejected missing branch costs, double-counted faults, a byte-to-line conversion error, and a missing clock conversion. The two sheet keys and the exam were recomputed. The teaching chapters remain the reading route, with executable verification scoped to the lab and project programs and the worked calculations named in the change journal.
 
 ## Linked Content
 

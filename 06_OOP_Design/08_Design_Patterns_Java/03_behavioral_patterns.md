@@ -122,10 +122,9 @@ orderService.subscribe(new EmailService());
 orderService.subscribe(new AnalyticsService());
 
 orderService.placeOrder(new Order(/*...*/));
-// All 3 listeners are notified!
-
-// In Spring: ApplicationEventPublisher + @EventListener do exactly this
 ```
+
+The example invokes the listeners synchronously in registration order. If one throws, the exception leaves `forEach` and the remaining listeners are skipped. The type passed here is the live `Order`. A caller that needs an immutable event and a report of failed listener attempts must define those behaviors explicitly. Compare the [checked CSE301 Observer exercise](../../_Curriculum/S03/CSE301_OOP_And_Design_Patterns/labs/LAB3_Publish_A_Placed_Order.md), which publishes a snapshot only after the order accepts the state change.
 
 ## 10. Template Method — Define Algorithm Skeleton
 

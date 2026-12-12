@@ -12,46 +12,46 @@ ANALOGY: A power adapter that converts US plug → EU socket.
 USE: Integrating third-party libraries, legacy system wrappers.
 ```
 
+The caller supplies a decimal amount. A fictional legacy gateway expects integer cents in a request record. The adapter owns both conversions: amount to cents before the call, and a receipt to a Boolean result after it. The caller keeps the same interface if the gateway changes.
+
+Save this example as `AdapterDemo.java` and run `java AdapterDemo.java` with JDK 21.
+
 ```java
-// --- Target interface (what our code expects) ---
-public interface PaymentProcessor {
-    boolean charge(String customerId, double amount);
-}
+import java.math.BigDecimal;
 
-// --- Adaptee (third-party library with incompatible interface) ---
-public class StripeAPI {
-    public StripeCharge createCharge(StripeChargeRequest request) {
-        // third-party Stripe SDK method
-        return new StripeCharge(/* ... */);
-    }
-}
-
-// --- Adapter ---
-public class StripeAdapter implements PaymentProcessor {
-    private final StripeAPI stripeAPI;
-
-    public StripeAdapter(StripeAPI stripeAPI) {
-        this.stripeAPI = stripeAPI;
+class AdapterDemo {
+    interface PaymentProcessor {
+        boolean charge(String customerId, BigDecimal amount);
     }
 
-    @Override
-    public boolean charge(String customerId, double amount) {
-        StripeChargeRequest request = new StripeChargeRequest();
-        request.setCustomer(customerId);
-        request.setAmount((long)(amount * 100)); // Stripe uses cents
-        request.setCurrency("usd");
+    record ChargeRequest(String customerId, long cents) {}
+    record Receipt(boolean accepted) {}
 
-        StripeCharge charge = stripeAPI.createCharge(request);
-        return charge.isPaid();
+    static final class LegacyGateway {
+        Receipt submit(ChargeRequest request) {
+            System.out.println(request.customerId() + " " + request.cents());
+            return new Receipt(request.cents() > 0);
+        }
+    }
+
+    record GatewayAdapter(LegacyGateway gateway) implements PaymentProcessor {
+        public boolean charge(String customerId, BigDecimal amount) {
+            if (amount.signum() <= 0) {
+                throw new IllegalArgumentException("Expected a positive amount");
+            }
+            long cents = amount.movePointRight(2).longValueExact();
+            return gateway.submit(new ChargeRequest(customerId, cents)).accepted();
+        }
+    }
+
+    public static void main(String[] args) {
+        PaymentProcessor processor = new GatewayAdapter(new LegacyGateway());
+        System.out.println(processor.charge("test-1", new BigDecimal("49.99")));
     }
 }
-
-// Usage — our code only knows PaymentProcessor
-PaymentProcessor processor = new StripeAdapter(new StripeAPI());
-processor.charge("cust_123", 49.99);
-
-// Tomorrow: switch to PayPal? Write PayPalAdapter implements PaymentProcessor
 ```
+
+The output is `test-1 4999` followed by `true`. Predict what happens with `new BigDecimal("49.999")`, then run it. Exact conversion rejects a fraction of a cent before calling the gateway. Here the caller must supply a whole number of cents. A different domain could specify a rounding policy explicitly.
 
 ## 5. Decorator — Add Behavior Dynamically
 

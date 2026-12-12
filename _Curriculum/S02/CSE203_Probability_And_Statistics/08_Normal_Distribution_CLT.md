@@ -106,7 +106,7 @@ x = 500 + 100 × Φ⁻¹(0.90) = 500 + 100 × 1.282 = 628.2
 
 ## The Central Limit Theorem
 
-**CLT (informal):** Let X₁, X₂, ..., Xₙ be independent, identically distributed (i.i.d.) random variables with mean μ and finite variance σ². The sample mean X̄ = (X₁+...+Xₙ)/n satisfies:
+**CLT (informal):** Let X₁, X₂, ..., Xₙ be independent, identically distributed (i.i.d.) random variables with mean μ and finite positive variance σ². The sample mean X̄ = (X₁+...+Xₙ)/n satisfies:
 
 ```
 (X̄ - μ) / (σ/√n)  →  Normal(0, 1)   as n → ∞
@@ -118,11 +118,11 @@ Equivalently, the SUM Sₙ = X₁ + ... + Xₙ satisfies:
 Sₙ ~ approximately Normal(nμ, nσ²)   for large n
 ```
 
-**What "i.i.d." means:** Independent (no correlation between variables) and Identically Distributed (same distribution, same μ and σ²).
+**What "i.i.d." means:** Independent means the joint probabilities of events factor across the draws. Identically distributed means all draws have the same distribution. A zero correlation only describes a second-moment relationship.
 
 ### Deriving the CLT (Moment Generating Function argument)
 
-Let Y = (Sₙ - nμ) / (σ√n) be the standardized sum. The MGF (moment generating function) of Y:
+For this proof, also assume the moment generating function is finite in an open interval around zero. Let Y = (Sₙ − nμ)/(σ√n) be the standardized sum. The MGF (moment generating function) of Y:
 
 ```
 M_Y(t) = E[e^{tY}]
@@ -131,7 +131,7 @@ If Xᵢ have MGF M_X(t), then by independence:
 M_{Sₙ}(t) = [M_X(t)]ⁿ
 
 After standardization (replace t by t/(σ√n), subtract nμ term):
-M_Y(t) = [M_X(t/(σ√n)) × e^{-μt/σ√n}]ⁿ
+M_Y(t) = [M_X(t/(σ√n)) × e^{-μt/(σ√n)}]ⁿ
 
 Taylor expand M_X at 0:
 M_X(s) = 1 + μs + (μ²+σ²)/2 × s² + O(s³)
@@ -145,7 +145,7 @@ M_X(t/(σ√n)) × e^{-μt/(σ√n)} ≈ 1 + σ²t²/(2n·σ²) + O(n^{-3/2})
 e^{t²/2} is the MGF of Normal(0,1). ✓
 ```
 
-This derivation shows the CLT is a consequence of the unique MGF of the Gaussian — the only distribution whose square-root-scaling limit is stable.
+Convergence of the moment generating functions near zero to the normal moment generating function gives convergence in distribution. The general theorem needs only finite variance and can be proved with characteristic functions, including when the moment generating function is undefined away from zero.
 
 ---
 
@@ -321,7 +321,7 @@ Q5: CLT with heavy-tailed latencies
 Regardless of the distribution of individual request times, as long as
 E[X] = 120 and Var(X) = 900 are finite, the CLT guarantees:
 
-  X̄ = (X₁ + ... + Xₙ)/n → Normal(120, 900/n) in distribution as n → ∞.
+  For this sample size, approximate the distribution of X̄ by Normal(120, 900/n). The CLT limit applies to the standardized mean.
 
 The convergence is in DISTRIBUTION — for any fixed interval [a,b]:
 P(a ≤ X̄ ≤ b) → Φ((b-120)/(30/√n)) - Φ((a-120)/(30/√n)).

@@ -396,7 +396,7 @@ and each level requires exactly O(n) total work.
 ## Connections
 
 - **Chapter 05 — Expectation:** All E[X] and Var(X) formulas here are derived using the definition E[X] = Σ x·P(X=x). Linearity of expectation gives Binomial's E[X] = np instantly.
-- **Chapter 08 — Normal/CLT:** Binomial(n,p) approaches Normal(np, np(1-p)) as n→∞. Poisson(λ) approaches Normal(λ, λ) as λ→∞. All discrete distributions become Gaussian for large parameters.
+- **Chapter 08 — Normal/CLT:** Binomial(n,p) approaches Normal(np, np(1-p)) as n→∞. Poisson(λ) approaches Normal(λ, λ) as λ→∞. These are normal approximations to the centered and scaled variables. A large parameter alone does not make a discrete distribution approximately normal.
 - **Chapter 11 — Hypothesis Testing:** The Binomial distribution is the test statistic for proportions. "Is the click rate really 10% or is 12% statistically significant?" → Binomial test / Z-test for proportions.
 
 ---

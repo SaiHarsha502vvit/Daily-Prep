@@ -8,28 +8,11 @@
 
 ## What Is It?
 
-Ensures a class has ONLY ONE INSTANCE and provides a global point of access.
+A Singleton controls how callers obtain an instance and exposes one shared instance within a stated scope. For example, a Java static holder shares an instance among users of the same loaded class. A separate process or class loader can have its own copy.
 
-💡 **ANALOGY: Government of a country**
+Choose a scope from the requirement. An application may use a shared connection pool for one database configuration and a different pool for another. Passing a shared object through a constructor also lets the application control its lifetime and lets tests provide a separate instance.
 
-- There's only ONE government at a time
-- Everyone accesses the SAME government
-- Creating a second government causes chaos
-
-## What Problem Does It Solve
-
-- Database connections: Only one connection pool needed
-- Configuration: One config object shared across app
-- Logging: One logger instance for entire application
-- Cache: One cache instance to avoid inconsistency
-
-## When To Use
-
-- ✅ When exactly one instance is needed
-- ✅ When global access is required
-- ✅ When instance is expensive to create
-- ❌ Don't use when you might need multiple instances later
-- ❌ Don't use for everything (makes testing harder)
+In Spring, singleton scope means one instance per bean definition per container. Two bean definitions of the same Java class can have distinct instances. [Spring Framework bean scopes](https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html)
 
 ## 1.2 Factory Pattern
 
@@ -83,7 +66,7 @@ FACTORY vs ABSTRACT FACTORY:
 
 <details><summary>Answer</summary>
 
-**Who?** Spring's IoC container (specifically `DefaultListableBeanFactory`). You never call `getBean()` explicitly — `@Autowired` triggers it. **When?** For singleton-scoped beans: at startup (eager init). For prototype-scoped: at each injection point (lazy). **What determines?** The `@Scope` annotation. Default is `singleton` — the factory creates ONE instance, caches it, and returns the same object every time. `@Scope("prototype")` — factory creates a NEW instance each time. This is Factory + Singleton working together.
+Spring resolves the dependency when it creates and wires the consuming bean. By default, an `ApplicationContext` initializes non-lazy singleton beans during startup. A prototype bean is created for each request to the container. If you inject a prototype directly into a singleton, that injection happens once when the singleton is created. The same injected instance can then be used for every call. Inject an object provider if the consumer needs to request a fresh instance on demand. [Bean scopes](https://docs.spring.io/spring-framework/reference/core/beans/factory-scopes.html) · [Lazy initialization](https://docs.spring.io/spring-framework/reference/core/beans/dependencies/factory-lazy-init.html)
 
 </details>
 
@@ -101,7 +84,7 @@ WHY:  The TELESCOPING CONSTRUCTOR anti-pattern:
 
       Builder solves this:
       User.builder().name("John").email("john@email.com").age(25).build();
-      Clear, readable, self-documenting. Add/remove fields without breaking.
+      Clear, readable, self-documenting. Adding a defaulted optional field can preserve existing builder calls.
 
 ANALOGY — SUBWAY SANDWICH:
   "I'll have a 6-inch Italian on wheat" (mandatory choices)
@@ -111,8 +94,8 @@ ANALOGY — SUBWAY SANDWICH:
   "Toast it" (optional)
   "That's my order" (build!)
 
-  Each step is optional, order doesn't matter,
-  and the final product is immutable.
+  A builder can expose optional steps. Its API defines any order
+  requirements and how it constructs the result.
 
 HOW IT WORKS INTERNALLY:
   1. Outer class (User) has a PRIVATE constructor
@@ -127,9 +110,8 @@ REAL-WORLD IN JAVA:
   ALL use the Builder pattern.
 
 BUILDER + IMMUTABILITY:
-  Builder pattern is the KEY to creating IMMUTABLE objects with
-  many fields. The object itself has no setters — all state is
-  set during construction via the builder.
+  A builder can construct an immutable object. The result must
+  also protect mutable inputs, for example by copying a list.
 ```
 
 💡 **ANALOGY: Building a Custom Burger**
@@ -149,7 +131,7 @@ BUILDER + IMMUTABILITY:
 
 <details><summary>Answer</summary>
 
-**Validate in `build()`.** Why? Cross-field validation: "if premium user, email is required" — you can't check this in `setEmail()` because `setPremium()` might not have been called yet. Order of setter calls is arbitrary. `build()` sees ALL fields and can validate the COMPLETE state. Validating in setters forces an ordering dependency (call A before B) which defeats the Builder's purpose of order-independent construction.
+Validate a completed combination in `build()`. For example, require an email when the final premium flag is set. A setter can validate a rule about its own argument immediately, such as a nonnegative age. Checking the premium rule in a setter would make its result depend on which of two fields was assigned first.
 
 </details>
 

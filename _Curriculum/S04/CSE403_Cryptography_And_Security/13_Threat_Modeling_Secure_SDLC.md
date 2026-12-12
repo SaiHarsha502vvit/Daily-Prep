@@ -16,7 +16,7 @@ Every mechanism this course built solves a specific, well-defined threat: AES de
 
 **Spoofing** — pretending to be someone or something you're not. Defended by **authentication**: digital signatures (Ch9), TLS certificates binding a key to an identity (Ch11), passwords and TOTP (Ch10). The clearest possible illustration already sits in this course: Chapter 7, §7.3's man-in-the-middle attack was spoofing in its purest form — Mallory impersonating Bob to Alice and Alice to Bob, defeated only once Chapter 9's signatures were added on top.
 
-**Tampering** — unauthorized modification of data. Defended by **integrity** mechanisms: hash functions (Ch8), MACs (Ch9), and an AEAD scheme's authentication tag (Ch4, §4.5). Chapter 4's CTR-mode bit-flipping attack is an unmitigated tampering attack, verified concretely; GCM's tag check is exactly this STRIDE category's defense, also verified.
+**Tampering** — unauthorized modification of data. Defended by **integrity** mechanisms: MACs, digital signatures (Ch9), and authenticated encryption tags (Ch4, §4.5). A plain hash can detect a changed record when the verifier already has a trusted digest. If the record and digest come from the same untrusted source, the verifier has no independent integrity check. Chapter 4's CTR-mode bit-flipping attack is an unmitigated tampering attack, verified concretely; GCM's tag check is exactly this STRIDE category's defense, also verified.
 
 **Repudiation** — denying having performed an action, with no way for anyone else to prove otherwise. This is the one category with exactly **one** tool in this course's kit actually capable of addressing it: digital signatures' non-repudiation property (Ch9, §9.4). Chapter 9 derived precisely *why* a MAC cannot provide this — verifier and signer hold the identical key, so a MAC can never distinguish, to an outside party, which of the two produced a given tag. Repudiation is the STRIDE category that most sharply separates "symmetric" from "asymmetric" in this course's toolbox.
 
@@ -29,7 +29,7 @@ Every mechanism this course built solves a specific, well-defined threat: AES de
 | STRIDE category | Defended by | Chapter |
 |---|---|---|
 | **S**poofing | Authentication (signatures, certificates, passwords/TOTP) | Ch7 §7.3, Ch9, Ch10, Ch11 |
-| **T**ampering | Integrity (hashes, MACs, AEAD tags) | Ch4 §4.4-4.5, Ch8, Ch9 |
+| **T**ampering | Integrity against unauthorized modification (MACs, AEAD tags, and signatures) | Ch4 §4.4-4.5, Ch8, Ch9 |
 | **R**epudiation | Non-repudiation (signatures specifically, not MACs) | Ch9 §9.4 |
 | **I**nformation Disclosure | Confidentiality (symmetric/asymmetric encryption, TLS) | Ch3, Ch4, Ch6, Ch7, Ch10, Ch11 |
 | **D**enial of Service | Resource management (outside this course's scope; intersects with asymmetric-op cost) | Ch6, Ch11 (partial) |
@@ -102,7 +102,75 @@ This is, read backward, exactly what kept happening throughout this course: Chap
 
 ---
 
-## 13.5 Closing the Course — Kerckhoffs and Shannon, One Last Time
+## 13.5 From a threat to an authorization test
+
+A training portal stores confidential submissions. Reviewers may read submissions from teams assigned to them. A submitter may read their own submission. Only the submitter may edit it, and only while it is a draft.
+
+The client sends an action and a submission ID across the client-to-service trust boundary. The service gets the user ID from its authenticated session. It loads the owner, team, and draft status from storage and the review assignments from its own records. The service checks the policy before returning a submission or saving an edit. The client can suggest which submission to open. The service determines who owns it and who can review it. See the [OWASP threat modeling guide](https://cheatsheetseries.owasp.org/cheatsheets/Threat_Modeling_Cheat_Sheet.html) and the [OWASP authorization guide](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
+
+Start with these fixtures. Alice owns submissions on team Red. Sam reviews team Red and has no assignment to team Blue. Blue submissions belong to Bea.
+
+| User | Action | Submission | Decision | Reason |
+| --- | --- | --- | --- | --- |
+| Alice | Read | Red, submitted | Allow | Owner can read a submitted item. |
+| Alice | Edit | Red, draft | Allow | Owner can edit a draft. |
+| Alice | Edit | Red, submitted | Deny | Submission status limits editing. |
+| Sam | Read | Red, submitted | Allow | Sam reviews Red. |
+| Sam | Read | Blue, submitted | Deny | Sam has no assignment to Blue. |
+| Sam | Edit | Red, draft | Deny | The review assignment grants read access. |
+| No session | Read | Red, draft | Deny | The service has no authenticated user. |
+| Alice | Share | Red, draft | Deny | The policy grants no share action. |
+
+The Red and Blue reads hold the same user and action constant. Changing the team changes the expected decision. The two Alice edits hold the same user, action, and owner constant. Changing the submission status changes the expected decision. These pairs let you tell which rule is missing when a regression fails.
+
+Run the policy with Python 3. The arguments represent records the service has already loaded. The example models one policy decision and uses no web service or database.
+
+```python
+def allows(user, action, submission, assignments):
+    if user is None:
+        return False
+
+    owner, team, is_draft = submission
+    if action == "read":
+        return user == owner or (user, team) in assignments
+    if action == "edit":
+        return user == owner and is_draft
+    return False
+
+
+assignments = {("sam", "red")}
+red_draft = ("alice", "red", True)
+red_submitted = ("alice", "red", False)
+blue_submitted = ("bea", "blue", False)
+
+cases = [
+    ("alice", "read", red_submitted, True),
+    ("alice", "edit", red_draft, True),
+    ("alice", "edit", red_submitted, False),
+    ("sam", "read", red_submitted, True),
+    ("sam", "read", blue_submitted, False),
+    ("sam", "edit", red_draft, False),
+    (None, "read", red_draft, False),
+    ("alice", "share", red_draft, False),
+]
+for user, action, submission, expected in cases:
+    actual = allows(user, action, submission, assignments)
+    assert actual == expected, (user, action, submission, expected, actual)
+print(f"{len(cases)} policy cases passed")
+```
+
+Expected output is `8 policy cases passed`. In an integration test, also check the effect of each decision. A denied read returns no submission data. A denied edit leaves the stored record unchanged. The policy function alone cannot show whether a handler enforced its result.
+
+**Try it.** Sam's assignment moves from Red to Blue. Predict both read decisions after the change. Then add both expectations using `{("sam", "blue")}`. Does the assignment change let Sam edit Bea's Blue draft?
+
+<details>
+<summary>Worked answer</summary>
+
+Sam's Red read changes from allow to deny. Sam's Blue read changes from deny to allow. The ownership rule still denies Sam's edit of Bea's draft. Check both reads after the reassignment. Checking the Blue read alone would miss a bug that grants the new assignment while retaining the old one.
+
+</details>
+
+## 13.6 Closing the Course — Kerckhoffs and Shannon, One Last Time
 
 Two ideas, both introduced in the first two chapters, turn out to be the source every subsequent engineering choice in this course traces back to. Worth tracing that lineage explicitly, once, at the end.
 

@@ -138,11 +138,11 @@ flowchart LR
   AP --> APS["Typically: Cassandra, Riak, CouchDB,<br/>DynamoDB (default reads), DNS"]
 ```
 
-**How to read this diagram.** The partition is the trigger; the two branches are the only choices. System labels are typical tendencies and depend on configuration (for example quorum settings).
+**How to read this diagram.** Read the branches as two guarantees a read/write service can prioritize during communication failure. In the proof, consistency means linearizable reads and writes, and availability requires a response to every request received by a nonfailed node. Product behavior depends on the operation and configuration. [Gilbert and Lynch's CAP paper](https://www.comp.nus.edu.sg/~gilbert/pubs/BrewersConjecture-SigAct.pdf)
 
 | | CP (consistency + partition tolerance) | AP (availability + partition tolerance) |
 | --- | --- | --- |
-| **During a partition** | Refuse operations until the partition heals | Accept operations everywhere, reconcile differences later |
+| **During a partition** | The side that cannot preserve the required order may reject requests or wait. A side with the required quorum can often proceed. | Respond to requests on reachable replicas. Results can temporarily diverge and need a way to converge. |
 | **Example** | ZooKeeper: leader election required; writes are rejected without a quorum | Cassandra: tunable quorum reads and writes; last-writer-wins conflict resolution by default |
 | **Use when** | Money and ledger systems; inventory and atomic transactions; anywhere stale data is catastrophic | Social feeds and likes; shopping carts; user-generated content; "always on" requirements |
 
@@ -152,12 +152,12 @@ flowchart LR
 **Real-world decisions**
 
 - **Feed recommendations (AP):** a stale recommendation is annoying but not catastrophic, so being always available gives a better experience.
-- **Bank ledgers (CP):** accepting conflicting writes during a partition can cause a double spend, so refuse writes until the partition heals.
+- **Bank ledgers (CP):** a partitioned replica that cannot coordinate a debit may have to reject it or wait. A replica with the required quorum can still process ordered operations.
 - **Amazon Dynamo paper (2007):** chose availability for the shopping cart, because duplicate items found during reconciliation are recoverable, while refusing to add to the cart loses sales.
 
 ## CAP Refinement: PACELC and the "Choose 2" Misnomer
 
-The simple "choose 2" framing is a pedagogical shorthand. Gilbert and Lynch's 2002 proof (of Brewer's 2000 conjecture) showed that during a partition you must sacrifice either consistency OR availability — but the trade-off is not binary in normal operation. **PACELC** (Daniel Abadi, 2010) extends CAP: if Partition (P), choose Availability or Consistency (A or C); **E**lse (no partition), choose **L**atency or **C**onsistency. A real-world CP system like ZooKeeper trades latency for consistency even when partitions are rare. The point: "during a partition" is the only time the C/A trade-off forces your hand.
+The simple "choose 2" framing is a pedagogical shorthand. Gilbert and Lynch's 2002 proof (of Brewer's 2000 conjecture) showed that during a partition you must sacrifice either consistency OR availability — but the trade-off is not binary in normal operation. **PACELC** (Daniel Abadi, 2010) extends CAP: if Partition (P), choose Availability or Consistency (A or C); **E**lse (no partition), choose **L**atency or **C**onsistency. A real-world CP system like ZooKeeper trades latency for consistency even when partitions are rare. The theorem's impossibility concerns the two guarantees under communication failure. Healthy networks can still have latency, consistency, and failure-recovery trade-offs. [Gilbert and Lynch's CAP paper](https://www.comp.nus.edu.sg/~gilbert/pubs/BrewersConjecture-SigAct.pdf)
 
 ---
 
@@ -259,12 +259,12 @@ flowchart LR
 
 | | Synchronous replication | Asynchronous replication |
 | --- | --- | --- |
-| **Pros** | Strong consistency: the replica has the data before the client gets a response. Zero data loss: if the primary dies, the replica has every committed write. Easy failover: the replica is guaranteed up to date. | Low latency: no wait for the replica. High throughput: the primary is not blocked. Cheap geo-distribution. The primary keeps working if replicas are down. |
-| **Cons** | Latency: a write costs a round trip to the replica (often several milliseconds or more). Throughput is limited by the slowest replica. Availability: if a required replica is down, writes stall (semi-synchronous mode helps). Cross-region synchronous replication is expensive. | Data-loss window: if the primary dies before the replica receives the log, that data is lost (the window is the replication lag). Stale reads: the replica may be behind by milliseconds to minutes. Failover is more complex. |
+| **Pros** | The required replicas acknowledge a defined replication stage before success. This can protect acknowledged writes if a replica with the required log survives and is selected for failover. | Low latency: no wait for the replica. High throughput: the primary is not blocked. Cheap geo-distribution. The primary keeps working if replicas are down. |
+| **Cons** | Commits wait for the required acknowledgements, which adds network and replica latency. A quorum need only wait for enough replies. If too few required replicas can reply, commits that need this guarantee wait. | Data-loss window: if the primary dies before the replica receives the log, that data is lost (the window is the replication lag). Stale reads: the replica may be behind by milliseconds to minutes. Failover is more complex. |
 | **Use when** | Financial transactions, ledgers, inventory deductions. Data loss is catastrophic. Regulatory durability requirements. Replicas are in the same data centre (low latency). | High-throughput write workloads (logs, analytics, feeds). Stale reads are acceptable. Cross-region replication where synchronous latency is prohibitive. Reporting that does not need real-time data. |
 | **Examples** | ZooKeeper acknowledges a write only after a quorum has logged it. Banks often keep a synchronously replicated standby for disaster recovery. | Many MySQL and PostgreSQL read-replica setups. Kafka lets you choose per producer (`acks=1` is leader-only, `acks=all` waits for the in-sync replicas). MongoDB lets you choose with write concern (`w:1` versus `w:"majority"`). |
 
-**Hybrid: semi-synchronous replication.** The primary waits for **at least one** replica to acknowledge, not all of them. If the primary dies, at least one replica has every committed write. The trade-off is much lower latency than full synchronous replication while keeping recoverability. MySQL offers a semi-synchronous plugin, and PostgreSQL can wait for any one of several standbys (`synchronous_standby_names = 'ANY 1 (...)'`). It is a common middle ground, not a universal recommendation: pick the mode from your durability and latency requirements.
+**Separate acknowledgement from read visibility.** In PostgreSQL with synchronous standbys configured, `synchronous_commit = on` waits for a durable WAL flush on the required standbys. `remote_apply` also waits for those standbys to replay the commit, so a new query snapshot there can see it. `ANY 1 (s1, s2)` counts one eligible response. That response gives no visibility guarantee on the other standby. [PostgreSQL WAL settings](https://www.postgresql.org/docs/current/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT) · [Synchronous standby selection](https://www.postgresql.org/docs/current/runtime-config-replication.html#GUC-SYNCHRONOUS-STANDBY-NAMES)
 
 ---
 

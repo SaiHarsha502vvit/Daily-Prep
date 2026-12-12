@@ -26,7 +26,7 @@ Use valid lab inputs. Preserve the inputs and configuration. Use only the public
 | `fill_cycles`, `write_byte_cycles` | Extra cycles per filled line and per byte written across the cache boundary. |
 | `tlb_entries`, `tagged`, `walk_cycles`, `fault_cycles` | Lab 3 settings, extra cycles per successful walk, and extra cycles per fault. A fault price already includes its failed lookup path. |
 
-Return a dictionary containing these integer fields:
+Return a dictionary with exactly these fields. Each value is a Python `int`.
 
 - `branch_misses`, `read_bytes`, `write_bytes`, `walks`, and `faults`.
 - `pipeline_cycles`, `branch_cycles`, `cache_cycles`, and `translation_cycles`. Divide cache read bytes by line size to count fills. Charge hits no extra translation cycles.
@@ -38,7 +38,7 @@ From the CSE204 course root, run:
 python project/check_project.py PATH_TO_YOUR_COPY
 ```
 
-Expect five tests, `OK`, and `Verified architecture budget passed.` The [reference](reference/budget.py) passes with `python project/check_project.py project/reference/budget.py`.
+Expect six tests, `OK`, and `Assessment checks passed.` The [reference](reference/budget.py) passes with `python project/check_project.py project/reference/budget.py`.
 
 ## Deliverables and grading
 

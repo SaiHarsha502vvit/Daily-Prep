@@ -1,5 +1,4 @@
 """Check the starter contract against example traces and register readiness."""
-import importlib.util
 from itertools import product
 from pathlib import Path
 import sys
@@ -52,16 +51,18 @@ class PipelineTests(unittest.TestCase):
         )
         for length in range(5):
             for trace in product(alphabet, repeat=length):
-                self.assertEqual(candidate.schedule(trace), expected_schedule(trace), trace)
+                result = candidate.schedule(trace)
+                self.assertIs(type(result[0]), int, trace)
+                self.assertEqual(result, expected_schedule(trace), trace)
+
+
+def setup(submission):
+    global candidate
+    candidate = submission
 
 
 if __name__ == "__main__":
-    sys.dont_write_bytecode = True
-    path = Path(sys.argv.pop(1))
-    spec = importlib.util.spec_from_file_location("candidate", path)
-    candidate = importlib.util.module_from_spec(spec)
-    try:
-        spec.loader.exec_module(candidate)
-    except SystemExit as error:
-        raise SystemExit("Candidate exited before the checker could run") from error
-    unittest.main(verbosity=2)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "tools"))
+    from check_python_submission import check
+
+    raise SystemExit(check(__file__, PipelineTests, setup))

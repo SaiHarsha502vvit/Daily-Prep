@@ -225,7 +225,7 @@ f(x, y) = 1/(2πσ_Xσ_Y√(1-ρ²)) × exp(-1/(2(1-ρ²)) × [(x-μ_X)²/σ_X²
 
 Parameters: μ_X, μ_Y, σ_X, σ_Y, ρ.
 
-**Key property:** For bivariate Normal, ρ = 0 implies independence. (For general distributions, Cov=0 does NOT imply independence — only the bivariate Normal has this equivalence.)
+**Key property:** For jointly normal variables with positive variances, ρ = 0 implies independence. For general pairs, zero covariance by itself is insufficient.
 
 **Conditional distribution:** Given Y = y:
 ```
@@ -363,8 +363,7 @@ E[XY] = (3/4)(2/3) = 1/2
 
 Cov(X,Y) = E[XY] - E[X]E[Y] = 1/2 - 1/2 = 0.
 
-Zero covariance confirms independence (and in this case, independence
-implies zero covariance — the factorizability of f proved independence).
+Factorization established independence. Zero covariance agrees with that result.
 ```
 
 </details>

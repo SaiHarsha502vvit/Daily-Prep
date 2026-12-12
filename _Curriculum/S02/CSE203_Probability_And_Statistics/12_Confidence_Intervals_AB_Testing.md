@@ -91,7 +91,7 @@ The t-distribution has heavier tails than Normal because estimating σ from data
 | 100 | 1.984 | 1% wider |
 | ∞ | 1.960 | same |
 
-For n ≥ 30, the normal approximation is usually good enough.
+For an independent sample from a normal population, the t-interval is exact at any sample size with a defined sample variance. For other populations it is an approximation. Skew and heavy tails can require much larger samples. A sample of 30 is a rule of thumb.
 
 ---
 
@@ -187,10 +187,11 @@ SE_diff = √(p̂_pooled × (1-p̂_pooled) × (1/nA + 1/nB))
 
 **Step 6 — Compare to critical value or compute p-value.**
 
-**Step 7 — Report the CI on the difference, not just "significant/not":**
+**Step 7. Estimate the difference with an unpooled interval.**
+
 ```
-95% CI on (p_B - p_A):
-(p̂_B - p̂_A) ± 1.96 × SE_diff
+SE_interval = √(p̂_A(1−p̂_A)/n_A + p̂_B(1−p̂_B)/n_B)
+Approximate 95% CI = (p̂_B − p̂_A) ± 1.96 × SE_interval
 ```
 
 This tells you the range of plausible true differences — both statistical significance AND practical magnitude.
@@ -214,24 +215,25 @@ SE_diff = √(0.064 × 0.936 × (1/8000 + 1/8000))
 
 z = (0.068 - 0.060) / 0.00387 = 0.008 / 0.00387 ≈ 2.07
 
-p-value (two-tailed) = 2 × (1 - Φ(2.07)) = 2 × 0.0192 = 0.0384
+p-value (two-tailed) = 2 × (1 - Φ(|z|)) ≈ 0.03871 using unrounded z
 ```
 
-p = 0.038 < α = 0.05. Reject H₀.
+p = 0.03871 < α = 0.05. Reject H₀.
 
 **95% CI on the difference:**
 ```
-0.008 ± 1.96 × 0.00387 = 0.008 ± 0.0076 = (0.0004, 0.0156)
+SE_interval = √(0.060 × 0.940/8000 + 0.068 × 0.932/8000) ≈ 0.003869
+0.008 ± 1.96 × SE_interval ≈ (0.000416, 0.015584)
 ```
 
-The true difference is between +0.04% and +1.56%. Button B is better, but the effect could be as small as 0.04 percentage points — is that practically meaningful? Use effect size to decide.
+The approximate 95% interval runs from 0.04 to 1.56 percentage points. The interval procedure has approximately 95% coverage under the sampling assumptions. In this experiment it leaves a wide range of plausible improvements. Compare that range with the minimum improvement you specified before collecting data. [Penn State STAT 200](https://online.stat.psu.edu/stat200/Lesson09)
 
 ---
 
 ## Common A/B Testing Pitfalls
 
 **Pitfall 1: Peeking (early stopping)**
-Checking results every day and stopping when p < 0.05 inflates Type I error. If you run 10 looks, your effective α is ~0.40, not 0.05.
+Stopping the first time a fixed-sample test gives p < 0.05 can raise the experiment-wide Type I error. With ten independent, size-0.05 tests, it is 1 − 0.95¹⁰ ≈ 0.401. Repeated looks at accumulating data share observations. The actual error rate depends on the schedule and stopping rule.
 
 Fix: Decide sample size upfront using a power calculation. Run until you hit it. Or use sequential testing methods (e.g., SPRT, always-valid p-values).
 
@@ -242,10 +244,10 @@ Running 4 variants and declaring the winner inflates Type I error via multiple c
 A/B tests measure the effect during the test period. Users adapt — a "novelty effect" can make B look good initially but fade over time. Consider holdout experiments over longer periods for meaningful changes.
 
 **Pitfall 4: Segment effects**
-Button B may be better for mobile users and worse for desktop users. The overall effect masks the interaction. Always segment your analysis (mobile vs desktop, new vs returning user, etc.).
+Button B may be better for mobile users and worse for desktop users. The overall effect can mask an interaction. Specify meaningful groups before the test. Estimate the difference between group effects and account for multiple comparisons when testing several groups.
 
 **Pitfall 5: Survivor bias in selection**
-Only running A/B tests on features you expect to win biases the portfolio. Always include a set of "null" experiments to calibrate your testing infrastructure — they should show ~5% false positives at α = 0.05.
+Reporting only experiments with favourable results biases the evidence used for decisions. Record all planned experiments and their outcomes. Identical-treatment A/A tests help check whether the overall pipeline is calibrated. A finite set will show sampling variation around its expected false rejection rate.
 
 ---
 
@@ -259,11 +261,7 @@ Reject H₀: μ = μ₀  (two-tailed at level α)
 μ₀ is NOT in the 100(1-α)% confidence interval for μ
 ```
 
-They're equivalent. The confidence interval is the "set of all null hypotheses you would NOT reject." This duality means:
-- If 0 is NOT in the 95% CI for (p_B - p_A), the two-tailed test rejects H₀ at α=0.05.
-- If 0 IS in the CI, you fail to reject H₀.
-
-A CI gives you strictly more information than a yes/no hypothesis test: it gives you both significance AND magnitude.
+The equivalence holds when the interval is constructed by inverting the same family of tests. The two-proportion test above uses a pooled standard error and the approximate interval uses an unpooled one. Near the cutoff, the two procedures can disagree. Report how each result was calculated.
 
 ---
 
@@ -280,9 +278,9 @@ A CI gives you strictly more information than a yes/no hypothesis test: it gives
 >
 > **Q3:** Compute the 95% CI on the difference (p_B - p_A). Does it contain 0? Is the result practically meaningful for a business that wants at least 0.5pp improvement to justify the rollout?
 >
-> **Q4:** Your colleague says "p = 0.023 is very significant, so p_B - p_A is at least 1.5pp." Identify the error and explain what the correct interpretation is.
+> **Q4:** In another experiment, your colleague says "p = 0.023 is very significant, so p_B - p_A is at least 1.5pp." Identify the error and explain what the correct interpretation is.
 >
-> **Q5 (Stretch):** You run 3 variants (A, B, C) simultaneously. All three are pairwise-compared at α = 0.05. What is the family-wise error rate under H₀ (all variants equal)? Propose a Bonferroni correction. What if you used the Benjamini-Hochberg procedure to control FDR at 5% — how does that differ from Bonferroni?
+> **Q5 (Stretch):** You run 3 variants (A, B, C) simultaneously. All three are pairwise-compared at α = 0.05. What upper bound on the family-wise error rate can you give without assuming independent tests? Propose a Bonferroni correction and identify which quantity the Benjamini-Hochberg procedure controls under its assumptions.
 
 <details>
 <summary>Full answers</summary>
@@ -297,14 +295,8 @@ p_A = 0.04, p_B = 0.05, p̄ = 0.045
 n = (z_{α/2} + z_β)² × 2 × p̄(1-p̄) / (p_B - p_A)²
   = (1.96 + 0.842)² × 2 × 0.045 × 0.955 / (0.05 - 0.04)²
   = (2.802)² × 2 × 0.042975 / (0.01)²
-  = 7.851 × 0.08595 / 0.0001
-  = 0.6747 / 0.0001
-  = 6747
-
-n ≈ 6,747 per group, or ~13,494 total.
-
-Detecting a 1pp lift from 4% requires ~6,750 observations per group.
-This is why A/B tests on low-conversion-rate features (ads, checkout) need weeks of traffic.
+  ≈ 6748.11
+Round up to 6749 observations per group under this approximate design formula.
 
 ──────────────────────────────────────────────────────
 
@@ -315,47 +307,29 @@ p̂_B = 510/10000 = 0.051
 
 p̂_pooled = (400 + 510)/(10000 + 10000) = 910/20000 = 0.0455
 
-SE_diff = √(0.0455 × (1-0.0455) × (1/10000 + 1/10000))
-        = √(0.0455 × 0.9545 × 0.0002)
-        = √(0.0000869)
-        ≈ 0.00932
+SE_diff = √(0.0455 × 0.9545 × 0.0002)
+        = √(0.00000868595)
+        ≈ 0.002947
 
-z = (0.051 - 0.04) / 0.00932 = 0.011 / 0.00932 ≈ 1.180
-
-p-value (two-tailed) = 2 × P(Z ≥ 1.180) = 2 × (1 - Φ(1.180))
-Φ(1.18) ≈ 0.881
-p-value ≈ 2 × (1 - 0.881) = 2 × 0.119 = 0.238
-
-p = 0.238 > α = 0.05. FAIL TO REJECT H₀.
-
-Despite 400 vs 510 conversions, the result is NOT statistically significant.
-The difference (1.1pp) is within the noise at this sample size.
+z = 0.011 / SE_diff ≈ 3.732
+p-value (two-tailed) = 2 × (1 − Φ(|z|)) ≈ 0.000190
+Reject equality at the 5% level under the stated test assumptions.
 
 ──────────────────────────────────────────────────────
 
 Q3: 95% CI and practical significance
 
-95% CI on (p̂_B - p̂_A):
+For the interval, estimate the two group variances separately:
+SE_interval = √(0.04 × 0.96/10000 + 0.051 × 0.949/10000)
+            = √(0.0000086799)
+            ≈ 0.002946
 
-Note: For the CI (unlike the test statistic), we use the unpooled SE:
-SE_unpooled = √(p̂_A(1-p̂_A)/nA + p̂_B(1-p̂_B)/nB)
-            = √(0.04×0.96/10000 + 0.051×0.949/10000)
-            = √(0.00000384 + 0.00000484)
-            = √(0.00000868)
-            ≈ 0.00932   [very similar to pooled here]
+95% CI on B − A ≈ 0.011 ± 1.96 × SE_interval
+               ≈ (0.005226, 0.016774)
 
-95% CI: (0.051 - 0.04) ± 1.96 × 0.00932
-      = 0.011 ± 0.01827
-      = (-0.007, 0.029)
-      = (-0.7pp, +2.9pp)
-
-The CI CONTAINS 0, confirming we fail to reject H₀.
-
-Practical significance: The business threshold is 0.5pp improvement.
-The CI includes values below 0.5pp (in fact, it includes negative effects).
-We cannot conclude that B meets the 0.5pp threshold.
-
-Recommendation: Run the experiment longer (we're under the ~13,494 needed).
+The observed lift is 1.1 percentage points. The whole interval is above
+the 0.5 percentage point threshold under this model. The lower endpoint
+is about 0.523 percentage points, so it clears the threshold narrowly.
 
 ──────────────────────────────────────────────────────
 
@@ -388,48 +362,61 @@ Q5: Multiple comparisons with 3 variants
 
 3 variants → 3 pairwise comparisons: (A vs B), (A vs C), (B vs C).
 
-Family-wise error rate (FWER) under H₀:
-P(at least one false positive) = 1 - P(no false positives)
-= 1 - (1-0.05)³ = 1 - 0.857 = 0.143
+Every pair shares a group with another pair. The formula 1 − 0.95³
+assumes independent rejection events, which the design does not supply.
 
-14.3% chance of at least one spurious "significant" finding — not 5%.
+The union bound gives P(at least one false rejection) ≤ 3 × 0.05 = 0.15.
+Bonferroni tests each comparison at 0.05/3. The same union bound then
+gives family-wise error at most 0.05 for any dependence between tests.
 
-Bonferroni correction:
-α_per_test = 0.05/3 ≈ 0.0167
-Only call a comparison significant if p < 0.0167.
+Benjamini-Hochberg (BH) controls the expected fraction of false
+rejections among all rejections, using fraction zero when none reject.
+For valid independent p-values, or under the applicable positive
+dependence condition, find the largest k with p_(k) ≤ 0.05 × k/3.
+Reject all hypotheses in positions 1 through k.
 
-This controls FWER ≤ 0.05 exactly (by the union bound).
-Trade-off: power is reduced — each individual test is harder to pass.
-
-Benjamini-Hochberg (BH) FDR control at 5%:
-Sort the 3 p-values: p₁ ≤ p₂ ≤ p₃.
-For each k = 1,2,3: check if p_k ≤ (k/3) × 0.05.
-Reject all H₀ for which this holds.
-
-BH controls the False Discovery Rate (FDR = expected fraction of rejections that are false).
-Bonferroni controls FWER (probability of ANY false rejection).
-
-BH is LESS conservative than Bonferroni:
-- Bonferroni guarantees zero false positives with 95% probability (across the family)
-- BH allows some false positives, but controls their PROPORTION at 5%
-
-For A/B testing with many variants (20+ variants in an optimization suite),
-BH is usually preferred — it finds more real effects at the cost of a small,
-controlled false-positive rate. Bonferroni becomes overly punishing.
-
-Example with 3 p-values {0.012, 0.024, 0.078}:
-BH thresholds: k=1: 0.05×1/3 = 0.0167; k=2: 0.05×2/3 = 0.0333; k=3: 0.05×3/3 = 0.05.
-p₁=0.012 < 0.0167 → reject H₀ for comparison 1 ✓
-p₂=0.024 < 0.0333 → reject H₀ for comparison 2 ✓
-p₃=0.078 > 0.05 → fail to reject H₀ for comparison 3
-BH declares 2 significant discoveries.
-
-Bonferroni (threshold 0.0167): only p₁=0.012 passes. 1 discovery.
+For sorted p-values 0.018, 0.024, 0.078, the largest passing rank is 2.
+BH rejects both of the first two despite 0.018 exceeding 0.05/3.
+Bonferroni rejects none. The method comparison assumes the BH conditions
+hold and does not infer them from the three p-values.
 ```
+
+[R stats documentation and references for multiple testing](https://search.r-project.org/R/refmans/stats/html/p.adjust.html)
 
 </details>
 
 ---
+
+### Reproduce the A/B calculations
+
+Run this block with Python 3. Each row uses independent groups and shows
+the signed lift, the pooled z statistic, its two-sided p-value, and the
+unpooled 95% interval. The lift and interval are in percentage points.
+
+```python
+from math import erfc, sqrt
+
+for label, x_a, n_a, x_b, n_b in (
+    ("button", 480, 8000, 544, 8000),
+    ("exercise", 400, 10000, 510, 10000),
+):
+    a = x_a / n_a
+    b = x_b / n_b
+    lift = b - a
+    pooled = (x_a + x_b) / (n_a + n_b)
+    se_null = sqrt(pooled * (1 - pooled) * (1 / n_a + 1 / n_b))
+    se_interval = sqrt(a * (1 - a) / n_a + b * (1 - b) / n_b)
+    z = lift / se_null
+    p_value = erfc(abs(z) / sqrt(2))
+    lower = 100 * (lift - 1.96 * se_interval)
+    upper = 100 * (lift + 1.96 * se_interval)
+    print(f"{label}: {100 * lift:+.3f} pp, z={z:.3f}, p={p_value:.6f}, CI=({lower:.3f}, {upper:.3f}) pp")
+```
+
+```text
+button: +0.800 pp, z=2.067, p=0.038711, CI=(0.042, 1.558) pp
+exercise: +1.100 pp, z=3.732, p=0.000190, CI=(0.523, 1.677) pp
+```
 
 ## The Course in Retrospect: One Big Arc
 
@@ -457,7 +444,7 @@ The three fundamental tools you now have:
 | Tool | Question | Core formula |
 |------|----------|-------------|
 | Confidence Interval | How uncertain is this estimate? | X̄ ± z · σ/√n |
-| Hypothesis Test | Could this be noise? | p-value = P(data | H₀) |
+| Hypothesis Test | Could this be noise? | p-value = tail probability for the test statistic under H₀ |
 | Power Analysis | How big does n need to be? | n = (z_α + z_β)² σ² / Δ² |
 
 These three underlie every data-driven decision in software engineering: load testing, A/B experiments, monitoring, capacity planning, ML model evaluation.

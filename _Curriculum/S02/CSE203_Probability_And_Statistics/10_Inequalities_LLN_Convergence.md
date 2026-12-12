@@ -88,7 +88,7 @@ CLT gives tighter bounds (≈9,604 samples), but Chebyshev works for any distrib
 
 ## The Law of Large Numbers
 
-**Weak Law of Large Numbers (WLLN):** Let X₁, X₂, ..., Xₙ be i.i.d. with mean μ. The sample mean X̄ₙ = (X₁ + ... + Xₙ)/n satisfies:
+**Weak Law of Large Numbers (WLLN):** Let X₁, X₂, ..., Xₙ be i.i.d. with a finite absolute first moment and mean μ. The sample mean X̄ₙ = (X₁ + ... + Xₙ)/n satisfies:
 
 ```
 P(|X̄ₙ - μ| ≥ ε) → 0   as n → ∞    for any ε > 0
@@ -186,7 +186,7 @@ Chernoff bounds are used throughout algorithm analysis (randomized algorithms, h
 >
 > **Q4:** A hash table uses 1000 independent hash functions. Each maps a key to one of 10,000 buckets uniformly. The expected number of collisions for a given key is μ_c. Use Markov's inequality to bound P(more than 0.1% of hash functions cause a collision for a given key).
 >
-> **Q5 (Stretch):** A load balancer routes n = 10,000 requests uniformly at random to k = 100 servers. Let X = number of requests going to the busiest server. The expected load per server is μ = n/k = 100. Using Chernoff bounds, bound the probability that any given server receives more than 130 requests. Then use a union bound to bound P(at least one server receives more than 130 requests).
+> **Q5 (Stretch):** A load balancer independently routes each of 10,000 requests uniformly among 100 servers. Use the Chernoff bound in this chapter to bound the chance a specified server receives at least 130 requests. Apply the union bound to the busiest server. Repeat for a threshold of 150.
 
 <details>
 <summary>Full answers</summary>
@@ -273,38 +273,26 @@ For a key in a table with n = 1000 other keys:
 
 ──────────────────────────────────────────────────────
 
-Q5: Load balancer, Chernoff + union bound
+Q5: Load balancer, Chernoff bound and union bound
 
-Requests: n = 10,000, servers: k = 100.
-Each request goes to a uniform random server. μ = 100 requests per server.
+For server i, let X_i be its request count. It is Binomial(10000, 0.01),
+with mean μ = 100. The busiest server has load M = max_i X_i.
 
-For one specific server:
-δ = (130 - 100)/100 = 0.3  (30% above expected)
-μ = 100
+For threshold 130, δ = 0.3. The bound for one server is
+P(X_i ≥ 130) ≤ exp(−100 × 0.3²/3) = exp(−3) ≈ 0.0498.
+The union bound for P(M ≥ 130) gives 100 × exp(−3) ≈ 4.98.
+Use the bound 1 here. A bound above 1 supplies no extra information.
 
-Chernoff upper tail bound (δ = 0.3 ≤ 1):
-P(one server gets ≥ 130) ≤ e^{-μδ²/3} = e^{-100 × 0.09/3} = e^{-3} ≈ 0.0498
+For threshold 150, δ = 0.5.
+P(X_i ≥ 150) ≤ exp(−100 × 0.5²/3) ≈ 0.00024037.
+P(M ≥ 150) ≤ 100 × 0.00024037 ≈ 0.02404.
+Thus P(M ≤ 149) ≥ 0.97596.
 
-About 5% chance any specific server gets overloaded.
+Each request is assigned to exactly one server, so the server counts
+share a fixed total. The union bound applies even to dependent counts.
+The computed number bounds the probability. The actual probability can
+be smaller.
 
-Union bound: P(at least one of k = 100 servers gets ≥ 130):
-
-  P(A₁ ∪ A₂ ∪ ... ∪ A₁₀₀) ≤ Σᵢ P(Aᵢ) = 100 × e^{-3} ≈ 100 × 0.0498 = 4.98
-
-Wait — this exceeds 1, so the union bound is trivial here.
-
-For a tighter bound, use δ = 0.5:
-P(one server ≥ 150) ≤ e^{-100 × 0.25/3} = e^{-8.33} ≈ 0.000241
-
-Union bound: P(any server ≥ 150) ≤ 100 × 0.000241 = 0.0241 < 2.4%.
-
-Maximum load result: The busiest server handles at most ~150 requests 
-with probability ≥ 97.6%. This is the "balls into bins" result commonly
-used in load balancing analysis.
-
-Tighter analysis (balls-into-bins classical result):
-E[max load] = O(log n / log log n) × μ  for n = k.
-For n = k = 100: max load ≈ 2 × μ = 200 with high probability.
 ```
 
 </details>

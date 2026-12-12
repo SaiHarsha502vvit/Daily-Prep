@@ -1475,6 +1475,12 @@ _Curriculum/S02/CSE203_Probability_And_Statistics/10_Inequalities_LLN_Convergenc
 _Curriculum/S02/CSE203_Probability_And_Statistics/11_Hypothesis_Testing_P_Values.md,B4-PROB,lecture,high,course folder CSE203
 _Curriculum/S02/CSE203_Probability_And_Statistics/12_Confidence_Intervals_AB_Testing.md,B4-PROB,lecture,high,course folder CSE203
 _Curriculum/S02/CSE203_Probability_And_Statistics/README.md,B4-PROB,index,high,folder index
+_Curriculum/S02/CSE203_Probability_And_Statistics/exam/EXAM.md,B4-PROB,exercise,high,course folder CSE203
+_Curriculum/S02/CSE203_Probability_And_Statistics/exercises/SHEET1_Probability_Models.md,B4-PROB,exercise,high,course folder CSE203
+_Curriculum/S02/CSE203_Probability_And_Statistics/exercises/SHEET2_Inference.md,B4-PROB,exercise,high,course folder CSE203
+_Curriculum/S02/CSE203_Probability_And_Statistics/labs/LAB1_Load_Balancing_Tails.md,B4-PROB,lab,high,course folder CSE203
+_Curriculum/S02/CSE203_Probability_And_Statistics/labs/LAB2_Compare_Two_Proportions.md,B4-PROB,lab,high,course folder CSE203
+_Curriculum/S02/CSE203_Probability_And_Statistics/project/PROJECT_Check_Experiment_Calibration.md,B4-PROB,project,high,course folder CSE203
 _Curriculum/S02/CSE204_Computer_Architecture/01_ISA_RISC_vs_CISC.md,B2-ARCHLAB,lecture,high,course folder CSE204
 _Curriculum/S02/CSE204_Computer_Architecture/02_Single_Cycle_Datapath.md,B2-ARCHLAB,lecture,high,course folder CSE204
 _Curriculum/S02/CSE204_Computer_Architecture/03_Pipelining.md,B2-ARCHLAB,lecture,high,course folder CSE204
@@ -1526,6 +1532,12 @@ _Curriculum/S02/CSE206_Functional_Programming_And_Verification/lectures/L05_Veri
 _Curriculum/S02/CSE206_Functional_Programming_And_Verification/project/PROJECT_Verify_A_Booking_Batch.md,B2-FPV,project,high,course folder CSE206
 _Curriculum/S02/README.md,META,index,high,folder index
 _Curriculum/S03/CSE301_OOP_And_Design_Patterns/README.md,B5-ELEC-OOD,index,high,folder index
+_Curriculum/S03/CSE301_OOP_And_Design_Patterns/exam/EXAM.md,B5-ELEC-OOD,exercise,high,course folder CSE301
+_Curriculum/S03/CSE301_OOP_And_Design_Patterns/exercises/WORKED_SHEETS.md,B5-ELEC-OOD,exercise,high,course folder CSE301
+_Curriculum/S03/CSE301_OOP_And_Design_Patterns/labs/LAB1_Register_And_Route_Strategies.md,B5-ELEC-OOD,lab,high,course folder CSE301
+_Curriculum/S03/CSE301_OOP_And_Design_Patterns/labs/LAB2_Adapt_Quotes_And_Protect_Orders.md,B5-ELEC-OOD,lab,high,course folder CSE301
+_Curriculum/S03/CSE301_OOP_And_Design_Patterns/labs/LAB3_Publish_A_Placed_Order.md,B5-ELEC-OOD,lab,high,course folder CSE301
+_Curriculum/S03/CSE301_OOP_And_Design_Patterns/project/PROJECT_Refactor_A_Parking_Lot.md,B5-ELEC-OOD,project,high,course folder CSE301
 _Curriculum/S03/CSE302_Databases_And_SQL/README.md,B3-DB,index,high,folder index
 _Curriculum/S03/CSE302_Databases_And_SQL/exam/EXAM.md,B3-DB,exercise,high,course folder CSE302
 _Curriculum/S03/CSE302_Databases_And_SQL/exercises/SHEET1_Algebra_And_SQL.md,B3-DB,exercise,high,course folder CSE302

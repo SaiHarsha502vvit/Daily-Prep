@@ -173,9 +173,9 @@ After two features, P(spam) ≈ 98%. This is exactly how Naive Bayes spam filter
 
 ## The Monty Hall Problem
 
-Three doors: behind one is a car, the other two have goats. You pick door 1. The host (who knows what's behind each door) opens door 3 — it has a goat. Should you switch to door 2?
+A car is equally likely to be behind any of three doors. You pick door 1. The host knows where the car is, always opens one unchosen goat door, and always offers a switch. With two eligible doors, the host chooses uniformly between them. In this round the host opens door 3. Should you switch to door 2?
 
-Most people say "50-50, doesn't matter." Bayes says: **always switch**.
+You need the host's conditional chances of opening door 3 under each possible car location.
 
 ```
 Let Cᵢ = "car is behind door i".
@@ -200,7 +200,7 @@ P(C₂ | H₃) = P(H₃|C₂)P(C₂) / P(H₃) = (1/3) / (1/2) = 2/3
 P(car behind door 2 | host opened door 3) = 2/3.
 ```
 
-**Always switch!** Door 1 stays at 1/3. Door 2 absorbs the probability that was door 3. By switching, you win 2/3 of the time. The host's action transfers information — that's the key.
+Switching wins with conditional probability 2/3 in this round. Before any door is opened, switching wins whenever your initial pick is wrong, also with probability 2/3. If the host uses a different tie rule when your pick is right, the conditional probabilities for a specific opened door can change.
 
 ---
 
@@ -341,7 +341,7 @@ new evidence arrives) but gives the same final answer as batch Naive Bayes.
 ## Common Mistakes
 
 **Mistake 1: The Prosecutor's Fallacy — P(evidence | innocent) ≈ 0 does not mean P(innocent | evidence) ≈ 0**
-- A DNA match has P(match | innocent) = 1/10,000,000. A prosecutor argues this means the defendant is almost certainly guilty. But P(innocent | match) depends critically on the prior P(innocent) — if the defendant was picked from a database of 10 million people, the expected number of innocent matches is 1. The match is not strong evidence at all.
+- A DNA match has P(match | innocent) = 1/10,000,000. A prosecutor argues this means the defendant is almost certainly guilty. But P(innocent | match) depends critically on the prior P(innocent) — if 10 million innocent records each have that match probability, the expected number of matches is one. A search through that database changes the evidence model. Assess how the candidate was selected and compare the match probabilities under both hypotheses.
 
 **Mistake 2: Forgetting the base rate**
 - The medical test example is the canonical case. P(positive | disease) = 0.99 is NOT P(disease | positive). Always multiply by the prior.
@@ -350,7 +350,7 @@ new evidence arrives) but gives the same final answer as batch Naive Bayes.
 - If two signals are correlated (e.g., shadow file access and traffic spike both happen because of the same underlying behavior), treating them as independent in Naive Bayes double-counts the evidence. Real spam filters and intrusion detectors account for feature correlations with more sophisticated models.
 
 **Mistake 4: The Monty Hall trap — "the host's action is random"**
-- The host's action is NOT random. The host knows where the car is and always opens a goat door. This informed action transfers information. If the host picked a random door that happened to be a goat, the analysis would be different (50-50 in that case).
+- The host's action is NOT random. The host knows where the car is and always opens a goat door. This informed action transfers information. If the host picked uniformly from both unchosen doors without checking first, observing a goat in door 3 would be equally likely with the car behind door 1 or door 2. Under that different protocol the two remaining doors have equal posterior probability.
 
 ---
 
