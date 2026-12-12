@@ -266,7 +266,7 @@ If consecutive terms have ratio near q < 1, the series should behave like Σ q�
 
 *L > 1.* Choose q with 1 < q < L (q = (1 + L)/2 if L is finite, q = 2 if L = ∞). For n ≥ N the ratio exceeds q, so |a_{n+1}| > q |a_n| > |a_n|, so |a_n| ≥ |a_N| > 0. If a_n → 0, keeping ≤ would give 0 ≥ |a_N|, which is false. So a_n does not tend to 0, and Proof 1 gives divergence. ∎
 
-**Theorem (root test).** If |a_n|^{1/n} → L, then Σ a_n converges absolutely when L < 1 and diverges when L > 1; L = 1 says nothing. (Every positive real has a unique positive n-th root; for n = 2 this is [lecture 1, section 3.3](01_Real_Numbers_And_Completeness.md#33-completeness-gives-2-in-ℝ), and for every n it is proved in lecture 4 from the intermediate value theorem. The root test is used here on that basis.)
+**Theorem (root test).** If |a_n|^{1/n} → L, then Σ a_n converges absolutely when L < 1 and diverges when L > 1; L = 1 says nothing. (Every positive real has a unique positive n-th root; for n = 2 this is [lecture 1, section 3.3](01_Real_Numbers_And_Completeness.md#33-completeness-gives-2-in-ℝ), and for every n it is proved in [lecture 4, section 6.1](04_Continuity_And_The_IVT.md#61-three-consequences) from the intermediate value theorem. The root test is used here on that basis.)
 
 **Proof 14.** Take q as before. *L < 1:* for n ≥ N, |a_n|^{1/n} < q, so |a_n| < qⁿ (the n-th power keeps order on positive numbers); compare with Σ qⁿ, then Proof 11. *L > 1:* for n ≥ N, |a_n| > qⁿ > 1, so a_n does not tend to 0. ∎
 
