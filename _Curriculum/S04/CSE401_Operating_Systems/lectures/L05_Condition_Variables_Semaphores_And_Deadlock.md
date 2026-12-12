@@ -7,8 +7,37 @@
 | **Learning outcomes** | After this lecture you can (1) explain why waiting for a condition needs more than a lock and why spinning is the wrong answer; (2) write a bounded buffer with a condition variable and prove, by exhaustive enumeration, why `wait` must sit inside a `while` loop; (3) choose between `signal` and `broadcast`; (4) build the same buffer from semaphores and spot the ordering mistake that deadlocks it; (5) state the four necessary conditions for deadlock, and show that a global lock order removes the circular-wait condition; (6) build a wait-for graph and find a deadlock cycle in it; (7) write code that detects a deadlock with timeouts instead of hanging. |
 | **Prerequisites** | L03 (threads share memory), L04 (races, locks, spin versus block, the interleaving enumerator) |
 | **Reading** | OSTEP Ch 30 *Condition Variables*, Ch 31 *Semaphores*, Ch 32 *Concurrency Bugs* |
-| **Time** | 2 hours lecture, 3 hours reading |
-| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs. The scripts are in [`../labs/lab3/`](../labs/lab3/). The model checkers (`cv_model.py`, `lock_model.py`) give the same answers on every machine; timings and the thread demonstrations vary in detail, not in kind. |
+| **Why this matters** | Thread pools, work queues and database locks all wait for a condition, and all can wait in a circle. Section 1 shows a spinning waiter burning a full CPU through a one-second wait, section 4 shows 20 of 20 real runs failing when `wait` sits in an `if`, and section 6 shows two swapped lines leaving a buffer with 0 of 2,000 items consumed. This lecture shows how to wait without burning CPU, how to prove a wait is safe, and how to prevent or detect a circle of waits. |
+| **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1 to 4, 6 and 7. Deep dives: section 5 (signal or broadcast) and the cycle-finding code in section 7. Practice: four challenges, the self-test, then [Lab 3](../labs/LAB3_Producer_Consumer_And_Deadlock.md). |
+| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs. The scripts are in [`../labs/lab3/`](../labs/lab3/). The model checkers (`cv_model.py`, `lock_model.py`) give the same answers on every machine; timings and the thread demonstrations vary in detail, not in kind (reruns gave a spinner 1.01 to 1.10 s of CPU and a 70 ms poller a latency of 51 to 58 ms). |
+
+---
+
+## Before you start
+
+Two things from L04 are used all the time.
+
+- **Spinning and sleeping.** A spinning thread keeps a CPU busy while it waits. A sleeping thread uses none but costs a context switch to wake.
+- **Enumerating every ordering.** Listing every state a program can reach settles what can happen; a short program can do the listing. Sections 4 and 7 use it.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    W["A thread must wait for a condition"] --> CV["Condition variable: wait releases the lock and sleeps"]
+    CV --> B["Bounded buffer: test in a while loop"]
+    CV --> S["Semaphore: a counter that remembers"]
+    S --> D["Swapped lines: deadlock"]
+    D --> C["Four necessary conditions"]
+    C --> P["Prevent: global lock order"]
+    C --> T["Detect: wait-for graph"]
+```
+
+**How to read this diagram.** Start at the left box. Sections 1 to 5 cover the condition variable and the buffer, section 6 the semaphore. Section 6 ends with the swapped lines, the first deadlock; section 7 covers the other three boxes: what deadlock needs, and the two ways to deal with it.
+
+**Three questions lead through the lecture.** What should a thread do while the condition it needs is false? Why must it test again after waking? When do waits form a circle, and how do we stop or spot one?
+
+**The whole lecture in a few sentences.** A lock cannot make a thread wait for a condition. A condition variable can, because `wait` releases the lock and sleeps in one step, and the waiter must test again on waking because another thread may have run first. A semaphore keeps a count, so an early release is not lost. Waits can form a circle; deadlock needs four conditions, a global lock order removes one, and a cycle in the wait-for graph shows one.
 
 ---
 
@@ -31,7 +60,9 @@ def get():                       # first attempt
         # buffer empty: release the lock (so a producer can run) and try again
 ```
 
-This is correct (the check and the removal happen under the lock) and wasteful. L04 measured what spinning costs, and [`poll_vs_wait.py`](../labs/lab3/poll_vs_wait.py) repeats it for a condition that becomes true after one second, with three kinds of waiter: one that spins on a flag, one that sleeps 70 ms between checks, and one that uses the mechanism of this lecture:
+This is correct (the check and the removal happen under the lock) and wasteful. L04 measured what spinning costs, and [`poll_vs_wait.py`](../labs/lab3/poll_vs_wait.py) repeats it for a condition that becomes true after one second, with three kinds of waiter: one that spins on a flag, one that sleeps 70 ms between checks, and one that uses the mechanism of this lecture.
+
+**Predict before you read on.** About how much CPU time does the spinner use during the one-second wait, and how late does the 70 ms poller notice the event?
 
 ```text
 waiter                            CPU used in 1 s      latency
@@ -40,7 +71,7 @@ sleep 70 ms, check again                 0.0006 s    51.202 ms
 Condition.wait()                         0.0001 s     0.099 ms
 ```
 
-The spinner reacts instantly and burns a whole CPU for the wait. The poller uses almost no CPU but notices the event up to 70 ms late (51 ms in this run, a number that depends on where in its sleep the waiter happens to be). Neither suits a system with thousands of events per second. We want a waiter that **uses no CPU while waiting and wakes the moment the condition changes**: the kernel must put it to sleep and someone must wake it. The third row shows it. The mechanism is the **condition variable**.
+The spinner reacts instantly and burns a whole CPU for the wait. The poller uses almost no CPU but notices the event up to 70 ms late. Here it is about 50 ms late each time, and that is not chance: its checks fall at 70, 140, ... 980 and 1,050 ms, so the first check after the 1,000 ms event is the one at 1,050 ms (three reruns gave 52 to 56 ms, the extra few ms being the sleeps running slightly long). The spinner's roughly 1 s of CPU is one core kept busy for the whole wait. Neither suits a system with thousands of events per second. We want a waiter that **uses no CPU while waiting and wakes the moment the condition changes**: the kernel must put it to sleep and someone must wake it. The third row shows it. The mechanism is the **condition variable**.
 
 ## 2. Condition variables
 
@@ -188,7 +219,7 @@ When the buffer fills, the producer sleeps in `not_full.wait()` and the consumer
 `signal` wakes one waiter, `broadcast` all of them. With `while` loops both are *correct* in the bounded buffer; they differ in cost and in one failure.
 
 - **`signal` is cheaper** and enough when every waiter waits for the *same* condition and one state change satisfies exactly one of them. It is **unsafe when waiters wait for different conditions on the same condition variable**: the signal may wake a thread that cannot use it, which sleeps again, while the thread that could proceed is never woken (Sheet 3, Exercise 5). That is why the buffer above uses **two** condition variables.
-- **`broadcast` is always safe** with loops, at the price of a **thundering herd**: with 1,000 waiters and one item, 999 wake for nothing. It is needed when one change can satisfy *many* waiters (the last worker finishing releases everyone waiting for it).
+- **`broadcast` is safe for correctness** with loops, at the price of a **thundering herd**: with 1,000 waiters and one item, 999 wake for nothing. It is needed when one change can satisfy *many* waiters (the last worker finishing releases everyone waiting for it).
 
 Rule of thumb: one condition per condition variable; `signal` when one waiter can proceed, `broadcast` when many can or when unsure. A spurious wake-up costs microseconds, a missed one costs a hang.
 
@@ -201,7 +232,7 @@ Dijkstra's **semaphore** (1965) packs a lock, a counter and a waiting queue into
 | `acquire()` | `P`, `wait`, `down` | If the value is greater than 0, decrement it and continue; otherwise sleep until it is |
 | `release()` | `V`, `post`, `signal`, `up` | Increment the value and wake one sleeper if any |
 
-The initial value decides the role: **1** gives a binary semaphore, which acts as a lock (unlike a mutex, any thread may release it); **N** gives a counting semaphore for N units of a resource (free slots, pool connections); **0** gives an ordering tool, "wait until another thread has released once", a one-bit message with no shared data.
+The initial value decides the role: **1** gives a binary semaphore, which acts as a lock (it has no owner: any thread may release it, unlike a POSIX mutex, which only its owner may unlock); **N** gives a counting semaphore for N units of a resource (free slots, pool connections); **0** gives an ordering tool, "wait until another thread has released once", a signal that is remembered as a count, with no shared data.
 
 The bounded buffer from semaphores uses one of each kind: a binary semaphore `mutex` protecting the deque, a counting semaphore `empty` initialised to the capacity (free slots) and a counting semaphore `full` initialised to 0 (filled slots). `put` takes a free slot, then the mutex, appends, releases the mutex, then announces a filled slot. `get` is the mirror. The code is in [`sem_buffer.py`](../labs/lab3/sem_buffer.py):
 
@@ -222,18 +253,22 @@ def get(self):
     return x
 ```
 
-Note the division of labour: the **counting** semaphores do the waiting that the condition variables did, and the counts replace the test `len(items) == capacity`, so no loop and no lost wake-up are possible (the count remembers a `release` that came before the `acquire`). The binary semaphore does the mutual exclusion. A condition variable is stateless — a signal with nobody waiting is forgotten — and a semaphore is stateful, which is why it needs no `while`.
+Note the division of labour: the **counting** semaphores do the waiting that the condition variables did, and the counts replace the test `len(items) == capacity`, so the semaphore buffer needs no `while` re-test and does not lose a wake-up (the count remembers a `release` that came before the `acquire`). The binary semaphore does the mutual exclusion. A condition variable is stateless — a signal with nobody waiting is forgotten — and a semaphore is stateful, which is why it needs no `while`.
 
 ### The two-line swap
 
-Swap the first two lines of `put` and `get` so that the buffer takes the **mutex first** and then waits for a slot. The code looks like a harmless reordering. Run [`sem_buffer.py`](../labs/lab3/sem_buffer.py), which executes both versions with a one-second timeout on every `acquire` so that a hang is reported instead of suffered:
+Swap the first two lines of `put` and `get` so that the buffer takes the **mutex first** and then waits for a slot. The code looks like a harmless reordering.
+
+**Predict before you read on.** The buffer holds 4 items and a producer and a consumer each handle 2,000. How many does the swapped version consume, and which thread sleeps while holding the mutex?
+
+Run [`sem_buffer.py`](../labs/lab3/sem_buffer.py), which executes both versions with a one-second timeout on every `acquire` so that a hang is reported instead of suffered:
 
 ```text
 correct order: consumed 2000 of 2000 items, in order: True, stuck: []
 swapped order: consumed 0 of 2000 items, timed out in: ['consumer', 'producer']
 ```
 
-The swapped version consumes **nothing**. Trace it: the consumer takes the mutex, finds no filled slot and sleeps **holding the mutex**; the producer needs the mutex to put the item that would wake the consumer, and sleeps waiting for it. Each waits for something only the other can do. This is **deadlock**, and it is the subject of the second half of the lecture. The lesson for semaphores: *never sleep on a semaphore (or any blocking call) while holding a lock that the thread you are waiting for needs.*
+The swapped version consumes **nothing**. A probe copy of the same code with shorter timeouts, run 20 times, gave the same result every time: the producer completed exactly 4 puts (the capacity), the consumer took 0, and both timed out. So the producer is the one holding the mutex: its fifth `put` takes the mutex, finds no free slot and sleeps **holding the mutex**, and the consumer needs that mutex to take the item that would free a slot. Each waits for something only the other can do. (The reverse start also deadlocks: a consumer that takes the mutex first sleeps on an empty buffer while holding it.) This is **deadlock**, and it is the subject of the second half of the lecture. The lesson for semaphores: *never sleep on a semaphore (or any blocking call) while holding a lock that the thread you are waiting for needs.*
 
 ### A short note: readers and writers
 
@@ -343,7 +378,7 @@ cycle found: ['T3', 'T1', 'T2']
 after the timeouts: {}
 ```
 
-The core of the detector is five lines:
+The core of the detector is a few lines:
 
 ```python
 def find_cycle_one_edge(graph):          # graph: node -> the one node it waits for
@@ -355,7 +390,7 @@ def find_cycle_one_edge(graph):          # graph: node -> the one node it waits 
     return None
 ```
 
-Notice what the output says. The cycle contains T1, T2 and T3. **T4 is blocked too** but is *not on* the cycle: it is a victim of the deadlock, not a cause, and aborting T4 would not help. The walk from T4 enters the ring and the code returns only the looping part, `path[path.index(node):]`. When a thread can wait for several things (several units of a resource), a node has many outgoing edges and the detector must search the whole graph with depth-first search and a "currently on the path" mark; that general version is the graded Task B of Lab 3. Detection runs periodically, not on every wait, since it costs time proportional to the graph.
+Notice what the output says. The cycle contains T1, T2 and T3. **T4 is blocked too** but is *not on* the cycle: it is a victim of the deadlock, not a cause, and aborting T4 would not help. The walk from T4 enters the ring and the code returns only the looping part, `path[path.index(node):]`. When a thread can wait for several things (several units of a resource), a node has many outgoing edges and the detector must search the whole graph with depth-first search and a "currently on the path" mark; that general version is the graded Task B of Lab 3. Some systems run detection periodically, some after a wait has lasted a while, some on every wait; the cost grows with the graph.
 
 ```mermaid
 flowchart LR
@@ -365,7 +400,7 @@ flowchart LR
     T4["T4"] -->|"waits for"| T1
 ```
 
-**How to read this diagram.** This is the graph the program printed. Follow T1 → T2 → T3 → T1: that is the cycle. T4 enters the ring from outside and never leaves it. The thing to notice is that **a blocked thread is not necessarily deadlocked-in-a-cycle**; the cycle is the part to break, and releasing any one of its locks (a victim) frees T3, then T2, T1 and finally T4.
+**How to read this diagram.** This is the graph the program printed. Follow T1 → T2 → T3 → T1: that is the cycle. T4 enters the ring from outside and never leaves it. The thing to notice is that **a blocked thread is not necessarily deadlocked-in-a-cycle**; the cycle is the part to break, and aborting one thread of the cycle breaks it: aborting T3 releases C, which lets T2 finish, then T1, and finally T4.
 
 ---
 
@@ -392,12 +427,51 @@ flowchart LR
 | Semaphore value drifts above its capacity | An extra `release` on an error path | Log the value; assert it never exceeds the initial value | `try/finally` around paired acquire/release; prefer a bounded semaphore (`BoundedSemaphore`) |
 | Deadlock appears only after adding a feature | A new code path takes the old locks in another order | Review every path that takes more than one lock | Document the order; assert it in debug builds |
 
-## 9. Summary
+## Common misconceptions
 
-- To **wait for a condition** a thread needs a condition variable: `wait` atomically releases the lock and sleeps, and re-acquires the lock on waking. Always `while not condition: wait()`: the model shows the `if` version reaching "take from empty buffer" in 12 steps and the `while` version never in its 109 states; real threads failed in 20 of 20 runs.
-- A bounded buffer needs two conditions, one lock, and a signal to the *opposite* condition after every change. With loops, `signal` and `broadcast` are both correct; `signal` is cheaper when one waiter can proceed.
-- A semaphore is a counter with sleeping: binary for exclusion, counting for resources, initial 0 for ordering. It remembers early releases, so needs no loop; sleeping on one **while holding the mutex** deadlocks.
-- Deadlock needs **all four** conditions. A global lock order removes circular wait (proved; model-checked: 1 deadlocked state with opposite orders, 0 with the same order). Detection builds a wait-for graph and finds a cycle; `acquire(timeout=...)` turns a hang into a diagnosable failure.
+| Tempting idea | What is true |
+| --- | --- |
+| "Each condition variable needs its own lock." | The two buffer conditions share the one lock that guards the state (section 3). |
+| "A binary semaphore is just a mutex." | It has no owner, so any thread may release it: good for ordering, risky for exclusion (section 6). |
+| "A timeout on `acquire` fixes a deadlock." | It only reports one; recovery means releasing what you hold and retrying (section 7). |
+| "The lock order must follow the order the work happens in." | Any fixed numbering works; the proof uses only "smaller than" (section 7). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Condition variable** | a queue of sleeping threads attached to a lock |
+| **Lost wakeup** | a signal sent before the waiter is asleep, so nobody wakes it |
+| **Spurious wakeup** | a wake-up with no signal, which POSIX allows |
+| **Semaphore** | a counter whose `acquire` sleeps while the count is 0 |
+| **Deadlock** | threads that each wait for something only another of them can give |
+| **Wait-for graph** | an edge T to U when T waits for a lock U holds |
+
+## 9. The lecture on one page
+
+- Spinning through a 1 s wait used about 1.0 to 1.1 s of CPU; `Condition.wait()` used 0.0001 s.
+- The `if` buffer reached "take from empty" in 12 steps and failed in 20 of 20 real runs; the `while` buffer never did in 109 states.
+- The semaphore buffer moved 2,000 of 2,000 items; with two lines swapped it moved none.
+- Opposite lock orders left 1 of 19 states deadlocked, the same order 0 of 16.
+- The wait-for graph showed the ring T1, T2, T3 and T4 blocked behind it.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. A semaphore buffer has capacity 3 (`empty` = 3, `full` = 0, `mutex` = 1). A producer makes five `put` calls and no consumer runs. Where does it sleep, and what are `empty` and `full`? One `get` then runs: what are they once the producer has finished its next put? (6)
+2. T1 holds A and wants B; T2 holds B and wants C; T3 holds C and is running; T4 holds D and wants A; T5 holds E and wants D. Is there a deadlock? Then T3 asks for A: who is on the cycle, and who is blocked but off it? (7)
+3. Five philosophers pick up the left fork first, but a semaphore lets only four sit down. Which of the four conditions fails, and why can one seated philosopher always eat? (7)
+
+<details><summary>Answers with reasons</summary>
+
+1. Puts 1 to 3 succeed (`empty` 3 to 0, `full` 0 to 3). The fourth sleeps at `empty.acquire()`, before it takes the mutex, so the mutex is free. After one `get` (`empty` 1, `full` 2) the producer wakes and finishes put 4: `empty` 0, `full` 3. Put 5 then sleeps.
+2. No deadlock yet. The waits form a chain T5, T4, T1, T2, T3 that ends at T3, which waits for nothing; when T3 finishes and releases C, the others go in turn. Once T3 wants A it waits for T1, and T1, T2, T3 form a cycle. T4 and T5 are blocked behind it but are not on it, so aborting them would not help.
+3. Circular wait fails. With four seated, a stuck state would need every seated philosopher to hold exactly their left fork, so only four forks are held and a fifth is free: the left fork of the empty seat. The seated philosopher just before that seat has it as their right fork, so even if all four hold their left forks, that philosopher takes it, eats and then releases both forks. Enumerating every reachable state for each choice of empty seat (with the moves lock left, lock right, then release both forks in one step; the separate unlocks of `lock_model.py` give larger counts, 436 and 1,743) found 178 states and no deadlock; five seated found 573 states with one deadlock. The counts depend on how the steps are modelled; the deadlock result does not.
+
+</details>
+
+If all three are right, do [Lab 3](../labs/LAB3_Producer_Consumer_And_Deadlock.md).
 
 **Next:** L06 moves from "who waits for whom" to "who runs next": CPU scheduling, and the metrics each policy optimises. Lab 3 asks you to build the bounded buffer and a deadlock detector yourself, with a checker that catches the `if`-instead-of-`while` bug.
 

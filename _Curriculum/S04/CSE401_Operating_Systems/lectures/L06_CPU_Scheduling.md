@@ -7,8 +7,38 @@
 | **Learning outcomes** | After this lecture you can (1) define turnaround time, response time and throughput and compute them for a schedule; (2) trace FIFO, SJF, STCF, round robin and MLFQ on a workload and say which metric each one sacrifices; (3) explain why MLFQ needs a priority boost and an allotment rule, and how a program can game a scheduler that lacks them; (4) predict the CPU split between two tasks from their Linux nice values, then measure it; (5) say what the load average counts and what voluntary and involuntary context switches reveal; (6) derive how a cgroup CPU quota throttles a multi-threaded burst, and map Kubernetes CPU requests and limits to cgroup weight and quota. All of these serve syllabus outcome 6. |
 | **Prerequisites** | L04 (locks, priority inversion); B2-ADS (queues, heaps) |
 | **Reading** | OSTEP Ch 7 *CPU Scheduling*, Ch 8 *Multi-level Feedback*, Ch 9 *Lottery Scheduling*, Ch 10 *Multi-CPU Scheduling* |
-| **Time** | 2 hours lecture, 3 hours reading |
-| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs, as an unprivileged user, on 2026-11-29 and 2026-11-30. Scripts are in [`../labs/lab4/`](../labs/lab4/). The kernel documentation pages were fetched on 2026-11-30. Items marked **not verified here** could not be run. |
+| **Why this matters** | A busy machine nearly always has more runnable tasks than cores, and the rule that picks the next one decides how fast every program feels. Section 3 shows one long job making two short ones wait (FIFO average turnaround 27.00, against 13.00 for the best order), section 7 predicts a 75.3% CPU share from nice values and measures 75.4%, and section 10 shows a 0.5-CPU limit stretching a four-process burst that takes 100 ms unthrottled to about 790 ms. This lecture shows what each policy gives up, and how to predict a share or a stall before you measure. |
+| **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1 to 5, 7 and 10. Deep dives: section 6 (why shares follow weights), sections 8 and 9 (load average, context switches). Practice: four challenges, the self-test, [Lab 4](../labs/LAB4_Scheduler_Simulator.md) and the [MLFQ project](../project/PROJECT_MLFQ_Scheduler.md). |
+| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs, as an unprivileged user, on 2026-11-29 and 2026-11-30. Scripts are in [`../labs/lab4/`](../labs/lab4/). The kernel documentation pages were fetched on 2026-11-30. Items marked **not verified here** could not be run. Reruns on 2026-12-12 matched every deterministic number; measured shares and times varied slightly (nice 0 against 10 gave 9.28 to 9.33, the throttled burst 773 to 860 ms). |
+
+---
+
+## Before you start
+
+Three things from earlier are used all the time.
+
+- **Queues and heaps (B2-ADS).** A queue serves its front and a new item joins the back; a heap gives the smallest key. FIFO and round robin use the first, shortest-job policies the second.
+- **Sleeping and spinning (L04).** A blocked task uses no CPU until it is woken; a spinning task keeps a CPU busy.
+- **Shares and ratios.** A share is one task's CPU divided by the total, so weights 3 and 1 give 75% and 25%.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    G["Goals conflict: turnaround, response, fairness"] --> F["FIFO, SJF, STCF: order by length"]
+    G --> R["Round robin: bounded response"]
+    F --> M["MLFQ: learn from the past"]
+    R --> M
+    M --> P["Proportional share: weights, vruntime, nice"]
+    P --> C["Containers: cpu.weight and cpu.max"]
+    P --> L["Observing it: load average, context switches"]
+```
+
+**How to read this diagram.** Start at the left box. Sections 3 to 5 are the middle boxes, from simple orders to MLFQ. Sections 6 and 7 cover proportional share, section 10 containers, and sections 8 and 9 how to observe a running system.
+
+**Three questions lead through the lecture.** What does each policy give up? How can a scheduler learn which jobs are interactive without knowing the future? How do we predict a CPU share, or a stall under a quota, before measuring?
+
+**The whole lecture in a few sentences.** Scheduling is a policy on top of the context switch, and the goals conflict: favouring turnaround hurts response, and the reverse. Shortest-first orders win on turnaround but need the future; round robin bounds response; MLFQ learns from observed behaviour. Linux divides the CPU by weights, and a container's CPU limit caps the total used per period, which throttles bursts.
 
 ---
 
@@ -41,7 +71,7 @@ Everything is computed by the Lab 4 simulator, [`sched_sim.py`](../labs/lab4/sch
 
 ## 3. FIFO, SJF and STCF
 
-**FIFO** (first in, first out, also FCFS) runs jobs in arrival order, each to completion. It is simple and cannot starve anyone, but order decides everything: if the long job comes first, the short jobs wait behind it. This is the **convoy effect**, a short grocery order stuck behind a full cart.
+**FIFO** (first in, first out, also FCFS) runs jobs in arrival order, each to completion. It is simple and cannot starve a job as long as every job before it finishes, but order decides everything: if the long job comes first, the short jobs wait behind it. This is the **convoy effect**, a short grocery order stuck behind a full cart.
 
 **SJF** (shortest job first) runs, among the jobs that have arrived, the shortest one. When all jobs arrive together and run to completion it is provably optimal for average turnaround, by an exchange argument: if a longer job runs just before a shorter one, swapping them lowers the shorter job's turnaround by the longer one's length and raises the longer job's by only the shorter one's, so the sum falls. SJF needs run lengths in advance (real systems estimate from the previous burst), and it is not optimal with staggered arrivals: a long job that started just before a short one arrives makes the short one wait.
 
@@ -72,7 +102,7 @@ staggered: A(arrive 0, 8), B(arrive 1, 4), C(arrive 2, 9), D(arrive 3, 5)
 
 Check the FIFO convoy by hand. A finishes at 24, B at 27, C at 30, so average turnaround is (24 + 27 + 30) / 3 = 27 and average response is (0 + 24 + 27) / 3 = 17. SJF runs B, C, A: completions 3, 6, 30 give (3 + 6 + 30) / 3 = 13. On the staggered workload SJF (14.25) cannot match STCF (13.00), because A is already running when the short jobs arrive and SJF will not interrupt it.
 
-STCF is the best of these for turnaround and still mediocre for response (4.25 on the staggered workload). It also **starves long jobs** if short ones keep arriving. And it needs the future: no real scheduler knows how long a task will compute. STCF is a benchmark, not a design.
+STCF is the best of these for turnaround and still mediocre for response (4.25 on the staggered workload). It also **starves long jobs** if short ones keep arriving. And it needs the future: no scheduler can know the actual length of a computation in advance. STCF is a benchmark, not a design.
 
 ---
 
@@ -90,11 +120,11 @@ FIFO: completions 5, 7, 8, so the average is 20 / 3 = **6.67**. SJF runs C, B, A
 
 ## 4. Round robin: trading turnaround for response
 
-**Round robin** (RR) gives each ready job a **time slice** (quantum) of *q* ticks and cycles through them: a job that uses up its slice goes to the **back** of the queue, and a new job joins the back too. No job waits more than (n − 1)·q ticks for its first turn, so response time is short and bounded, which is what interactive systems need. In the convoy with q = 1, B and C finish at ticks 8 and 9 instead of 27 and 30, and the average response falls from 17.00 to 1.00.
+**Round robin** (RR) gives each ready job a **time slice** (quantum) of *q* ticks and cycles through them: a job that uses up its slice goes to the **back** of the queue, and a new job joins the back too. With n jobs ready, no job waits more than (n − 1)·q ticks for its first turn, so response time is short and bounded, which is what interactive systems need. In the convoy with q = 1, B and C finish at ticks 8 and 9 instead of 27 and 30, and the average response falls from 17.00 to 1.00.
 
-The price is in the table. On the staggered workload RR with q = 1 has an average turnaround of 19.00, *worse* than FIFO's 15.25: RR stretches every job out by interleaving it with the others. RR is among the worst policies for turnaround when jobs have similar lengths, and the best of those listed for response.
+The price is in the table. On the staggered workload RR with q = 1 has an average turnaround of 19.00, *worse* than FIFO's 15.25: RR stretches every job out by interleaving it with the others. RR is among the worst policies for turnaround when jobs have similar lengths, and, with a small quantum, the best of those listed for response.
 
-The quantum is the knob. It must be much longer than a context switch (microseconds, plus the cost of cold caches afterwards), or the machine spends its time switching, and short enough for good response. A quantum so long that no job uses it up degenerates to FIFO, which is why q = 4 in the table looks more like FIFO than q = 1 does.
+The quantum is the knob. It must be much longer than a context switch (microseconds, plus the cost of cold caches afterwards), or the machine spends its time switching, and short enough for good response. A quantum so long that no job uses it up degenerates to FIFO. The staggered table shows the trend as q grows: average response rises from 0.75 to 2.00 to 4.50, toward FIFO's 8.75.
 
 One detail matters for exact answers and trips up first attempts. When a job's slice ends at the same tick as an arrival, which enters the queue first? The simulator's contract (and the grader's numbers) say **arrivals enter before the preempted job**. Change the rule and the schedule changes; that is why the contract is written down in [`sched_sim.py`](../labs/lab4/sched_sim.py).
 
@@ -121,7 +151,7 @@ flowchart TD
 
 **How to read this diagram.** A job enters at the top and moves down only by *using CPU*: the downward arrows are labelled with the allotment, not the time slice. The two self-loops are a job that blocks for I/O and returns to the same queue, with the time it already used still counted toward demotion. The two boost arrows are the only way back up. The thing to notice is that demotion depends on **total CPU used at a level**, the rule that stops a program from staying at the top by giving up the CPU just before its slice ends.
 
-Here is the behaviour on the project's *mixed* workload: an interactive job I (1 tick of CPU, 3 ticks of I/O, ten times) with two CPU-bound jobs C1 and C2 of 60 ticks, slices 2, 4, 8, allotments 4 and 8, boost every 40 ticks. These are the first ticks of the trace produced by the instructor reference implementation (not shipped, because writing it is the [project](../project/PROJECT_MLFQ_Scheduler.md)):
+Here is the behaviour on the project's *mixed* workload: an interactive job I (ten pairs of 1 tick of CPU and 3 ticks of I/O, then one last CPU tick: 11 CPU ticks in all) with two CPU-bound jobs C1 and C2 of 60 ticks, slices 2, 4, 8, allotments 4 and 8, boost every 40 ticks. These are the first ticks of the trace produced by the instructor reference implementation (not shipped, because writing it is the [project](../project/PROJECT_MLFQ_Scheduler.md)):
 
 ```text
 start,end,job,level
@@ -136,7 +166,7 @@ start,end,job,level
 12,15,C2,1
 ```
 
-I runs its single tick and blocks. C1 and C2 alternate in 2-tick slices at level 0. After C1's second slice (ticks 5 to 7) it has used 4 ticks, so at tick 10 it runs at level 1. I wakes from I/O at tick 4 and waits its turn behind the tasks already queued at level 0 (it runs at tick 7); when it wakes again at tick 11 the CPU-bound jobs have sunk to level 1, so it runs **at once** ahead of C2: that is the whole trick. Measured with the reference implementation, and RR and STCF from the same simulator; the three rows below are condensed from that run into one line per policy (per job: turnaround, response in ticks), not literal script output:
+I runs its single tick and blocks. C1 and C2 alternate in 2-tick slices at level 0. After C1's second slice (ticks 5 to 7) it has used 4 ticks, so at tick 10 it runs at level 1. I wakes from I/O at tick 4 and waits its turn behind the tasks already queued at level 0 (it runs at tick 7); when it wakes again at tick 11 the CPU-bound jobs have sunk to level 1, so it preempts C1 and runs **at once**, ahead of C2: that is the whole trick. Measured with the reference implementation, and RR and STCF from the same simulator; the three rows below are condensed from that run into one line per policy (per job: turnaround, response in ticks), not literal script output:
 
 ```text
 mixed  RR q=2   I: 71, 0    C1: 129, 1    C2: 131, 3    avg turnaround 110.3   avg response 1.33
@@ -153,7 +183,7 @@ gaming  MLFQ, yield keeps your level    G finishes at 104   C1 at 170   C2 at 16
 gaming  MLFQ, rule 4 (total allotment)  G finishes at 175   C1 at 164   C2 at 162
 ```
 
-Gaming lets G finish 71 ticks sooner at a cost of 6 to 7 ticks to each honest job (small, because G wants only half a CPU). Rule 4 has its own cost, visible in the *mixed* table: a long-lived interactive job eventually uses up its allotments and is demoted until the next boost. The boost period *S* and the allotments are tuning decisions: a small *S* lets batch jobs keep re-entering the top and disturbing interactive ones; a large *S* prolongs starvation.
+Gaming lets G finish far sooner at a cost of 6 to 7 ticks to each honest job (small, because G wants only half a CPU). The exact old-rule finish depends on details the old rule leaves open (does a yield reset the allotment? what does a boost do?): an independent simulator gave 105 to 135 against the reference's 104, while the rule-4 row reproduces exactly. Rule 4 has its own cost (in the mixed workload I finishes at 54, against 47 if its early yields kept its level): a long-lived interactive job eventually uses up its allotments and is demoted until the next boost. The boost period *S* and the allotments are tuning decisions: a small *S* lets batch jobs keep re-entering the top and disturbing interactive ones; a large *S* prolongs starvation.
 
 ---
 
@@ -212,7 +242,7 @@ ratio measured 3.06
 
 The prediction was 75.3%; the measurement is 75.4%. The ratio 3.06 is 1024 / 335 = 3.057. Two more runs show the table at work. Equal nice values split 49.9% / 50.1%. Nice 0 against nice 10 predicts 1024 / 110 = 9.31 and measured **9.33** (90.3% / 9.7%). Shares are computed from the sum of CPU actually received, because on a busy shared machine the interval total can differ slightly from the wall-clock interval.
 
-**CFS and EEVDF.** Before 6.6 the fair class was the *Completely Fair Scheduler* (CFS), built on the vruntime idea above. The kernel documentation (docs.kernel.org, "EEVDF Scheduler", fetched 2026-11-30) says Linux began moving from CFS to **EEVDF** (Earliest Eligible Virtual Deadline First) in **version 6.6**, so the kernel measured here (6.6.87) runs EEVDF. Per that page, each task has a *lag*: the service it deserved minus the service it received. Only tasks with lag of zero or more are eligible, and among them the scheduler runs the one with the **earliest virtual deadline**; tasks that ask for shorter slices (via `sched_setattr()`) get earlier deadlines and so better latency. Weights still decide the *share*; what changed is how latency is arranged inside it. The page gives no weight numbers, so the table above stays marked as not re-verified, and internals such as the default slice length are **not verified here** (`/sys/kernel/debug/sched` is denied to an unprivileged user).
+**CFS and EEVDF.** Before 6.6 the fair class was the *Completely Fair Scheduler* (CFS), built on the vruntime idea above. The kernel documentation (docs.kernel.org, "EEVDF Scheduler", fetched 2026-11-30) says Linux began moving from CFS to **EEVDF** (Earliest Eligible Virtual Deadline First) in **version 6.6**, so the kernel measured here (6.6.87) runs EEVDF. Per that page, each task has a *lag*: the service it deserved minus the service it received. Only tasks with lag of zero or more are eligible, and among them the scheduler runs the one with the **earliest virtual deadline**; on newer kernels (the documentation page describes it; 6.12 or later, not verified here), tasks that ask for shorter slices via `sched_setattr()` get earlier deadlines and so better latency. Weights still decide the *share*; what changed is how latency is arranged inside it. The page gives no weight numbers, so the table above stays marked as not re-verified, and internals such as the default slice length are **not verified here** (`/sys/kernel/debug/sched` is denied to an unprivileged user).
 
 ---
 
@@ -233,7 +263,7 @@ flowchart LR
 
 **How to read this diagram.** Follow one task. It sits in the run queue as *runnable*, the scheduler puts it on a CPU, and it leaves the CPU in one of two ways: it is thrown off (the arrow back to runnable, an **involuntary** context switch) or it gives the CPU up because it must wait (the arrows to sleeping or uninterruptible, a **voluntary** switch). The thing to notice is that both `R` boxes are the same state in `ps` and in `/proc`: a task waiting for a CPU and a task using one both show `R`, so "R" means *wants the CPU or has it*.
 
-The **load average** is three numbers (the last 1, 5 and 15 minutes) in `/proc/loadavg`: a damped average of the number of tasks that are runnable **plus, on Linux, tasks in uninterruptible sleep (D)**. It is *not* CPU utilisation. A load of 4 means all CPUs busy with nothing waiting on a 4-CPU machine, but two tasks always waiting on a 2-CPU machine; a high load with idle CPUs means many tasks stuck in D, typically on a slow disk or network file system (creating a D-state task needs a slow device: **not verified here**). Start four CPU-bound loops and sample `/proc/loadavg` with [`loadavg_demo.py`](../labs/lab4/loadavg_demo.py):
+The **load average** is three numbers (the last 1, 5 and 15 minutes) in `/proc/loadavg`: a damped average of the number of tasks that are runnable **plus, on Linux, tasks in uninterruptible sleep (D)**. It is *not* CPU utilisation. A load of 4 means all CPUs busy with nothing waiting on a 4-CPU machine, but two tasks always waiting on a 2-CPU machine; a high load with idle CPUs usually means many tasks stuck in D (or tasks pinned to a few busy CPUs), typically on a slow disk or network file system (creating a D-state task needs a slow device: **not verified here**). Start four CPU-bound loops and sample `/proc/loadavg` with [`loadavg_demo.py`](../labs/lab4/loadavg_demo.py):
 
 ```bash
 python3 loadavg_demo.py 4 60
@@ -246,11 +276,11 @@ before                       loadavg(1,5,15 min) = 0.16 0.03 0.01   running/tota
 4 busy loops, t=60 s         loadavg(1,5,15 min) = 2.66 0.79 0.27   running/total = 5/246
 ```
 
-The fourth field is *runnable now / total tasks*. The 1-minute average should climb as 4 × (1 − e<sup>−t/60</sup>), **2.53** after 60 seconds; the measured 2.66 is a little higher because other tasks on the machine were also runnable (the field shows 5 to 7, not 4). Load average **lags**: 0.91 after ten seconds of full load. For *now*, use the run-queue length in `vmstat` or `top`.
+The fourth field is *runnable now / total tasks*. The 1-minute average should climb as 4 × (1 − e<sup>−t/60</sup>), **2.53** after 60 seconds; the measured 2.66 is a little higher, partly because the run started at 0.16 rather than 0 (4 − 3.84·e<sup>−1</sup> = 2.59) and partly because other tasks were also runnable (the field shows 5 to 7, not 4). The starting load matters too: a rerun that began at 0.90 read 2.86 at 60 seconds, which is 4 − (4 − 0.90)·e<sup>−1</sup> = 2.86. Load average **lags**: 0.91 after ten seconds of full load. For *now*, use the run-queue length in `vmstat` or `top`.
 
 ## 9. Context switches: voluntary and involuntary
 
-`/proc/PID/status` counts how often a task left the CPU: `voluntary_ctxt_switches` when it blocked (the left arrows of the state diagram) and `nonvoluntary_ctxt_switches` when the scheduler took the CPU away. Predict first. A CPU-bound task never blocks, so it should show **no** voluntary switches; against a competitor on the same CPU it should be preempted at the end of each slice, so many involuntary ones. A task that sleeps 10 ms at a time should show about 100 voluntary switches per second and almost no involuntary ones. [`ctx_switches.py`](../labs/lab4/ctx_switches.py) pins three tasks to one CPU for five seconds: two spinners and one sleeper.
+`/proc/PID/status` counts how often a task left the CPU: `voluntary_ctxt_switches` when it blocked (the arrows from running to sleeping in the state diagram) and `nonvoluntary_ctxt_switches` when the scheduler took the CPU away. Predict first. A CPU-bound task never blocks, so it should show **no** voluntary switches; against a competitor on the same CPU it should be preempted at the end of each slice, so many involuntary ones. A task that sleeps 10 ms at a time should show about 100 voluntary switches per second and almost no involuntary ones. [`ctx_switches.py`](../labs/lab4/ctx_switches.py) pins three tasks to one CPU for five seconds: two spinners and one sleeper.
 
 ```bash
 python3 ctx_switches.py 5 0
@@ -263,7 +293,7 @@ cpu-bound B (competitor)            0          697      R
 sleeper                           493            0      S
 ```
 
-The sleeper made 493 voluntary switches in five seconds (about 99 per second, one per nap, as predicted) and was never preempted. The spinners were preempted about 690 times each; they got about 2.5 s each, so a slice lasted about 2.5 s / 690, roughly **3.6 ms** (the kernel's setting itself is **not verified here**). In practice: many *involuntary* switches mean a task wants more CPU than it gets; many *voluntary* ones mean it waits on I/O, locks or timers.
+The sleeper made 493 voluntary switches in five seconds (about 99 per second, one per nap, as predicted) and was never preempted. The spinners were preempted about 690 times each; they got about 2.5 s each, so the mean stretch between preemptions was 2.5 s / 690, roughly **3.6 ms** (4.0 ms with the sleeper removed: its wake-ups also preempt) (the kernel's setting itself is **not verified here**). In practice: many *involuntary* switches mean a task wants more CPU than it gets; many *voluntary* ones mean it waits on I/O, locks or timers.
 
 ## 10. Containers: cpu.weight, cpu.max, and Kubernetes
 
@@ -282,7 +312,7 @@ A: cpu.weight=300 cpu.max='max 100000' CPU charged to the cgroup = 6.55 s of 8 s
 B: cpu.weight=100 cpu.max='max 100000' CPU charged to the cgroup = 2.22 s of 8 s
 ```
 
-The ratio 6.55 / 2.22 = 2.95 is the weight ratio 3. For the cap, `systemd-run --user --scope -p CPUQuota=50% CMD` was accepted without a password and produced a cgroup with `cpu.max` = `50000 100000` (creating a cgroup directly with `mkdir` under `/sys/fs/cgroup` is refused: Permission denied). With [`cgroup_probe.py`](../labs/lab4/cgroup_probe.py), one CPU-bound process got CPU seconds ÷ wall seconds of 1.00 outside the scope and **0.50** inside it.
+The two add to 8.77 s, more than 8 s of one CPU: the two 8 s windows overlapped only partly, so each scope was also charged some time alone. The ratio 6.55 / 2.22 = 2.95 is therefore only roughly the weight ratio 3 (a rerun gave 6.02 and 2.11). For the cap, `systemd-run --user --scope -p CPUQuota=50% CMD` was accepted without a password and produced a cgroup with `cpu.max` = `50000 100000` (creating a cgroup directly with `mkdir` under `/sys/fs/cgroup` is refused: Permission denied). With [`cgroup_probe.py`](../labs/lab4/cgroup_probe.py), one CPU-bound process got CPU seconds ÷ wall seconds of 1.00 outside the scope and **0.50** inside it.
 
 **Throttling a burst.** The quota covers *all* threads of the group. Four threads needing 100 ms of CPU each, under `50000 100000`, need 400 ms of CPU but only 50 ms is available per 100 ms period. With four free CPUs they burn the 50 ms in 50 / 4 = **12.5 ms**, and the kernel then **throttles** the group until the period ends. 400 / 50 = 8 periods are needed; the first 7 are used up, and the last needs only 12.5 ms of wall time, so the burst ends at 7 × 100 + 12.5 = **712.5 ms** instead of 100 ms. [`throttle_math.py`](../labs/lab4/throttle_math.py) does the arithmetic:
 
@@ -306,7 +336,7 @@ flowchart LR
 
 **How to read this diagram.** Time runs left to right through the 100 ms periods. In every period the four threads spend the whole quota almost at once, in 12.5 ms, and then the group is frozen until the period ends and the quota is refilled. The thing to notice is that **average CPU use is capped at 0.5 CPU, yet the work finishes in bursts followed by long stalls**: a request that would take 100 ms unthrottled takes seven times as long, with latency spikes, not errors.
 
-Measure it with [`throttle_measure.py`](../labs/lab4/throttle_measure.py). It uses processes, because CPython threads cannot burn CPU in parallel (the global interpreter lock), and the quota counts every task of the cgroup the same way; a version with `threading` would show about one CPU and none of the burst pattern. Four processes burn 100 ms of CPU each inside a 50% scope, and `cpu.stat` is read before and after:
+Measure it with [`throttle_measure.py`](../labs/lab4/throttle_measure.py). It uses processes, because CPython threads cannot burn CPU in parallel in the default build (the global interpreter lock), and the quota counts every task of the cgroup the same way; four threads use about one CPU, still above the 0.5-CPU quota: a threaded version was throttled too (745 to 763 ms, `nr_throttled` +7), but in 50 ms runs, not 12.5 ms ones, so it does not show this section's four-CPU arithmetic. Four processes burn 100 ms of CPU each inside a 50% scope, and `cpu.stat` is read before and after:
 
 ```bash
 systemd-run --user --scope -q -p CPUQuota=50% python3 throttle_measure.py 4 100
@@ -319,7 +349,7 @@ systemd-run --user --scope -q -p CPUQuota=50% python3 throttle_measure.py 4 100
   throttled_usec  +2713688
 ```
 
-Without the quota the same burst took 112 ms and showed no periods. Three runs in the scope took 792, 860 and 786 ms (eight or nine throttled periods) against the predicted 712.5 ms. The arithmetic assumes the burst begins exactly at a period boundary with a full quota; real bursts begin at an arbitrary phase of the period and spend time starting the processes, so measured times scatter around the prediction. For a second burst, six processes of 50 ms each under `CPUQuota=200%`, the same arithmetic predicts 116.7 ms and three runs took 105, 103 and 126 ms, each with `nr_throttled` rising. `throttled_usec` (2.7 s) exceeds the wall time because it adds the throttled time of all four tasks.
+Without the quota the same burst took 112 ms and showed no periods. Three runs in the scope took 792, 860 and 786 ms (eight or nine throttled periods), and three reruns 773, 790 and 778 ms against the predicted 712.5 ms. The arithmetic assumes the burst begins exactly at a period boundary with a full quota; real bursts begin at an arbitrary phase of the period and spend time starting the processes, so measured times scatter around the prediction. For a second burst, six processes of 50 ms each under `CPUQuota=200%`, the same arithmetic predicts 116.7 ms and three runs took 105, 103 and 126 ms, and eight reruns took 60 to 128 ms. Seven of the eight were throttled (`nr_throttled` rose); one, at 60 ms, was not, and the reason was not investigated. `throttled_usec` (2.7 s) exceeds the wall time because the kernel adds up the group's throttled time on every CPU it ran on, one per process here: 8 periods × 87.5 ms × 4 = 2.8 s.
 
 **Kubernetes.** A container runtime configures the same two controls from a pod's `resources` (the operator's view is in [Reading the Pod spec like an operator](../../../../22_DevOps/18_Kubernetes_Complete.md#reading-the-pod-spec-like-an-operator) and is not repeated here). A CPU **request** becomes the group's **weight** (a share under contention, and the basis for placing the pod on a node); a CPU **limit** becomes its **quota**, with the default 100 ms period. A limit of `500m` is the `50000 100000` measured above, so a multi-threaded service under a 0.5-CPU limit is throttled in the pattern of the timeline. The exact millicores-to-`cpu.weight` conversion is **not verified here** (it needs a cluster); the proportionality is what matters.
 
@@ -363,25 +393,64 @@ Quota 100 ms per period; 8 threads use it up in 100 / 8 = **12.5 ms** of wall ti
 | Symptom | Cause | How to find it | Fix |
 | --- | --- | --- | --- |
 | Service is slow in bursts, CPU graphs show well under the limit | CPU quota throttling: the average is below the cap but each period's quota is spent in a few milliseconds | `nr_throttled` and `throttled_usec` in the container's `cpu.stat` rise | Raise or remove the CPU limit, or reduce the number of busy threads to match it |
-| High load average, CPUs idle | Many tasks in uninterruptible sleep (D), waiting on a slow disk or file system | `ps` shows state `D`; `vmstat` shows `b` blocked | Fix the I/O device or mount; do not add CPUs |
+| High load average, CPUs idle | Usually many tasks in uninterruptible sleep (D), waiting on a slow disk or file system (or tasks pinned to a few CPUs) | `ps` shows state `D`; `vmstat` shows `b` blocked | Fix the I/O device or mount; do not add CPUs |
 | High load average, CPUs 100% busy | More runnable tasks than CPUs | Run-queue length (`vmstat` `r` column) above the CPU count; high involuntary switches | Reduce work, add CPUs, or lower the priority of batch work |
 | One tenant starves the rest | No quota, or quotas only | Compare per-cgroup `cpu.stat usage_usec` | Set weights (requests) *and* a cap where isolation is required |
 | Interactive job becomes sluggish after a while under MLFQ | Its total CPU used up its allotments and it was demoted | Trace shows its level rising | Tune allotments or the boost period |
 
-## 12. Summary
+## Common misconceptions
 
-- Scheduling is **policy** (who runs) on top of the **mechanism** (the context switch). The goals conflict: optimise turnaround and you hurt response, and the reverse.
-- **SJF/STCF** minimise turnaround but need the future; **FIFO** suffers the convoy effect; **RR** gives bounded response and poor turnaround, tuned by the quantum.
-- **MLFQ** learns from behaviour: priorities by observed use, an **allotment rule** against gaming, a **boost** against starvation. Its parameters are tuning decisions.
-- **Proportional share** (lottery, virtual runtime) divides the CPU by weights. Linux's fair class uses nice-value weights, about 1.25 times per step; measured shares followed 1024 : 335. Linux moved from CFS to **EEVDF** in 6.6.
-- The **load average** counts runnable (and D-state) tasks, lags, and is not CPU use; **voluntary** switches mean waiting, **involuntary** mean competing.
-- In containers, **`cpu.weight`** (request) is a share under contention and **`cpu.max`** (limit) is a cap that throttles bursts: the cap is on total CPU per period across all threads.
+| Tempting idea | What is true |
+| --- | --- |
+| "A shorter quantum always gives better response." | A slice near the cost of a context switch spends the machine on switching (section 4). |
+| "Nice and `cpu.weight` split the CPU on any machine." | They matter only under contention, so an idle machine ignores them (section 10). |
+| "A high load average means busy CPUs." | On Linux it also counts tasks in uninterruptible sleep (section 8). |
+| "A container over its CPU limit is killed." | It is throttled and slowed, never killed (section 10). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Quantum** | the longest a task may run before it is preempted, also called the time slice |
+| **Convoy effect** | short jobs stuck behind one long job |
+| **Allotment** | the total CPU a job may use at one MLFQ level before moving down |
+| **Virtual runtime** | a per-task clock that advances more slowly for heavier tasks |
+| **Nice value** | a number from -20 to 19 that picks a task's weight |
+| **Throttling** | freezing a cgroup until its period ends after it used its quota |
+
+## 12. The lecture on one page
+
+- On the convoy workload FIFO averaged 27.00 ticks of turnaround and SJF or STCF 13.00; round robin with q = 1 cut response from 17.00 to 1.00.
+- On the mixed workload MLFQ kept round robin's response of 1.33 and finished the interactive job at 54 instead of 71. On the gaming workload, rule 4 moved the gaming job's finish from 104 to 175.
+- Nice 0 against nice 5 predicted 75.3% and measured 75.4%, from weights 1024 and 335.
+- Four spinning loops took the load average to 2.66 in 60 s; the sleeper made 493 voluntary switches and the spinners about 690 involuntary ones.
+- A quota of 50000 per 100000 µs turned a 100 ms burst on four threads into a predicted 712.5 ms and a measured 773 to 860 ms.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. Round robin with q = 2 on A (arrives 0, 4 ticks), B (arrives 0, 2 ticks) and C (arrives 2, 2 ticks). Arrivals enter before a preempted job. When does each finish, and what is the average response? What changes if the preempted job entered first? (4)
+2. Two tasks have weights 1024 and 512. Each tick the task with the smaller vruntime runs and its vruntime grows by 1024 ÷ weight; a tie goes to A. Who runs in the first six ticks, and what ratio results? (6)
+3. Four CPU-bound loops start on a machine whose 1-minute load is 0. What does the load read after 120 s, and when does it first read 2.0? Ignore other tasks. (8)
+4. A (arrives 0, 6 ticks) and B (arrives 2, 2 ticks). Find the average turnaround and B's response under SJF and under STCF. (3)
+
+<details><summary>Answers with reasons</summary>
+
+1. A runs 0 to 2. At tick 2 C arrives and A's slice ends, so the queue is B, C, A. B runs 2 to 4, C 4 to 6, A 6 to 8. Finishes: B 4, C 6, A 8. Responses 0, 2, 2: average 1.33. If the preempted A entered first the queue would be B, A, C: A finishes at 6, C at 8, and C's response becomes 4 (average 2.00). The average turnaround is 5.33 either way, so only the order and one response change.
+2. The increments are 1 for A and 2 for B. The order is A, B, A, A, B, A: after A runs twice both clocks read 2 and the tie goes to A. A ran 4 ticks and B 2, a ratio of 2 : 1, the weight ratio.
+3. Load follows 4 × (1 − e^(−t/60)), so after 120 s it reads 4 × (1 − e^(−2)) = 3.46. The formula crosses 2.0 when e^(−t/60) = 0.5, at t = 60 ln 2 = 41.6 s; the kernel updates every 5 s, so the first value printed above 2.0 is at 45 s.
+4. SJF cannot interrupt A: A finishes at 6 and B runs 6 to 8, so turnarounds are 6 and 6, average 6.00, and B's response is 4. STCF switches to B at tick 2, because 2 is less than A's remaining 4: B finishes at 4 (turnaround 2, response 0) and A at 8, so the average is 5.00.
+
+</details>
+
+If all four are right, do [Lab 4](../labs/LAB4_Scheduler_Simulator.md).
 
 **Next:** L07 turns from time to space: virtual addresses, page tables and the TLB. Scheduling returns in the project, where you build the MLFQ policy.
 
 ## Reading
 
-- OSTEP Ch 7 *CPU Scheduling* and Ch 8 *Multi-level Feedback* (before Lab 4), Ch 9 *Lottery Scheduling* (before the vruntime section), Ch 10 *Multi-CPU Scheduling* (per-CPU run queues and balancing; this lecture used a single CPU throughout and `taskset` to keep it one).
+- OSTEP Ch 7 *CPU Scheduling* and Ch 8 *Multi-level Feedback* (before Lab 4), Ch 9 *Lottery Scheduling* (before the vruntime section), Ch 10 *Multi-CPU Scheduling* (per-CPU run queues and balancing; sections 3 to 7 and 9 used one CPU, kept there with `taskset`; sections 8 and 10 used several).
 - Kernel documentation, `docs.kernel.org`: "EEVDF Scheduler" and "Scheduler Nice Design" (the two pages cited in Section 7).
 
 Chapter numbers and titles were checked against the OSTEP page (version 1.10); the contents summaries in this lecture are this course's own, not the book's.
