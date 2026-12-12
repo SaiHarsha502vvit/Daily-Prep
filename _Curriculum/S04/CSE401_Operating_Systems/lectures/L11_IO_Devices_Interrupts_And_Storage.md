@@ -7,8 +7,37 @@
 | **Learning outcomes** | After this lecture you can (1) derive from a cost model when polling, interrupts or DMA is the right way to talk to a device; (2) trace a block read from the system call through the block layer and driver to the completion interrupt; (3) compute the access time of a hard disk from RPM, seek time and transfer rate, and compare scheduling orders; (4) explain erase-before-write, garbage collection, write amplification and wear levelling, and say why random writes hurt an SSD; (5) measure sequential and random reads with the page cache out of the way and interpret the result without over-claiming; (6) compute RAID 0, 1 and 5 capacity and fault tolerance, rebuild a lost block with XOR, and explain the small-write penalty; (7) place an I/O operation on the latency ladder using measured numbers. |
 | **Prerequisites** | L01 (interrupts, system calls); L04 (spin versus block); L09 (page cache, `fsync`); L10 (write ordering) |
 | **Reading** | OSTEP Ch 36 *I/O Devices*, Ch 37 *Hard Disk Drives*, Ch 38 *RAID* |
-| **Time** | 2 hours lecture, 3 hours reading |
-| **Verified on** | WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs. The scripts are in [`../labs/lab6/`](../labs/lab6/). **The "disk" here is a virtual disk** (`/sys/block/sdd/device/model` says `Virtual Disk`) stored in a file on the Windows host, which has its own caches, so every device timing below describes *this virtual machine*, not an SSD or a hard disk. Timings come from one recorded run and vary by a factor of two between runs; counts, ratios and the arithmetic models are exact. Anything that needs a real disk, a second disk or root (`blktrace`, RAID assembly with `mdadm`, SMART data) is **not verified here**. |
+| **Why this matters** | A random 4 KiB read from a 7,200 rpm disk spends 0.027 ms of its 12.194 ms moving data, so the model gives 0.34 MB/s from a drive that streams at 150 MB/s (section 3). On this machine's virtual disk, 4 KiB reads in file order became 2,054 block-layer requests and the same reads at random offsets became 17,346 (section 2). Random overwrites on a nearly full SSD programmed 10.87 flash pages for each page the host wrote (section 4). This lecture shows what a device costs per request, and why the request count is often what you pay for. |
+| **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1, 2, 3 and 5. Deep dive: the wear-levelling model of section 4 and the rebuild arithmetic of section 6. Practice: seven challenges, the self-test, then [Lab 6](../labs/LAB6_Files_Durability_And_Storage.md). |
+| **Verified on** | WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs. The scripts are in [`../labs/lab6/`](../labs/lab6/). **The "disk" here is a virtual disk** (`/sys/block/sdd/device/model` says `Virtual Disk`) stored in a file on the Windows host, which has its own caches, so every device timing below describes *this virtual machine*, not an SSD or a hard disk. Timings come from one recorded run and vary by a factor of two between runs, and the latency ladder of section 5 comes from a different run than the table above it, so compare rows only inside one table. Counts of the models and the arithmetic are exact; request and interrupt counts of the virtual disk varied by a few percent between runs. Anything that needs a real disk, a second disk or root (`blktrace`, RAID assembly with `mdadm`, SMART data) is **not verified here**. |
+
+---
+
+## Before you start
+
+- **Interrupts (L01).** A device interrupt stops the running code, saves its state and runs a handler.
+- **Spin or block (L04).** Spinning wins when the wait is shorter than the cost of switching away.
+- **Page cache, readahead, `fsync` (L09).** File reads go through a cache of pages; readahead fetches the next pages of a sequential read early.
+- **Write ordering (L10).** A write is durable only when it has reached the device in a safe order.
+- **Three words used early.** A **sector** is the smallest unit a disk transfers (the block layer counts in 512 bytes). **IOPS** is requests per second. `O_DIRECT` is an open flag that skips the page cache, so each read reaches the device.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["1. Device done: poll, interrupt or DMA?"] --> B["2. Block layer merges and orders requests"]
+    B --> C["3. Hard disk: seek and rotation dominate"]
+    B --> D["4. SSD: erase before write, write amplification"]
+    C --> E["5. Measure: the request count decides"]
+    D --> E
+    B --> F["6. RAID: many disks, parity by XOR"]
+```
+
+**How to read this diagram.** Start at the left box. The numbers are the sections: waiting for a device and the block layer (1 and 2), then the hard disk and the SSD (3 and 4), measuring on this machine (5), and RAID (6).
+
+**Three questions lead through the lecture.** How does the CPU learn that a device has finished, and what does each way cost? What does one request cost on a hard disk, on an SSD and on this machine's virtual disk? How do many disks give capacity and survival?
+
+**The whole lecture in a few sentences.** A device is waited for by polling, by interrupt or by DMA, whichever the cost model favours, and the block layer turns many small requests into fewer large ones. A hard disk pays seek and rotation for every request, and an SSD pays for erasing blocks, so random overwrites amplify writes. On this virtual disk the request count decided the cost, not the position. RAID 5 survives one failed disk with XOR parity, and the rebuild is the dangerous time.
 
 ---
 
@@ -47,7 +76,7 @@ crossover at L = 5.0 us: wait shorter than the interrupt cost -> spin; longer ->
 DMA wins above N = 7000 bytes with these parameters
 ```
 
-Read the two tables as two independent decisions. For a hard disk (10 ms) a polling CPU would waste two thousand times what an interrupt costs, so disks always use interrupts. For a device that answers in about a microsecond, the interrupt costs more than the wait, so very fast storage and networking use polling or a hybrid: poll briefly, then fall back to interrupts. For the data itself, the programmed copy of one 64-byte message costs almost nothing but a 1 MiB block costs a millisecond of CPU, so bulk devices use DMA. The exact crossover (about 7 KB here) depends on the parameters; the shape does not.
+Read the two tables as two independent decisions. For a hard disk (10 ms) a polling CPU would waste two thousand times what an interrupt costs, so disks use interrupts. For a device that answers in about a microsecond, the interrupt costs more than the wait, so very fast storage and networking can use polling or a hybrid: poll briefly, then fall back to interrupts (Linux's NVMe driver supports polled queues, and its default is still interrupts). For the data itself, the programmed copy of one 64-byte message costs almost nothing but a 1 MiB block costs a millisecond of CPU, so bulk devices use DMA. The exact crossover (about 7 KB here) depends on the parameters; the shape does not.
 
 There is a third effect that the single-request model hides. If events arrive very fast, the interrupt cost is paid for every one:
 
@@ -79,7 +108,7 @@ sequenceDiagram
 
 **How to read this diagram.** Time runs downward. The kernel gives the device an address and a length, then does something else (the thread sleeps and another runs): that is the interrupt-driven half. The device then moves the bytes into memory without the CPU: that is the DMA half. The only CPU involvement after the setup is one interrupt at the end. The thing to notice is the **order of the last three arrows**: data first, interrupt second, wake-up third; a thread that was woken before the data arrived would read stale memory.
 
-On the virtual disk this is measurable. [`irq_delta.py`](../labs/lab6/irq_delta.py) reads a cold 128 MiB file in two ways and compares the interrupt counters in `/proc/interrupts` with the block layer's request counter:
+On the virtual disk this is measurable. **Predict before you read on.** The script below reads a cold 128 MiB file in 1 MiB calls (128 requests) and then makes 5,000 random 4 KiB reads with `O_DIRECT`. How many completion interrupts do you expect for each? [`irq_delta.py`](../labs/lab6/irq_delta.py) reads a cold 128 MiB file in two ways and compares the interrupt counters in `/proc/interrupts` with the block layer's request counter:
 
 ```text
 sequential read, 1 MiB per call: 128 block-layer read requests; busiest interrupt lines:
@@ -92,7 +121,7 @@ sequential read, 1 MiB per call: 128 block-layer read requests; busiest interrup
     IRQ  HVS: +    95 interrupts  (Hyper-V stimer0 interrupts)
 ```
 
-One hypervisor interrupt (`HYP`, how this virtual disk signals completion) per request: 128 requests, 133 interrupts; 5,000 requests, 5,001 interrupts. The `CAL` line counts inter-processor interrupts, the kernel poking another CPU, which here mirrors the request count in the random case (waking the thread that waits on another core); the timer line is background. The point to take away is **one interrupt per I/O completion**, and that the number of I/Os, not the number of bytes, decides how many interrupts you pay for.
+The prediction was one per request, and the counters agree. One hypervisor interrupt (`HYP`, how this virtual disk signals completion) per request: 128 requests, 133 interrupts; 5,000 requests, 5,001 interrupts (a rerun gave 128 and 5,000). The `CAL` line counts inter-processor interrupts, the kernel poking another CPU, and in the random case it follows the request count too (probably the wake-up of a thread waiting on another core; this was not traced); the timer line is background. On this virtual disk that makes **one interrupt per I/O completion**, so the number of I/Os, not the number of bytes, decides how many interrupts you pay for. (Drives with interrupt coalescing can report several completions in one interrupt.)
 
 ---
 
@@ -113,14 +142,14 @@ flowchart TD
 
 **How to read this diagram.** The path goes down on a cache miss and returns up when the interrupt arrives. The page cache is on both sides of the loop: requests from it go down, and the completed pages come back into it before the application's copy. The thing to notice is the box in the middle, the **block layer**: it is the only layer that sees all the requests, so it is the place where merging and ordering happen.
 
-The merging is easy to see. The script `seq_vs_random.py` (Section 5) reads the same 256 MiB file twice from a cold cache in 4 KiB calls, once in order and once at random offsets, and counts how many requests the block layer sent (from `/sys/dev/block/.../stat`):
+The merging is easy to see. The script [`seq_vs_random.py`](../labs/lab6/seq_vs_random.py) (Section 5) reads the same 256 MiB file twice from a cold cache in 4 KiB calls, once in order and once at random offsets, and counts how many requests the block layer sent (from `/sys/dev/block/.../stat`):
 
 ```text
 sequential, 4 KiB reads, buffered    1084.5 ms     247.5 MB/s       16.5 us per 4 KiB  block-layer reads   2054  avg   127.6 KiB each
 random 4 KiB reads, buffered         7559.7 ms      10.8 MB/s      378.0 us per 4 KiB  block-layer reads  17346  avg     4.2 KiB each
 ```
 
-The sequential reader asked for 65,536 pages in 4 KiB calls, but the page cache's readahead (L09) and the block layer's merging turned them into **2,054 requests of about 128 KiB**, the device's `read_ahead_kb` of 128. The random reader got **17,346 requests of 4 KiB**. The device is the same; the *number of requests* differs by a factor of 8.4, and per 4 KiB the random reader paid 23 times more. The queue attributes show what the block layer is configured with on this virtual disk:
+The sequential reader asked for 65,536 pages in 4 KiB calls, but the page cache's readahead (L09) and the block layer's merging turned them into **2,054 requests of about 128 KiB**, the device's `read_ahead_kb` of 128. The random reader got **17,346 requests of 4 KiB**. The device is the same; the *number of requests* differs by a factor of 8.4, and per 4 KiB the random reader paid 23 times more. The queue attributes show what the block layer is configured with on this virtual disk (the same line is printed by the script of section 5):
 
 ```text
 device 8:48  rotational=1  scheduler=[none] mq-deadline kyber  read_ahead_kb=128  file 256 MiB
@@ -140,7 +169,7 @@ rotational latency on average = half a rotation = 0.5 x 60,000 / RPM  (ms)
 transfer = bytes / data rate
 ```
 
-[`hdd_access.py`](../labs/lab6/hdd_access.py) computes this for two example drives (the parameters are chosen for illustration, not measured on any drive):
+**Predict before you read on.** A random 4 KiB read on a 7,200 rpm drive: how much of its time is moving the data? [`hdd_access.py`](../labs/lab6/hdd_access.py) computes this for two example drives (the parameters are chosen for illustration, not measured on any drive):
 
 ```text
 disk                               request    seek  rotate    xfer  total ms     MB/s
@@ -153,7 +182,7 @@ disk                               request    seek  rotate    xfer  total ms    
 random 4 KiB reads run 447x slower than sequential on the 7,200 rpm disk; 82 IOPS
 ```
 
-The 4 KiB row is the one that matters: of 12.2 ms, **0.027 ms is transfer**. A random 4 KiB read delivers 0.34 MB/s from a drive that streams at 150 MB/s: **447 times slower**, about 82 reads per second. Make the request large and the fixed 12 ms is amortised (100 MiB reaches 147 MB/s). Every storage design that cares about hard disks follows from this: read and write in **large sequential runs**, keep related data together (L10's block groups and delayed allocation), and **reorder** the queue to cut the arm's travel. Disk scheduling is the same script's second part, for the classic queue of cylinders 98, 183, 37, 122, 14, 124, 65, 67 with the head at 53:
+The 4 KiB row is the one that matters: of 12.2 ms, **0.027 ms is transfer**. A random 4 KiB read delivers 0.34 MB/s from a drive that streams at 150 MB/s: **447 times slower**, about 82 reads per second. Make the request large and the fixed 12 ms is amortised (100 MiB reaches 147 MB/s). Every storage design that cares about hard disks follows from this: read and write in **large sequential runs**, keep related data together (L10's block groups and delayed allocation), and **reorder** the queue to cut the arm's travel. Disk scheduling is the same script's second part. A **cylinder** is one arm position, so a request's cylinder number says where the head must go. The classic queue is cylinders 98, 183, 37, 122, 14, 124, 65, 67 with the head at 53:
 
 ```text
 first come first served:  640 cylinders  order [98, 183, 37, 122, 14, 124, 65, 67]
@@ -171,7 +200,7 @@ Serving requests in arrival order moves the head 640 cylinders; always taking th
 
 <details><summary>Answer</summary>
 
-Per packet: programmed I/O copies 1,500 bytes = **1.5 µs**; DMA costs setup plus interrupt = **7 µs**. So for this small packet the programmed copy *wins* (the crossover is 7,000 bytes). At 100,000 packets per second that is 15% of a core for copying versus 70% for DMA with one interrupt per packet. Real hardware wins back with DMA anyway because it batches: one interrupt for many packets, and the copy cost per byte of a real CPU-and-bus is higher than this toy parameter. The lesson is to compute the crossover from the parameters rather than assume one approach is always better.
+Per packet: programmed I/O copies 1,500 bytes = **1.5 µs**; DMA costs setup plus interrupt = **7 µs**. So for this small packet the programmed copy *wins* (the crossover is 7,000 bytes). At 100,000 packets per second that is 15% of a core for copying versus 70% for DMA with one interrupt per packet. Real network cards win back with DMA because they batch: one interrupt for many packets. The lesson is to compute the crossover from the parameters rather than assume one approach is always better.
 
 </details>
 
@@ -195,9 +224,9 @@ Random order: 262,144 requests × 12.19 ms ≈ **3,196 s** (about 53 minutes). I
 
 ## 4. Solid-state drives: pages, blocks, and erase-before-write
 
-An SSD stores bits in flash cells and has no moving parts, so there is no seek and no rotation: a random read costs about the same as a sequential one. But flash has an unusual rule. The unit you **read and program** is a **page** (typically 4 to 16 KiB); a page can be written **only once**; the unit you **erase** is a **block** of many pages (hundreds, often 256 or more, so about a megabyte); and only an erased block can be programmed again. So overwriting a 4 KiB page in place would mean: read the whole block, erase it, write it back with the one change. For a 64-page block that is **64 pages written for 1 page of data**: write amplification of 64.
+An SSD stores bits in flash cells and has no moving parts, so there is no seek and no rotation: a random read costs about what a sequential read of the same size costs. But flash has an unusual rule. The unit you **read and program** is a **page** (typically 4 to 16 KiB); a page can be written **only once**; the unit you **erase** is a **block** of many pages (hundreds, often 256 or more, so about a megabyte); and only an erased block can be programmed again. So overwriting a 4 KiB page in place would mean: read the whole block, erase it, write it back with the one change. For a 64-page block that is **64 pages written for 1 page of data**: write amplification of 64.
 
-The drive's firmware, the **flash translation layer** (FTL), avoids that. It keeps a table from logical page to physical page, and on an overwrite it writes the new data to a *fresh* page elsewhere and marks the old page stale. Over time blocks fill up with stale pages; when free blocks run low, **garbage collection** picks a block, copies its still-valid pages to a fresh block, and erases it. Those copies are extra writes: the **write amplification** `WA = flash pages written / pages the host wrote`. [`ssd_model.py`](../labs/lab6/ssd_model.py) implements this in about 70 lines (64 blocks of 64 pages; fill the drive once; then 30 passes of writes; greedy garbage collection picks the block with the fewest valid pages) and measures WA for different workloads and amounts of spare capacity (the part of the flash the host cannot address, which gives garbage collection room to work):
+The drive's firmware, the **flash translation layer** (FTL), avoids that. It keeps a table from logical page to physical page, and on an overwrite it writes the new data to a *fresh* page elsewhere and marks the old page stale. Over time blocks fill up with stale pages; when free blocks run low, **garbage collection** picks a block, copies its still-valid pages to a fresh block, and erases it. Those copies are extra writes: the **write amplification** `WA = flash pages written / pages the host wrote`. [`ssd_model.py`](../labs/lab6/ssd_model.py) implements this in about 90 lines (64 blocks of 64 pages; fill the drive once; then 30 passes of writes; greedy garbage collection picks the block with the fewest valid pages) and measures WA for different workloads and amounts of spare capacity (the part of the flash the host cannot address, which gives garbage collection room to work):
 
 ```text
 write amplification = flash pages programmed / pages the host wrote   (64 blocks x 64 pages, 30 passes of writes)
@@ -213,7 +242,7 @@ no flash translation layer at all (rewrite the whole 64-page block for one 4 KiB
 Three results to read off:
 
 1. **Sequential rewriting costs no extra** (WA 1.00): the whole of a block's pages become stale together, so the block can be erased without copying anything. **Random overwrites cost a lot**, and the cost depends sharply on **spare capacity**: 10.9 flash writes per host write at 7% spare, 2.0 at 30%. A full drive with little spare room is a slow drive, which is why enterprise drives reserve more and why "TRIM" (telling the drive which blocks the file system no longer uses) helps.
-2. A **skewed** workload (90% of writes to 10% of the data) is *worse* in this model than uniform, which surprises most people. Garbage collection relocates still-valid cold pages and writes them next to fresh hot ones, so blocks hold a mixture and fewer become entirely stale. Writing the relocated pages to a separate block (the last column) recovers most of the loss; real drives separate hot and cold data for exactly this reason. (The model is a toy of 64 blocks and does not reproduce a real drive's numbers.)
+2. A **skewed** workload (90% of writes to 10% of the data) is *worse* in this model than uniform. Garbage collection relocates still-valid cold pages and writes them next to fresh hot ones, so blocks hold a mixture and fewer become entirely stale. Writing the relocated pages to a separate block (the last column) recovers most of the loss; real drives separate hot and cold data for exactly this reason. (The model is a toy of 64 blocks and does not reproduce a real drive's numbers.)
 3. Flash **wears out**: each block survives a limited number of erases. If a few blocks are erased far more often than the rest, the drive dies early. A second model run counts erases per block when 99% of writes hit 2% of the data:
 
 ```text
@@ -230,7 +259,7 @@ The consequences for software: sequential, large, aligned writes are cheap; rand
 
 ## 5. Measuring: sequential versus random with the cache out of the way
 
-Now measure it on this machine. [`seq_vs_random.py`](../labs/lab6/seq_vs_random.py) writes a 256 MiB file, forces it to disk, and for each run evicts it from the page cache with `posix_fadvise(DONTNEED)` first (L09), so every read must reach the device. It reads with 1 MiB calls, with 4 KiB calls in file order, and with 4 KiB calls at 20,000 random offsets; once with readahead switched off for the random case, and twice with `O_DIRECT`, which bypasses the page cache altogether (and therefore also readahead; the buffer must be page-aligned, so the script uses an anonymous `mmap`). The last two columns come from the block layer's own counters:
+Now measure it on this machine. [`seq_vs_random.py`](../labs/lab6/seq_vs_random.py) writes a 256 MiB file, forces it to disk, and for each run requests cache eviction with `posix_fadvise(DONTNEED)` first (L09). The call is advisory. Use the block counters to check how much work reached the virtual device. [posix_fadvise(2)](https://man7.org/linux/man-pages/man2/posix_fadvise.2.html) It reads with 1 MiB calls, with 4 KiB calls in file order, and with 4 KiB calls at 20,000 random offsets; once with readahead switched off for the random case, and twice with `O_DIRECT`, which bypasses the page cache altogether (and therefore also readahead; the buffer must be page-aligned, so the script uses an anonymous `mmap`). The last two columns come from the block layer's own counters:
 
 ```text
 device 8:48  rotational=1  scheduler=[none] mq-deadline kyber  read_ahead_kb=128  file 256 MiB
@@ -242,13 +271,13 @@ sequential 4 KiB, O_DIRECT           6727.2 ms      12.2 MB/s     336.4 us per 4
 random 4 KiB, O_DIRECT               9213.4 ms       8.9 MB/s     460.7 us per 4 KiB  block-layer reads  20000  avg     4.0 KiB each
 ```
 
-(This run was about twice as slow as another run on the same machine a few minutes earlier, which gave 140 to 190 µs per 4 KiB request; the ratios between rows were the same. That is itself a finding: the "device" shares a host.) Read the table in three steps.
+(This run was about twice as slow as another run on the same machine a few minutes earlier, which gave 140 to 190 µs per 4 KiB request. The `O_DIRECT` ratio of 1.4 held in both; the buffered sequential-to-random ratio did not, 23 in this run and 36 in the rerun, so read it as "tens of times". That is itself a finding: the "device" shares a host.) Read the table in three steps.
 
-**What the numbers show.** Buffered sequential reading in 4 KiB calls is **23 times** cheaper per 4 KiB than random (16.5 versus 378.0 µs), and 1 MiB calls are cheaper still (4.0 µs): the cost tracks the **number of block-layer requests** (256, then 2,054, then 17,346), because each request pays a round trip. The two `O_DIRECT` rows prove the point from the other side: with every request forced to be 4 KiB and issued one at a time, sequential and random cost nearly the same (336 and 461 µs, a ratio of 1.4 rather than 23). **Position hardly matters; request count does.**
+**Predict first:** if position hardly matters on this device, which two rows should cost about the same per 4 KiB? **What the numbers show.** Buffered sequential reading in 4 KiB calls is **23 times** cheaper per 4 KiB than random (16.5 versus 378.0 µs), and 1 MiB calls are cheaper still (4.0 µs): the cost tracks the **number of block-layer requests** (256, then 2,054, then 17,346), because each request pays a round trip. The two `O_DIRECT` rows show the point from the other side: with every request forced to be 4 KiB and issued one at a time, sequential and random cost nearly the same (336 and 461 µs, a ratio of 1.4 rather than 23). **Position hardly matters; request count does.**
 
-**What the numbers do not show.** There is no seek penalty comparable to Section 3: a 7,200 rpm disk would show the 447-fold gap, and this virtual disk shows 1.4-fold for equal request sizes. Do not conclude that "random reads are fine"; conclude that **this device behaves like flash behind a host cache**, with a per-request cost of a few hundred microseconds, and that the same program on a spinning disk would behave very differently. The `rotational=1` flag does not change that. Absolute throughput is unreliable here (the host caches the backing file; the same file read twice would be faster).
+**What the numbers do not show.** There is no seek penalty comparable to Section 3: the model of a 7,200 rpm disk, one request at a time, gives a 447-fold gap, and this virtual disk shows 1.4-fold for equal request sizes. Do not conclude that "random reads are fine"; conclude that **this device behaves as if it were flash behind a host cache** (the measurements fit that; the host's setup was not inspected), with a per-request cost of a few hundred microseconds, and that the same program on a spinning disk would behave very differently. The `rotational=1` flag does not change that. Absolute throughput is unreliable here (the host caches the backing file; the same file read twice would be faster).
 
-**A detail worth a calculation.** 20,000 random offsets were drawn from the file's 65,536 pages, but the block layer saw 17,346 reads, not 20,000, in the buffered random row. Random draws repeat: the expected number of *distinct* pages in 20,000 draws from 65,536 is 65,536 × (1 − (1 − 1/65,536)²⁰⁰⁰⁰) ≈ **17,236** (computed). The remaining difference is readahead of a few neighbours. A repeated page is already in the cache, so it costs no request: the `O_DIRECT` rows, which bypass the cache, show all 20,000.
+**A detail worth a calculation.** The 20,000 random offsets come from 65,536 pages. The expected number of distinct pages is 65,536 × (1 − (1 − 1/65,536)²⁰⁰⁰⁰) ≈ **17,236**. Counting unique offsets generated with the script's seed gives **17,265** pages in this trace. The buffered random row had 17,346 block reads. Readahead can fetch pages that were not requested, multiple pages can share a single I/O, and the device counter can include work from other processes. With readahead disabled, the counter matched the distinct-page count in this run. With direct I/O, it matched all 20,000 requests.
 
 Finally the **latency ladder**. [`latency_ladder.py`](../labs/lab6/latency_ladder.py) measures each operation on this machine in one run; the rows are therefore directly comparable with each other, though not with another machine:
 
@@ -263,7 +292,7 @@ system call: os.getppid()                  284 ns                    7x
 4 KiB write + fsync                     6213.1 us              162,420x
 ```
 
-Each step up is a different mechanism: staying in user space; **crossing into the kernel** (L01); **copying from the page cache** (L09); **a round trip to the device**, hundreds of times more; and **making a write durable** (L10), a further factor of about 15 over a read, because it needs the data, the journal and flushes to reach the device in order. For orientation only, and clearly *not measured here*: a CPU cache hit is of the order of a nanosecond, main memory of the order of 100 ns, and, from the arithmetic of Section 3, a random read from a hard disk is of the order of 10 ms: another factor of about 30 above this virtual disk's 325 µs. The general rule is "each layer you leave is about 10 to 1,000 times slower", and **I/O dominates latency** because the device round trip is thousands of times the cost of everything the CPU does around it.
+Each step up is a different mechanism: staying in user space; **crossing into the kernel** (L01); **copying from the page cache** (L09); **a round trip to the device**, hundreds of times more; and **making a write durable** (L10), a further factor of 14.5 over the evicted read in this run (5.4 in a rerun, so read it as "5 to 15"), because it needs the data, the journal and flushes to reach the device in order. For orientation only, and clearly *not measured here*: a CPU cache hit is of the order of a nanosecond, main memory of the order of 100 ns, and, from the arithmetic of Section 3, a random read from a hard disk is of the order of 10 ms: another factor of about 30 above this virtual disk's 325 µs. The pattern is small steps (7 times, then 3 to 4 times) until the device is involved, then a jump of hundreds of times, and **I/O dominates latency** because the device round trip is thousands of times the cost of everything the CPU does around it.
 
 ---
 
@@ -281,7 +310,7 @@ The flash can program 100,000 pages/s; at WA ≈ 10.9 only 1 in 10.9 of those pr
 
 <details><summary>Answer</summary>
 
-Right: the buffered run did better, partly because repeated offsets (2,654 of 20,000, as computed) were served from memory, and readahead helped any neighbours. Wrong: the cache cannot help a **cold random** read of a page that has never been touched; the 378 µs is still a device round trip. And the conclusion about hard disks does not follow from a virtual disk with no seek penalty (1.4-fold between sequential and random `O_DIRECT`): on a spinning disk the random reads would cost milliseconds each, and the cache hit rate would decide everything. The measurement supports a statement about *this device and this workload* only.
+Right: the buffered run did better, partly because repeated offsets (about 2,760 of the 20,000 draws, as computed) were served from memory. Wrong: the cache cannot help a **cold random** read of a page that has never been touched; the 378 µs is still a device round trip. And the conclusion about hard disks does not follow from a virtual disk with no seek penalty (1.4-fold between sequential and random `O_DIRECT`): on a spinning disk the random reads would cost milliseconds each, and the cache hit rate would decide everything. The measurement supports a statement about *this device and this workload* only.
 
 </details>
 
@@ -341,7 +370,7 @@ disk 2 lost -> XOR of the other 3 blocks = d5434ed2aa7b7af3  matches
 disk 3 lost -> XOR of the other 3 blocks = c2cf184a0ecef3f5  matches
 ```
 
-(The hex values are random each run; the `matches` is the invariant.) This is Lab 6, Task C. Two costs follow. **The small-write penalty:** to overwrite one data block you must also update the parity, and you can do that without reading the whole stripe, because `P_new = P_old XOR D_old XOR D_new`; the script checks that identity (`True`). Still, one logical write becomes **two reads and two writes**: four disk I/Os. **The rebuild window:** after a failure the array runs without redundancy until a replacement has been rebuilt by reading every surviving disk completely. Arithmetic on typical datasheet figures (not measurements; an unrecoverable read error rate of 1 in 10¹⁴ bits is a common consumer-drive specification, and real drives are often better):
+(The hex values are random each run; the `matches` is the invariant.) This is Lab 6, Task C. Two costs follow. **The small-write penalty:** to overwrite one data block you must also update the parity, and you can do that without reading the whole stripe, because `P_new = P_old XOR D_old XOR D_new`; the script checks that identity (`True`). Still, one logical write becomes **two reads and two writes**: four disk I/Os. **The rebuild window:** after a disk failure the affected stripes have no remaining parity protection until rebuild. In this full-device rebuild model, all surviving disks are read. To see how the amount read affects risk, assume independent read errors at a rate of 1 per 10¹⁴ bits. Treat this as a model parameter. A datasheet rate alone does not specify the probability distribution of errors during one rebuild:
 
 ```text
 rebuild exposure (arithmetic on typical figures, NOT measurements)
@@ -360,7 +389,7 @@ The qualitative conclusion is the useful one: with large disks, a rebuild takes 
 
 <details><summary>Answer</summary>
 
-RAID 0: **48 TB**, tolerates **no** failure. RAID 1 (three pairs): **24 TB**; survives one failure for certain, and up to three if each failure is in a different pair. RAID 5: **40 TB** (five disks of data, one disk's worth of parity), tolerates **exactly one** failure. Rebuilding a failed 8 TB disk at 150 MB/s takes at least 8 × 10¹² / 150 × 10⁶ ≈ 14.8 hours.
+RAID 0: **48 TB**, tolerates **no** failure. RAID 1 (three pairs): **24 TB**; survives one failure for certain, and up to three if each failure is in a different pair. RAID 5: **40 TB** (five disks of data, one disk's worth of parity), tolerates **exactly one** failure. Rebuilding a failed 8 TB disk at 150 MB/s takes at least (8 × 10¹²) / (150 × 10⁶) ≈ 14.8 hours.
 
 </details>
 
@@ -384,14 +413,53 @@ Parity = `0x0F XOR 0x33 XOR 0x55` = **`0x69`** (checked by running it). Recover:
 | Array "healthy" but data lost | RAID is not a backup: deletion, corruption, second failure during rebuild | Backup policy, not the array status | Backups on separate media; RAID 6 or mirrors for big disks |
 | CPU high with a busy network card or NVMe, mostly in interrupt handling | Interrupt per event at a high rate | `/proc/interrupts` deltas per second; `%irq`/`%soft` in `top` | Interrupt coalescing, polling mode (NAPI), spreading interrupts across cores |
 
-## 8. Summary
+## Common misconceptions
 
-- A device is registers plus a controller. Wait for it by **polling** when the wait is shorter than an interrupt costs (`L < C`), by **interrupt** otherwise; move bulk data by **DMA**, whose cost does not grow with the size. At high event rates, interrupts become the load, so drivers poll.
-- A block read goes **file system → page cache → block layer (merge, schedule) → driver → device → DMA → interrupt → wake**; measured: one interrupt per request, and the request count, not the byte count, drives the cost.
-- **Hard disk:** `seek + half a rotation + transfer`; for 4 KiB the transfer is 0.2% of 12 ms, so random is 447 times slower than sequential; order requests to cut arm travel.
-- **SSD:** no seek, but erase-before-write; the FTL writes elsewhere and garbage-collects, so random overwrites amplify (10.9 at 7% spare versus 2.0 at 30%), sequential does not, and wear levelling evens out erases.
-- **Measure honestly:** evict or bypass the cache, report request counts, and say what the device is. On this virtual disk sequential and random 4 KiB requests cost nearly the same; a hard disk would differ by a factor of hundreds.
-- **RAID 5** survives one failure at (n − 1)/n capacity using XOR parity; a small write costs 4 I/Os; a rebuild reads every surviving disk. RAID is not a backup.
+| Tempting idea | What is true |
+| --- | --- |
+| "DMA takes the CPU out of the picture." | The CPU writes the descriptor and takes the completion interrupt; only the copy of the data is off the CPU (section 1). |
+| "A 4 KiB read from a hard disk is slow because 4 KiB is slow to move." | Moving the bytes took 0.027 ms of 12.194 ms; positioning the head is the cost (section 3). |
+| "An SSD overwrites a page where it lies." | A written page cannot be rewritten before its block is erased, so the drive writes the new data to a fresh page and cleans up later (section 4). |
+| "RAID 5 keeps all its parity on one disk." | The parity block moves one disk to the left on each stripe, so no disk takes all the parity writes (section 6). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **DMA** | a device moving data into memory by itself, with the CPU only starting it |
+| **Block layer** | the kernel layer that merges and orders requests before the driver sends them |
+| **Rotational latency** | the wait for the sector to come under the head |
+| **Flash translation layer** | the drive's firmware table from logical page to physical page |
+| **Write amplification** | flash pages programmed for each page the host writes |
+| **Parity** | the XOR of a stripe's data blocks, stored so one lost block can be rebuilt |
+
+## 8. The lecture on one page
+
+- With the model's parameters, polling beats an interrupt only when the wait is under 5 µs, and DMA beats copying only above 7,000 bytes.
+- Buffered 4 KiB reads of a 256 MiB file became 2,054 block-layer requests in file order and 17,346 at random offsets, costing 16.5 and 378.0 µs per 4 KiB; with `O_DIRECT` the two orders cost 336 and 461 µs.
+- A random 4 KiB read on the model 7,200 rpm disk took 12.194 ms, of which 0.027 ms was transfer: 447 times slower than sequential reading.
+- In the SSD model, random overwrites gave write amplification 10.87 at 7% spare capacity and 1.97 at 30%, and sequential writes gave 1.00.
+- Rebuilding a RAID 5 of four 4 TB disks reads 12.0 TB, which at one error in 10^14 bits gives a 61.7% chance of an unreadable sector.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. A network card delivers 200,000 packets per second and each interrupt costs 5 µs of CPU. Under load the driver takes one interrupt and then polls 32 packets, at 0.2 µs per polled packet. What share of one core goes to receiving packets before and after? (1)
+2. A disk head is at cylinder 50 and the queue is 10, 95, 20, 90. How many cylinders does the head move with first come first served, with shortest seek first, and with the elevator that goes up first? (3)
+3. A flash block has 64 pages and 48 of them are stale. The drive picks it for garbage collection. How many pages does it copy, and how many flash pages are programmed for each 48 pages the host writes, if every victim looks like this one? (4)
+4. A RAID 5 stripe holds the bytes 0x12, 0x34, 0x56 and their parity. The host overwrites 0x34 with 0xC3. Give the new parity without reading 0x12 and 0x56, and count the disk I/Os of this write. How many does one block write cost on a two-disk mirror? (6)
+
+<details><summary>Answers with reasons</summary>
+
+1. Before: 200,000 × 5 µs = 1,000,000 µs per second, a whole core. After: 200,000 / 32 = 6,250 interrupts × 5 µs = 31,250 µs, plus 200,000 × 0.2 µs = 40,000 µs, so 71,250 µs, about 7.1% of a core. These are model numbers, not measurements.
+2. First come first served: 40 + 85 + 75 + 70 = 270. Shortest seek first visits 20, 10, 90, 95: 30 + 10 + 80 + 5 = 125. The elevator going up visits 90, 95, 20, 10: 40 + 5 + 75 + 10 = 130.
+3. It copies the 16 valid pages and erases the block, which frees 48 pages of room. Writing 48 host pages therefore programs 48 + 16 = 64 pages, so the write amplification is 64 / 48, about 1.33.
+4. The old parity is 0x12 xor 0x34 xor 0x56 = 0x70. The new parity is 0x70 xor 0x34 xor 0xC3 = 0x87 (check: 0x12 xor 0xC3 xor 0x56 = 0x87). The write reads the old data and old parity and writes the new data and new parity: 4 I/Os. A mirror writes both disks and reads nothing: 2 I/Os.
+
+</details>
+
+If all four are right, do [Lab 6](../labs/LAB6_Files_Durability_And_Storage.md).
 
 **Next:** L12 uses what you now know about processes, memory and files to build isolation: namespaces and cgroups, and how a container differs from a virtual machine.
 

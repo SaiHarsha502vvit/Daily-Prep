@@ -87,14 +87,17 @@ print("  LEAK and DANGLING are structural: fsck compares inodes with the bitmap 
 print("  GARBAGE is consistent structure with wrong CONTENT: fsck cannot know the block should hold BBBBBBBB.")
 
 print()
-print("=== 4. why fsck does not scale: it must read every inode and directory, so its work grows with the volume (illustrative)")
-print("  ext4 default: one inode per 16 KiB of disk, 256 bytes each (the 16 KiB ratio is the one I02 section 3.2 derived for the root file system; 256-byte inodes as in its test image)")
+print("=== 4. why fsck does not scale: an inode-table scan grows with file-system size (illustrative)")
+print("  ext4 defaults (/etc/mke2fs.conf, e2fsprogs 1.47): one 256-byte inode per 16 KiB below 4 TiB, per 32 KiB (\"big\") from 4 TiB, per 64 KiB (\"huge\") from 16 TiB")
+def inode_ratio(size):
+    return 16384 if size < 4 * 2**40 else 32768 if size < 16 * 2**40 else 65536
 for tb, mbps in ((1, 150), (10, 150), (10, 1000)):
-    inodes = tb * 10**12 // 16384
+    inodes = tb * 10**12 // inode_ratio(tb * 10**12)
     table = inodes * 256
     secs = table / (mbps * 1e6)
     print(f"  {tb:2} TB: {inodes / 1e6:6.0f} M inodes, inode tables {table / 1e9:6.1f} GB; reading JUST those at {mbps:4} MB/s takes {secs:6,.0f} s = {secs / 60:5.1f} min"
-          f"   (journal replay of 128 MiB: {128 * 2**20 / (mbps * 1e6):.1f} s)")
+          f"   (replaying 128 MiB of log: {128 * 2**20 / (mbps * 1e6):.1f} s)")
+print("  reading 1 GiB sequentially at 150 MB/s takes about 7.2 s, before any journal replay writes.")
 print("  a lower bound for a completely full file system: directories, extent trees and bitmaps come on top. Arithmetic, not measurement.")
 
 print()
@@ -110,7 +113,7 @@ print("  crash after k of those writes, BEFORE the one-word 'current root' point
 for k in range(blocks_written + 1):
     state = "old tree, untouched (new blocks are unreferenced garbage, reclaimed later)" if k < blocks_written else "all new blocks written, pointer still old: old tree"
     print(f"    after {k} new block(s) written: {state}")
-print("  after the pointer update (a single aligned word): the new tree. There is no state in between, so no fsck and no journal are needed.")
+print("  after the pointer update (a single aligned word): the new tree. Under the model's atomic root-update assumption, recovery can select a complete tree.")
 print(f"  the price: {blocks_written} block writes for a 1-block change (write amplification {blocks_written}x here) and data that was contiguous is spread around.")
 
 print()

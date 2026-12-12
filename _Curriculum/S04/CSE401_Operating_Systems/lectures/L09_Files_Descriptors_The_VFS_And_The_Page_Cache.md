@@ -7,8 +7,9 @@
 | **Learning outcomes** | After this lecture you can (1) explain why a name is not a file, and predict what `rm`, a hard link, a symbolic link and a rewrite-in-place each do to the inode; (2) draw the three tables between a descriptor number and a file's bytes, and say which one holds the offset; (3) predict the offsets that result from `dup`, `fork` and a second `open`; (4) explain how one `read` call works on ext4, tmpfs and `/proc` alike; (5) show from `/proc/PID/io` whether a read came from the page cache or the device; (6) state exactly what `write`, `fsync` and `fdatasync` promise, and what each costs. |
 | **Prerequisites** | L01–L02 (system calls, `fork`, descriptors 0, 1, 2); L08 (the page cache is the same memory the VM system manages) |
 | **Reading** | OSTEP Ch 39 *Files and Directories*; then the kernel chapter [I02](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md) section by section, as listed below |
-| **Time** | 2 hours lecture, 3 hours reading |
-| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs, root file system ext4 on a virtual disk. The scripts are in [`../labs/lab6/`](../labs/lab6/). Counts, offsets and file contents are exact; times come from one recorded run and vary by a factor of two or three between runs on this virtual disk, so compare ratios, not microseconds. |
+| **Why this matters** | `write` returns in 1.5 microseconds, and the same write made durable takes 5,685.8 microseconds (section 5). A log file you deleted can still fill the disk (section 6). A config reload can keep reading an old file after a deploy replaced it (section 1). All three come from one idea: a name, a descriptor and the bytes are three different things. This lecture separates them and shows where the page cache sits between your program and the disk. |
+| **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1 to 5. Deep dive: section 6 and the I02 sections linked from each part. Practice: six challenges, the self-test, then [Lab 6](../labs/LAB6_Files_Durability_And_Storage.md). |
+| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs, root file system ext4 on a virtual disk. The scripts are in [`../labs/lab6/`](../labs/lab6/). Counts, offsets and file contents are exact (inode numbers and the used-space figure change from run to run); times come from one recorded run and vary by a factor of two or three between runs on this virtual disk, so compare ratios, not microseconds. |
 
 This is the *course* view of files: the model, the rules and the reasoning for the exam and for Lab 6. The kernel-level detail (the exact system calls, `debugfs` output, the kernel functions, many more measurements) is already written, with every output verified, in the repository's kernel chapter [I02](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md). This lecture does not repeat it. Each section below teaches the idea, runs one experiment I02 does not, and links the I02 section that goes deeper; read that section after ours, not instead of it.
 
@@ -19,6 +20,32 @@ This is the *course* view of files: the model, the rules and the reasoning for t
 | 4 The VFS | Section 3 | [3.4 One `read()`, many file systems](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#34-the-vfs--one-read-many-file-systems) |
 | 5 The page cache | Section 4 | [3.5 One measurement, three tools](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#35-the-page-cache--one-measurement-three-tools) |
 | 6 Write path and durability | Sections 5 and 6 | [3.6 The write path, writeback and `fsync`](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#36-the-write-path-writeback-and-fsync), [7.2 `fsync` surprises](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#72-fsync-surprises--the-list), [3.9 Deleting does not free space](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#39-deleting-a-file-does-not-free-its-space--and-what-actually-does) |
+
+---
+
+## Before you start
+
+- **Descriptors and `fork` (L01, L02).** Every process starts with descriptors 0, 1 and 2. `fork` copies the parent's table.
+- **Pages (L08).** A page is 4 KiB; the page cache is made of the same pages.
+- **Metadata.** The facts about a file (size, times, where its blocks are), not its bytes.
+- **Journal.** A log the file system writes first so it can repair itself after a crash (L10).
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["A name is a directory entry; the inode is the file"] --> B["A descriptor leads to an open file description (the offset) and then the inode"]
+    B --> C["The VFS gives every file system the same calls"]
+    C --> D["Reads and writes go through the page cache"]
+    D --> E["write is not durable; fsync waits for the device"]
+    A --> F["Deleted but still open: the space stays"]
+```
+
+**How to read this diagram.** Start at the left box and follow the arrows to the right; the boxes are sections 1 to 5 in order. The lower box is section 6, which follows from sections 1 and 2.
+
+**Three questions lead through the lecture.** What is a file, if its name is not it? Which table holds the offset? When does a `write` reach the disk?
+
+**The whole lecture in a few sentences.** A name points to an inode; a descriptor points to an open file description, which holds the offset and points to the inode. The VFS gives many file systems the same calls. Reads and writes go through the page cache, so a `write` is only a dirty page until something flushes it. A file that is still open survives the removal of its last name.
 
 ---
 
@@ -93,7 +120,7 @@ each opens the path itself: b'hi\n'
 each opens with O_APPEND:   b'hi\nhi\n'
 ```
 
-The child's 2-byte read moved the **parent's** offset from 6 to 8: after `fork` the child's descriptor table is a copy, but the slots point at the *same* descriptions. This is the mechanism behind L02's pipeline and redirection: a shell opens `out.txt` once, and every stage that inherits the descriptor shares one offset, so their output lands one after the other. When each child opens the path itself, each starts at offset 0 and the second `write` overwrites the first: one `hi`. `O_APPEND` fixes it by making every `write` seek to the current end atomically, so both lines survive.
+The child's 2-byte read moved the **parent's** offset from 6 to 8: after `fork` the child's descriptor table is a copy, but the slots point at the *same* descriptions. This is the mechanism behind L02's pipeline and redirection: a shell opens `out.txt` once, and every stage that inherits the descriptor shares one offset, so their output lands one after the other. When each child opens the path itself, each starts at offset 0 and the second `write` overwrites the first: one `hi`. `O_APPEND` fixes it by making every `write` seek to the current end atomically, so both lines survive (on a local file system; some network file systems cannot promise this).
 
 ```mermaid
 flowchart LR
@@ -160,7 +187,7 @@ See the uniformity. [`vfs_same_calls.py`](../labs/lab6/vfs_same_calls.py) runs t
 /tmp/lab6_5g6dnnyb/f.txt           fs=ext4    st_size=  10 read  10 bytes, then 0 (end of file)
 ```
 
-The code is identical; the behaviour behind it is not, and one output line shows the limits of "everything is a file": `/proc/version` reports `st_size` 0 yet `read` returns 166 bytes, because its text is generated at the moment of the read and no stored size exists. The calls are uniform; the semantics are not (a socket `read` may return fewer bytes than asked and block; a regular file cannot be added to `epoll`). For the dispatch path in the kernel source, what each VFS object is (`super_block`, `inode`, `dentry`, `file`, `address_space`), and the same test under `strace`, read [I02 3.4](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#34-the-vfs--one-read-many-file-systems).
+The code is identical; the behaviour behind it is not, and one output line shows the limits of "everything is a file": `/proc/version` reports `st_size` 0 yet `read` returns 166 bytes, because its text is generated at the moment of the read and no stored size exists. The calls are uniform; the semantics are not (a socket `read` may return fewer bytes than asked and block; a regular file cannot be used with `epoll`, the call that waits for many descriptors to become ready). For the dispatch path in the kernel source, what each VFS object is (`super_block`, `inode`, `dentry`, `file`, `address_space`), and the same test under `strace`, read [I02 3.4](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#34-the-vfs--one-read-many-file-systems).
 
 ```mermaid
 flowchart TD
@@ -180,9 +207,9 @@ flowchart TD
 
 ## 4. The page cache: memory is the real disk
 
-A disk read costs tens of microseconds to milliseconds; a memory copy of the same 4 KiB costs about a microsecond. So the kernel keeps file contents in spare memory, the **page cache**, shared by every process that reads the file. A read that finds its page in the cache copies it to your buffer and never touches the device; a miss fetches the page (and, guessing you will continue, the next several: **readahead**) and then copies. This is the memory L08 managed, now holding file data instead of anonymous pages.
+A disk read costs tens of microseconds to milliseconds; a memory copy of the same 4 KiB costs under a microsecond (the warm read below averages 0.78 microseconds per page). So the kernel keeps file contents in spare memory, the **page cache**, shared by every process that reads the file. A read that finds its page in the cache copies it to your buffer and never touches the device; a miss fetches the page (and, guessing you will continue, the next several: **readahead**) and then copies. This is the memory L08 managed, now holding file data instead of anonymous pages.
 
-You can watch it. [`pagecache.py`](../labs/lab6/pagecache.py) writes a 256 MiB file, forces it to disk with `fsync`, evicts its pages with `posix_fadvise(POSIX_FADV_DONTNEED)` (no root needed; it only drops clean pages, which is why `fsync` came first), and reads it twice. Three instruments report: `mincore` (which pages are resident), `/proc/self/io` field `rchar` (bytes the process asked for) and field `read_bytes` (bytes the block layer actually fetched):
+You can watch it. [`pagecache.py`](../labs/lab6/pagecache.py) writes a 256 MiB file, forces it to disk with `fsync`, asks the kernel to discard its cached pages with `posix_fadvise(POSIX_FADV_DONTNEED)`. The prior `fsync` makes the pages clean and `mincore` checks whether eviction happened, and reads it twice. Three instruments report: `mincore` (which pages are resident), `/proc/self/io` field `rchar` (bytes its `read` calls returned) and field `read_bytes` (bytes the block layer fetched because of this process):
 
 ```text
 after write + fsync                resident  65536/65536 pages (100%)
@@ -193,9 +220,9 @@ read #2 (warm):    50.9 ms =    5034 MiB/s   rchar +256 MiB, read_bytes +0 MiB
   after #2                         resident  65536/65536 pages (100%)
 ```
 
-Both reads asked for 256 MiB (`rchar`), but only the first made the block layer fetch anything (`read_bytes +256 MiB`); the second fetched **zero** bytes and was 4.5 times faster. The warm number, 50.9 ms for 256 MiB, is what *copying out of the cache* costs. The cold number is not a disk's speed: WSL2's virtual disk is a file on the Windows host, which caches it as well, so a real SSD would be slower and a spinning disk far slower. L11 returns to this.
+Both reads returned 256 MiB (`rchar`), but only the first made the block layer fetch anything (`read_bytes +256 MiB`); the second fetched **zero** bytes and was 4.5 times faster. (`read_bytes` charges the process that caused the fetch. A read served from pages another process loaded also shows 0. A program that reads through `mmap` adds to `read_bytes` but not to `rchar`: a check here that touched every page of a 64 MiB mapping showed `rchar +0 MiB` and `read_bytes +64 MiB`.) The warm number, 50.9 ms for 256 MiB, is what *copying out of the cache* costs. The cold number is not a disk's speed: WSL2's virtual disk is a file on the Windows host, which caches it as well, so a real SSD would be slower and a spinning disk far slower. L11 returns to this.
 
-Two consequences matter in practice. First, **`free` memory is the wrong alarm**: spare RAM is used as cache by design, clean pages are dropped instantly when a program needs memory, and `available` is the number that counts (I02 [3.5](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#35-the-page-cache--one-measurement-three-tools) measures `free` and the readahead window). Second, **a benchmark that reads a file twice measures memory the second time**: to measure a device you must evict the cache first, as this script does, bypass it with `O_DIRECT` (L11), or use a file larger than RAM.
+Two consequences matter in practice. First, **`free` memory is the wrong alarm**: spare RAM is used as cache by design, clean pages are dropped instantly when a program needs memory, and `available` is the number that counts (I02 [3.5](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#35-the-page-cache--one-measurement-three-tools) measures `free` and the readahead window). Second, **a benchmark that reads a file twice measures memory the second time** whenever the file fits in the cache: to measure a device you must evict the cache first, as this script does, bypass it with `O_DIRECT` (L11), or use a file larger than RAM.
 
 **One read, layer by layer.** Combine Sections 2 to 4: what happens between `read(3, buf, 4096)` returning and the disk, when the page is *not* cached?
 
@@ -219,7 +246,7 @@ sequenceDiagram
     D->>D: advance the offset by the bytes returned
 ```
 
-**How to read this diagram.** Time runs downward. The descriptor and description are consulted first because they supply *which file* and *which offset*; the page cache is consulted next because it supplies the bytes; the device is reached only on the "missing" branch, and then for a window of pages, not one. The offset moves only after the read has returned. The thing to notice is that **the device appears in one branch of one alternative**: most reads in a running system never reach it.
+**How to read this diagram.** Time runs downward. The descriptor and description are consulted first because they supply *which file* and *which offset*; the page cache is consulted next because it supplies the bytes; the device is reached only on the "missing" branch, and then for a window of pages, not one. The offset moves only after the read has returned. The thing to notice is that **the device appears in one branch of one alternative**: many reads in a running system never reach it.
 
 ---
 
@@ -229,7 +256,7 @@ sequenceDiagram
 
 <details><summary>Answer</summary>
 
-Essentially **none**: both processes read the pages of the same inode's cache, so B's `rchar` grows by 1 GiB while its `read_bytes` stays near 0. This is the same sharing that lets a thousand processes use one in-memory copy of a library.
+Essentially **none**, as long as the cache still holds the file when B starts: both processes read the pages of the same inode's cache, so B's `rchar` grows by 1 GiB while its `read_bytes` stays near 0 (if the pages were evicted in between, B fetches them again). This is the same sharing that lets a thousand processes use one in-memory copy of a library.
 
 </details>
 
@@ -237,7 +264,7 @@ Essentially **none**: both processes read the pages of the same inode's cache, s
 
 ## 5. Durability: what `write` does not promise
 
-`write(fd, buf, n)` returned `n`. Is the data on the disk? **No.** The kernel copied your bytes into pages of the page cache, marked those pages **dirty**, and returned; a *flusher* thread writes dirty pages back later (by default when they are about 30 seconds old or when too much memory is dirty: I02 [3.6](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#36-the-write-path-writeback-and-fsync) has the thresholds and the full dirty-page life cycle). If the machine loses power in between, the data are gone. That is why `write` is fast and why a program that needs a promise must ask for one: **`fsync(fd)`** blocks until the file's data, and the metadata needed to find them, have been handed to the device and acknowledged.
+`write(fd, buf, n)` returned `n`. Is the data on the disk? **No.** The kernel copied your bytes into pages of the page cache, marked those pages **dirty**, and returned; a *flusher* thread writes dirty pages back later (by default when they are about 30 seconds old or when too much memory is dirty: I02 [3.6](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#36-the-write-path-writeback-and-fsync) has the thresholds and the full dirty-page life cycle). If the machine loses power in between, the data are gone. That is why `write` is fast and why a program that needs a promise must ask for one: **`fsync(fd)`** blocks until the file's data, and the metadata needed to find them, have been handed to the device and acknowledged (this assumes the device keeps its promise to flush; the traps below return to that).
 
 ```mermaid
 sequenceDiagram
@@ -280,7 +307,7 @@ overwrite 512 B, round 2: fsync  7605.6 us   fdatasync  4016.8 us
 | `fdatasync(fd)` | the data and only the metadata needed to read them back (for example the new size) | you overwrite already-allocated blocks: only timestamps change, so there is less to flush (3,160 and 4,017 µs against 7,257 and 7,606 µs above) |
 | `fsync` on the **directory** | the directory's entries: the file's *name* | you created, renamed or removed a file and the name must survive |
 
-The `append` rows show `fdatasync` buying nothing: an append changes the file size, and the size is metadata needed to read the data back. That is why write-ahead logs often **preallocate** their segments and overwrite: the size never changes and `fdatasync` suffices (I02 measures the same effect in [3.6](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#36-the-write-path-writeback-and-fsync)). Challenge 5 shows the other standard remedy, batching commits.
+The `append` rows show `fdatasync` buying nothing: an append changes the file size, and the size is metadata needed to read the data back. That is why write-ahead logs often **preallocate** their segments, fill them once, and then overwrite: the size never changes and `fdatasync` suffices (I02 measures the same effect in [3.6](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#36-the-write-path-writeback-and-fsync)). Challenge 5 shows the other standard remedy, batching commits.
 
 Three traps, each detailed in I02 [7.2](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#72-fsync-surprises--the-list): `fsync` on a file does **not** make its *name* durable (the directory entry lives in the directory); a failed `fsync` is reported **once**, so retrying and getting 0 proves nothing (treat `EIO` as data loss); and `O_DIRECT` skips the *kernel's* cache but is not a flush (the device may have its own volatile cache). L10 uses all three to build a safe file update.
 
@@ -308,7 +335,7 @@ The file's **data and inode** were made durable, but the **directory entry** nam
 
 ## 6. Deleted, but still there
 
-One more consequence of "names are not files". `rm` calls `unlink`, which removes a *name* and decrements the link count. The inode and its blocks are freed only when the count is zero **and no open file description refers to it**. A process that keeps a file open after it was deleted therefore keeps its space. [`deleted_open.py`](../labs/lab6/deleted_open.py) starts a "service" that writes a 64 MiB log and holds it open, deletes the file, and then recovers the space *through the service's own descriptor*:
+One more consequence of "names are not files". `rm` calls `unlink`, which removes a *name* and decrements the link count. The inode and its blocks are freed only when the count is zero **and nothing else refers to it**: no open file description, and no memory mapping of the file. A process that keeps a file open after it was deleted therefore keeps its space. [`deleted_open.py`](../labs/lab6/deleted_open.py) starts a "service" that writes a 64 MiB log and holds it open, deletes the file, and then recovers the space *through the service's own descriptor*:
 
 ```text
 service has written the log        file system used =    4719.5 MiB   files in directory: ['app.log']
@@ -332,14 +359,54 @@ After `rm` the directory is empty but the used space did not move: this is the c
 | File empty or old after a crash although `write` succeeded | No `fsync`, or `fsync` without the directory | Trace the calls (`strace -e trace=openat,fsync,rename`); Lab 6 Task A | Safe-update recipe (L10) |
 | Benchmark "faster the second time" | Page cache | `read_bytes` in `/proc/PID/io` near 0 | Evict, `O_DIRECT`, or a file larger than RAM; say which you measured |
 
-## 8. Summary
 
-- A **name** is a directory entry; the **inode** is the file; the **link count** and open references decide when it is freed. Hard links name an inode, symbolic links name a path.
-- Between a descriptor number and the bytes there are three tables: **descriptor → open file description (offset, flags) → inode**. `dup` and `fork` share a description and so an offset; a second `open` does not.
-- The **VFS** is one interface with a table of operations per file system, so the same calls work on ext4, tmpfs and `/proc`, with different semantics below.
-- **Reads** go through the **page cache**; a second read of a file costs a memory copy and zero device bytes (`read_bytes` shows it).
-- **`write` is not durable**: it dirties a cached page. `fsync` waits for the device and costs about a thousand times more; `fdatasync` skips metadata that is not needed; the **name** needs the directory synced.
-- Deleting a file frees space only when no name and no open descriptor remain.
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "`rm` deletes the file's data." | `rm` removes one name. The data go when no name and nothing else refers to them (sections 1 and 6). |
+| "The same calls mean the same behaviour." | `/proc/version` has `st_size` 0 and still reads 166 bytes (section 3). |
+| "Little free memory means the machine is short of memory." | Spare RAM holds cached file pages, and clean ones are dropped when a program needs room. Read `available` (section 4). |
+| "After `fsync` returns, the new file will be there after a crash." | Its data are safe, but its name lives in the directory, which the file's `fsync` does not promise to flush (section 5). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Inode** | the record of one file: size, owner, link count, where its bytes are |
+| **Open file description** | the object `open` creates; it holds the offset and flags |
+| **VFS** | the kernel layer that gives every file system the same set of operations |
+| **Page cache** | file contents kept in spare memory, shared by all processes |
+| **Dirty page** | a cached page changed by `write` and not yet written to the device |
+| **Readahead** | fetching the pages after the one asked for, in case they come next |
+
+## 8. The lecture on one page
+
+- Hard link `b.txt` shared inode 14299 with `a.txt`; after `rm a.txt` it still read `hello inode`, and the symbolic link dangled.
+- After `dup` a 3-byte read continued (`e1\n`, offset 6); a second `open` read `lin` again; a child's 2-byte read moved its parent's offset from 6 to 8.
+- A cold 256 MiB read fetched 256 MiB; the warm read fetched 0 and ran 4.5 times faster.
+- `write` took 1.5 microseconds, `write` plus `fsync` 5,685.8.
+- A deleted but open 64 MiB log kept its space until truncated through `/proc`.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. A shell runs `( echo one; echo two ) > a.txt`, then `echo one > b.txt; echo two > b.txt`. What do `a.txt` and `b.txt` contain, and why do they differ? (2)
+2. `a` has a hard link `b` and a symbolic link `c` (`ln -s a c`). Both contain `old`. You run `rm a; echo new > a`. What do `cat b` and `cat c` print? What would `cat c` do if you had run `mv a x` instead? (1)
+3. Three programs each read 100 MiB of one file. Their `/proc/PID/io` deltas are: P1 `rchar +100 MiB`, `read_bytes +100 MiB`; P2 `rchar +100 MiB`, `read_bytes +0`; P3 `rchar +0`, `read_bytes +100 MiB`. Say what each program most likely did. (4)
+4. A program appends a record and calls `fdatasync`. A colleague says the record can vanish in a crash, because `fdatasync` skips metadata. Is that right? What does `fdatasync` save on an overwrite that `fsync` does not? (5)
+
+<details><summary>Answers with reasons</summary>
+
+1. `a.txt` holds `one\ntwo\n`: the shell opened the file once, both `echo` commands share that description, and its offset moves on from the first to the second. `b.txt` holds only `two\n`: each redirection is a new `open` with `O_TRUNC`, so a new offset 0 and an emptied file. (Run here: the same.)
+2. `cat b` prints `old`: `rm a` leaves the inode alive through `b`, and `echo new > a` makes a new file. `cat c` prints `new`: a symbolic link holds the text `a` and looks the path up each time. After `mv a x`, `cat c` fails with "No such file or directory" and `b` still reads. (Run here: the same.)
+3. P1 read from the device (cold cache). P2 read from the cache: the pages were loaded earlier, perhaps by another process. P3 did not use `read`: `rchar` counts only bytes `read` calls return, so it most likely touched a `mmap` mapping. A 64 MiB mapping with every page touched gave `rchar +0`, `read_bytes +64 MiB` here.
+4. The colleague is wrong. An append changes the file size, which is needed to read the data back, so `fdatasync` flushes it and the record survives; it just costs about as much as `fsync`. The saving comes on an overwrite of existing blocks, where only timestamps change: 3,160 against 7,257 microseconds.
+
+</details>
+
+If all four are right, do [Lab 6](../labs/LAB6_Files_Durability_And_Storage.md).
 
 **Next:** L10 opens the file system itself: how inodes, bitmaps and directories are laid out on a disk, why one append can be interrupted into an inconsistent state, how journaling prevents it, and the application-level recipe (temp file, `fsync`, `rename`, directory `fsync`) that builds on this lecture.
 

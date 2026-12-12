@@ -85,3 +85,7 @@ Every file below is assigned to B3-OS in `00_CURRICULUM/audit/file_roles.csv`.
 | `13_Developer_Essentials/19_Concurrency_Models_Coroutines.md` | L03 |
 | `13_Developer_Essentials/02_Linux_CLI_Shell.md`, `07_Modern_Java/Ch65_OS_Fundamentals.md` | Reference |
 | `reference/previous_week_plan_2026-10.md` | Reference (the course page before this rebuild) |
+
+## Lecture review
+
+All 12 lectures pass the repository's lesson gate. Claude completed the L01–L08 review. On 2026-12-12, L09–L12 were checked on Ubuntu 24.04 under WSL2 with Python 3.12.3. The filesystem, storage and namespace demos ran, and the embedded Lab 6 and Lab 7 references passed 13 and seven checks respectively. The temporary CPU scope used 1.00 second of CPU in 2.03 seconds of wall time. The memory scope returned status 137 and `oom_kill 1`. Timings and counters are sample observations. Physical power-loss and RAID hardware behaviour remain outside this verification.
