@@ -7,8 +7,37 @@
 | **Learning outcomes** | After this lecture you can (1) derive Dijkstra's algorithm from BFS and prove it correct for non-negative weights; (2) count its heap operations and explain lazy deletion of stale entries; (3) show by example why a negative edge breaks it, and compute shortest paths with Bellman–Ford, including detection of negative cycles; (4) prove the cut property and derive Prim's and Kruskal's algorithms from it; (5) implement union–find with union by rank and path compression, prove the rank bound, and explain the difference between amortised and worst-case cost of a find. |
 | **Prerequisites** | L11 (BFS, DFS, graph representations), L08 (binary heaps), L06 (sorting) |
 | **Reading** | algs4 §1.5 *Case Study: Union-Find*, §4.3 *Minimum Spanning Trees*, §4.4 *Shortest Paths*; Erickson Ch 7 *Minimum Spanning Trees*, Ch 8 *Shortest Paths* |
-| **Time** | 2 hours lecture, 4 hours reading |
+| **Why this matters** | A map app, a network router and a cable planner all ask one of two questions: what is the cheapest route, and what is the cheapest way to connect everything? Section 3 shows one negative edge making Dijkstra wrong, and section 6 shows 4,294,836,225 pointer steps against 65,535 for the same unions. This lecture gives the algorithms, the reason each works, and the failure each one hides. |
+| **Time and route** | 2 hours lecture, 4 hours reading. Core path: sections 1 to 6. Deep dives: the proofs in sections 4 and 6. Practice: eight challenges, the self-test, then [Lab 7](../labs/LAB7_Shortest_Paths_And_Spanning_Trees.md). |
 | **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The program is [`../labs/lab7/DemoL12.java`](../labs/lab7/DemoL12.java); run it with `javac DemoL12.java` and `java DemoL12 <command>`, where the command is named above each output. |
+
+---
+
+## Before you start
+
+Three things from earlier are used all the time.
+
+- **Priority queue (L08).** `poll` returns the smallest key: from keys 5, 2 and 8 it returns 2.
+- **BFS (L11).** It reaches vertices in layers of edge count and remembers one parent per vertex.
+- **Trees.** A tree on 4 vertices has 3 edges, and one more edge closes exactly one cycle.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Edges have costs"] --> B["Relax: lower estimates d[v]"]
+    B --> C["Dijkstra: weights at least 0"]
+    B --> D["Bellman-Ford: any weights"]
+    A --> E["Cut property: lightest crossing edge is safe"]
+    E --> F["Prim and Kruskal"]
+    F --> G["Union-find answers: already connected?"]
+```
+
+**How to read this diagram.** Start at the left box. The top branch is shortest paths (sections 1 to 4), the lower branch is spanning trees and union-find (sections 5 and 6).
+
+**Three questions lead through the lecture.** Which edges does a shortest-path algorithm relax, and in what order? Why does one negative edge break Dijkstra but not Bellman-Ford? Why is a lightest crossing edge always safe, and how is the cycle test made nearly free?
+
+**The whole lecture in a few sentences.** With costs on edges, BFS no longer finds the cheapest path. Every shortest-path algorithm lowers estimates by relaxing edges; Dijkstra picks the smallest estimate next and its proof needs non-negative weights, while Bellman-Ford relaxes everything n - 1 times and also finds negative cycles. For a cheapest connecting tree, the cut property makes greedy choices safe, and Kruskal's cycle test is a union-find structure.
 
 ---
 
@@ -73,7 +102,7 @@ flowchart LR
 
 **How to read this diagram.** Each vertex shows the order in which Dijkstra settled it and its final distance. Thick arrows are the shortest-path tree: the edge that gave each vertex its final estimate. Follow the settling order: 0 first (d = 0); relaxing its edges gives 1 the estimate 4 and 2 the estimate 1, so 2 comes next. From 2, the edge 2 → 1 lowers 1 from 4 to 3 and gives 3 the estimate 6; then 1 is settled at 3 and lowers 3 to 4; then 3 at 4, and 4 at 7. The thing to notice is the thin edge 0 → 1: it was the first estimate for 1 but not the last, because a cheaper two-edge route was found before 1 was settled.
 
-**Why it is correct.** *Claim: when a vertex u is settled, d[u] = δ(s, u).* Suppose u is the first vertex settled with d[u] > δ(s, u). Take a shortest path from s to u, and let y be the first vertex on it that is not yet settled, with x the settled vertex just before it. When x was settled, d[x] = δ(s, x) (u is the first wrong one), and relaxing x → y set d[y] ≤ δ(s, x) + w(x, y) = δ(s, y). The rest of the path from y to u has **non-negative** weights, so δ(s, y) ≤ δ(s, u) < d[u]. So d[y] < d[u], and the priority queue would have released y before u: a contradiction. The repository writes out the same proof in [Dijkstra correctness](../../../../03_Algorithms/05c_Graphs_Fundamentals.md#dijkstra-correctness-greedy--induction). Notice exactly where the proof uses that weights are non-negative; section 4 breaks that step.
+**Why it is correct.** *Claim: when a vertex u is settled, d[u] = δ(s, u).* Suppose u is the first vertex settled with d[u] > δ(s, u). Take a shortest path from s to u, and let y be the first vertex on it that is not yet settled, with x the settled vertex just before it. When x was settled, d[x] = δ(s, x) (u is the first wrong one), and relaxing x → y set d[y] ≤ δ(s, x) + w(x, y) = δ(s, y). The rest of the path from y to u has **non-negative** weights, so δ(s, y) ≤ δ(s, u) < d[u]. So d[y] < d[u], and the priority queue would have released y before u: a contradiction. The repository writes out the same proof in [Dijkstra correctness](../../../../03_Algorithms/05c_Graphs_Fundamentals.md#dijkstra-correctness-greedy--induction). Notice exactly where the proof uses that weights are non-negative; section 3 breaks that step.
 
 **Stale entries and lazy deletion.** `java.util.PriorityQueue` has no operation "lower the key of an element already in the heap" (L08's decrease-key). The code above therefore inserts a *new* entry each time an estimate drops and leaves the old one in the heap. When an old entry comes out later, its key is larger than the current d[v]: it is **stale**, and the line `if (top[0] > d[v]) continue;` throws it away. Each push follows a successful relaxation, so there are at most m + 1 pushes and the heap never holds more than m + 1 entries.
 
@@ -85,7 +114,7 @@ random n=100,000 m=500,000: 99,205 vertices reached, 495,940 edges leave them; e
 same graph, stale entries NOT skipped: edge scans 717,574, pushes 143,489, pops 143,489; distances equal: true
 ```
 
-The edge scans equal the edges leaving reached vertices exactly. Only 143,488 of the 495,940 relaxations lowered an estimate (the 143,489 pushes include the start vertex), so the heap did 286,978 operations against a worst-case bound of about 10 million. The second line is the classic mistake: forget the stale check and every stale entry rescans its vertex's list. The answers stay right (the `done` test stops any wrong update) but the edge scans rise by 45%, and on graphs with many improvements far more. Lab 7 counts edge reads to catch exactly this.
+The edge scans equal the edges leaving reached vertices exactly. Only 143,488 of the 495,940 relaxations lowered an estimate (the 143,489 pushes include the start vertex), so the heap did 286,978 operations against a worst-case bound of about 10 million. The second line is the classic mistake: forget the stale check and every stale entry rescans its vertex's list. The answers stay right, because a stale entry pops after its vertex's estimate is final, so rescanning repeats relaxations that change nothing; but the edge scans rise by 45%, and on graphs with many improvements far more. Lab 7 counts edge reads to catch exactly this.
 
 With a heap that supports decrease-key directly (L08), the heap holds at most n entries and the bound becomes O((n + m) log n) with smaller constants. With a Fibonacci heap it is O(m + n log n); that bound is a stated result here, not derived or measured.
 
@@ -118,6 +147,8 @@ A vertex is pushed once when it is first reached and once more each time its est
 ## 3. When weights are negative
 
 Negative weights are not exotic: a currency exchange modelled with −log(rate) per edge, a refund on a route, or a "gain" in a game all produce them. Dijkstra on a four-vertex graph with one negative edge, 0→1 (2), 0→2 (5), 2→1 (−4), 1→3 (1):
+
+**Predict before you read on.** Dijkstra settles vertex 1 at estimate 2, before it looks at the edge 2 → 1 of weight −4. What distance will it report for vertex 3?
 
 ```text
 $ java DemoL12 negative
@@ -188,7 +219,7 @@ In path order, round 1 relaxes 0→1, then 1→2 using the fresh d[1], and so on
 
 ## 5. Minimum spanning trees
 
-**The problem.** An undirected connected graph with weighted edges: sites and the cost of laying a cable between them, or points and their distances. Choose a set of edges that connects all vertices at minimum total weight. The cheapest such set contains no cycle (removing a cycle edge keeps everything connected and does not increase the cost), so it is a tree with n − 1 edges: a **minimum spanning tree** (MST).
+**The problem.** An undirected connected graph with weighted edges: sites and the cost of laying a cable between them, or points and their distances. Choose a set of edges that connects all vertices at minimum total weight. With non-negative weights some cheapest such set contains no cycle (removing a cycle edge keeps everything connected and does not increase the cost), so it is a tree with n − 1 edges: a **minimum spanning tree** (MST).
 
 **The cut property.** Split the vertices into two non-empty groups S and V \ S (a **cut**). *A lightest edge crossing the cut belongs to some MST.*
 
@@ -324,13 +355,54 @@ Sorting: m log₂ m ≈ 5 × 10⁶ × 22.3 ≈ 1.1 × 10⁸ comparisons. Union�
 | A test of the MST fails although the weight is right | Several MSTs exist when weights tie | Compare total weight and spanning-ness, not edge lists | Assert weight, n − 1 edges, no cycle |
 | One request in a thousand is very slow | Union–find with path compression but without union by rank | Record the longest find | Add union by rank (or size) |
 
-## 8. Summary
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "The path with the fewest edges is the cheapest." | With weights the two differ: 0 → 1 costs 4, the two-edge route costs 3 (section 1). |
+| "Without a negative cycle, Dijkstra is safe." | The graph in section 3 has no cycle at all, and Dijkstra is still wrong on it. |
+| "A stale heap entry makes Dijkstra return wrong distances." | With non-negative weights its rescan finds nothing to improve: only the cost rises, and the `done` test saves that cost (section 2). |
+| "Prim and Kruskal always return the same tree." | Only the total weight is guaranteed to be the same; with ties the trees can differ (section 5). |
+| "Rank is the height of the tree." | Rank is an upper bound; path compression can make the tree lower than its rank (section 6). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Distance δ(s, v)** | the smallest total weight of any path from s to v |
+| **Shortest-path tree** | each vertex's last edge on a shortest path, together |
+| **Settled** | a vertex whose estimate Dijkstra treats as final |
+| **Stale entry** | a heap entry whose key is larger than the vertex's current estimate |
+| **Cut** | a split of the vertices into two non-empty groups |
+| **Minimum spanning tree** | n − 1 edges connecting all vertices at the least total weight |
+
+## 8. The lecture on one page
 
 - Shortest-path algorithms keep upper bounds d[v] and **relax** edges; they differ only in the order. Subpaths of shortest paths are shortest, so the last edges form a tree.
-- **Dijkstra** settles the unsettled vertex with the smallest estimate, using a priority queue; correct exactly because weights are non-negative; O((n + m) log n). With `java.util.PriorityQueue`, insert duplicates and **skip stale entries**: measured 495,940 edge scans with the check, 717,574 without.
+- **Dijkstra** settles the unsettled vertex with the smallest estimate, using a priority queue; its proof needs non-negative weights, and one negative edge can break it; O((n + m) log n). With `java.util.PriorityQueue`, insert duplicates and **skip stale entries**: measured 495,940 edge scans with the check, 717,574 without.
 - One **negative edge** can make Dijkstra settle a vertex too early (measured: [0, 2, 5, 3] instead of [0, 1, 5, 2]). **Bellman–Ford** relaxes all edges for n − 1 rounds, O(nm), and an extra pass that still relaxes proves a reachable **negative cycle**. Guard against ∞ + w.
 - The **cut property** says a lightest crossing edge is safe; **Prim** (grow one tree) and **Kruskal** (edges by weight, skip cycles) are two ways of applying it. Both found weight 14 on the example.
 - **Union–find**: union by rank bounds every find by log₂ n (rank r ⇒ ≥ 2^r elements); path compression lowers the amortised cost; together they are nearly constant per operation. Compression alone left a single find of 65,534 steps.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in brackets.
+
+1. An edge u → v has weight 3 and d[u] = 5. What does relax(u, v) do when d[v] is 9, 8 or ∞? (1)
+2. Bellman–Ford starts at 0 on 0→1 (2), 1→2 (−3), 2→1 (2). Then the weight of 2→1 becomes 3. Does the extra pass still relax an edge in each case? (4)
+3. Kruskal runs on edges a–b (5), b–c (1), c–d (2), a–d (3), a–c (4). Which edges does it add, and which cut makes the third one safe? (5)
+4. Six elements, union by rank: union(0,1), union(2,3), union(0,2), union(4,5), union(0,4). What are the rank and the height of the final root? (6)
+
+<details><summary>Answers with reasons</summary>
+
+1. 5 + 3 = 8. For d[v] = 9 the estimate drops to 8. For 8 nothing changes, since 8 < 8 is false. For ∞ it becomes 8 (the guard on d[u] = ∞ matters only when u itself is unreached).
+2. With 2→1 (2) the cycle 1 → 2 → 1 weighs −1: after two rounds d = [0, 0, −2] and the extra pass still relaxes, so a negative cycle is reachable. With 2→1 (3) the cycle weighs 0, d = [0, 2, −1] and the extra pass relaxes nothing.
+3. Sorted: b–c (1), c–d (2), a–d (3) are added; a–c (4) and a–b (5) would close cycles. For a–d the cut is {a} against {b, c, d}: the crossing edges weigh 3, 4 and 5, and 3 is the lightest. Total 6.
+4. Two rank-1 trees of 2 are linked into rank 2 (4 elements). The rank-1 tree {4, 5} goes under it and the rank stays 2. Rank 2 and height 2, and 6 ≥ 2² as the rank bound requires.
+
+</details>
+
+If all four are right, do [Lab 7](../labs/LAB7_Shortest_Paths_And_Spanning_Trees.md).
 
 **Next:** L13 names the two design methods behind this lecture: Kruskal and Prim are **greedy** algorithms with an exchange-argument proof, and Bellman–Ford is **dynamic programming** over the number of edges.
 

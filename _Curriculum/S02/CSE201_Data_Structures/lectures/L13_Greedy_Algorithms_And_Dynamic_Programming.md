@@ -4,11 +4,40 @@
 
 | | |
 | --- | --- |
-| **Learning outcomes** | After this lecture you can (1) find a counterexample to a greedy rule by comparing it with an optimum computed another way; (2) prove a greedy choice correct with an exchange argument, and say which step of the argument breaks when the rule is wrong; (3) explain why greedy is optimal for fractional but not for 0/1 knapsack; (4) build a Huffman code and defend its optimality; (5) turn an exponential recursion into a memoised recursion and a bottom-up table, and count calls and cells; (6) design a dynamic program with the recipe subproblem, recurrence, base cases, order, answer, reconstruction; (7) explain why O(nW) for 0/1 knapsack is not polynomial in the input size; (8) choose between greedy and dynamic programming for a new problem. |
+| **Why this matters** | Route planners, compression, `diff` and schedulers all rest on these two design methods. Greedy is a sort and a scan, but it needs a proof: earliest-start-first failed on 2,099 of 5,000 random instances. Dynamic programming never guesses, but you must count its table: the plain recursion made 80,233,199 calls where 225 table cells suffice. |
+| **Learning outcomes** | After this lecture you can (1) find a counterexample to a greedy rule by comparing it with an optimum computed another way; (2) prove a greedy choice correct with an exchange argument, and say which step of the argument breaks when the rule is wrong; (3) explain why greedy is optimal for fractional but not for 0/1 knapsack; (4) build a Huffman code and defend its optimality; (5) turn an exponential recursion into a memoised recursion and a bottom-up table, and count calls and cells; (6) design a dynamic program with the recipe subproblem, recurrence, base cases, order, answer, reconstruction, cost; (7) explain why O(nW) for 0/1 knapsack is not polynomial in the input size; (8) choose between greedy and dynamic programming for a new problem. |
 | **Prerequisites** | L01 (counting operations, recurrences); L06 (merge sort as divide and conquer); L08 (heaps, used by Huffman); L11 (graphs as subproblem structure); B1-DISC (proof by induction) |
 | **Reading** | Erickson Ch 3 *Dynamic Programming*, Ch 4 *Greedy Algorithms* |
-| **Time** | 2 hours lecture, 4 hours reading, plus [Sheet 7](../exercises/SHEET7_Greedy_And_Dynamic_Programming.md) |
+| **Time and route** | 2 hours of lecture and 4 hours of reading, in three sittings: Part 1 is sections 1 to 5 (greedy), Part 2 is sections 6 to 10 (dynamic programming), Part 3 is sections 11 and 12 (choosing, and what goes wrong). Core path: sections 1 to 4, 6 to 9 and 11. Deep dives: sections 5, 10 and 12 (self-test task 5 needs section 10). Practice: seven challenges, the self-test, then [Sheet 7](../exercises/SHEET7_Greedy_And_Dynamic_Programming.md). |
 | **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The program is [`../labs/l13/DemoL13.java`](../labs/l13/DemoL13.java); compile it with `javac DemoL13.java` and run `java DemoL13 <command>`, where the command is named above each output. All random instances use `new Random(13)`. Counts are operations (calls, table cells, probes), never time. |
+
+## Before you start
+
+Five things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **Induction (B1-DISC).** To show 1 + 2 + … + n = n(n + 1)/2, check n = 1, then assume it for n and add n + 1. For n = 4 the sum is 10 = 4 · 5 / 2.
+- **A recurrence (L01).** F(n) = F(n − 1) + F(n − 2) with F(0) = 0 and F(1) = 1 gives 0, 1, 1, 2, 3, 5.
+- **A heap (L08).** Removing the minimum from {5, 2, 8} gives 2 and costs O(log n).
+- **Dependency order (L11).** If A needs B and C, and B needs C, a valid order is C, B, A.
+- **Bits of a number.** W = 1,000 needs 10 bits, because 2¹⁰ = 1,024 > 1,000.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Best answer among 2^n candidates"] --> B["Greedy: commit to one choice"]
+    A --> C["DP: try every choice, store each answer"]
+    B --> D{"Exchange argument holds?"}
+    D -->|"yes"| E["Sort and scan, O(n log n)"]
+    D -->|"no"| C
+    C --> F["Cost = subproblems x work each"]
+```
+
+**How to read this diagram.** Start at the left. The upper branch is Part 1 (sections 1 to 5, greedy). The lower branch is Part 2 (sections 6 to 10, dynamic programming). Section 11 expands the diamond into a full decision diagram.
+
+**Three questions lead through the lecture.** When is a local choice safe, and how is that proved? Why does a recursion repeat itself, and how is each answer computed once? When is a table too large to be useful?
+
+**The whole lecture in a few sentences.** Many problems ask for the best of exponentially many answers. A greedy algorithm commits to the locally best choice and is fast, but it is correct only when an exchange argument shows the choice is safe; interval scheduling passes, 0/1 knapsack and some coin sets fail. Dynamic programming tries every choice and solves each distinct subproblem once, so its cost is the number of subproblems times the work per subproblem. For knapsack that cost depends on the value of W, not its bit length.
 
 ---
 
@@ -191,7 +220,7 @@ The greedy method failed on 0/1 knapsack and coin change because a single early 
 
 opt(0) = 0, opt(a) = 1 + min over coins c ≤ a of opt(a − c).
 
-This recursion is correct for every denomination set, and it is the program that produced the "optimum" row in Section 1. Written as a plain recursion it also has a cost problem, which is easiest to see on the simplest case, the Fibonacci recurrence F(n) = F(n − 1) + F(n − 2). Count the calls:
+This recursion is correct for every denomination set that can make the amount (an amount it cannot make gets ∞), and it is the program that produced the "optimum" row in Section 1. Written as a plain recursion it also has a cost problem, which is easiest to see on the simplest case, the Fibonacci recurrence F(n) = F(n − 1) + F(n − 2). Count the calls:
 
 ```text
 $ java DemoL13 recursion
@@ -332,7 +361,7 @@ LCS of BANANAS and ANTENNA: table (rows = prefixes of the first string)
 length 4, reconstructed subsequence "ANNA"; cells computed (n+1)(m+1) = 64
 ```
 
-**Reconstruction.** Start at (7, 7) and repeat: if the last characters match, record the character and move diagonally; otherwise move to the larger of the entry above and the entry to the left (above on a tie). The walk is (7,7) up, (6,7) match A, (5,6) match N, (4,5) up, (3,5) match N, (2,4) left, left, left, (2,1) match A, then row 1, column 0 ends it. Read backward, the recorded characters spell ANNA, a subsequence of BANANAS (positions 2, 3, 5, 6) and of ANTENNA (positions 1, 2, 5, 7). The loop is `lcsBuild` and takes at most n + m steps. At a tie either direction is optimal, so several different answers of length 4 may exist.
+**Reconstruction.** Start at (7, 7) and repeat: if the last characters match, record the character and move diagonally; otherwise move to the larger of the entry above and the entry to the left (above on a tie). The walk is (7,7) up, (6,7) match A, (5,6) match N, (4,5) up, (3,5) match N, (2,4) left, left, left, (2,1) match A, then row 1, column 0 ends it. Read backward, the recorded characters spell ANNA, a subsequence of BANANAS (positions 2, 3, 5, 6) and of ANTENNA (positions 1, 5, 6, 7). The loop is `lcsBuild` and takes at most n + m steps. At a tie either direction is optimal, so several different answers of length 4 may exist.
 
 **Space.** Row i needs only row i − 1, so the table can shrink to two rows of m + 1 entries (or one row plus a variable). The number of cells computed does not change, only the memory:
 
@@ -356,7 +385,7 @@ The memoised version made 2n − 1 calls in every row of the table (19, 39, 59, 
 
 <details><summary>Answer</summary>
 
-n(W + 1) = 40 · 1,000,001 = 40,000,040 cells. Twenty more bits multiplies the largest representable W by 2²⁰ = 1,048,576, so W becomes about 10¹² and the table about 4 · 10¹³ cells: the input grew by 20 bits out of roughly 40 · 20 = 800, while the work grew by a factor of a million. That is the meaning of pseudo-polynomial.
+n(W + 1) = 40 · 1,000,001 = 40,000,040 cells. Twenty more bits multiplies the largest representable W by 2²⁰ = 1,048,576, so W becomes about 10¹² and the table about 4 · 10¹³ cells: the input grew by 20 bits out of roughly 40 · 20 = 800 for the weights alone, while the work grew by a factor of a million. That is the meaning of pseudo-polynomial.
 
 </details>
 
@@ -405,7 +434,7 @@ flowchart TD
     D -- "no" --> OTHER
 ```
 
-**How to read this diagram.** Start at the top and follow the answers downward. The first test is common to both methods: without optimal substructure neither works. The second asks whether a safe local choice exists; "unsure" is treated as "no", because an unproved greedy rule is a guess (249 failing amounts for {1, 3, 4}). The last decides whether DP is affordable: the number of distinct subproblems must be polynomial (with the pseudo-polynomial caveat of Section 8). The thing to notice is that greedy is the *special case*: a problem with an exchange argument is also solved by DP, only more slowly.
+**How to read this diagram.** Start at the top and follow the answers downward. The first test is common to both methods: without optimal substructure neither works. The second asks whether a safe local choice exists; "unsure" is treated as "no", because an unproved greedy rule is a guess (249 failing amounts for {1, 3, 4}). The last decides whether DP is affordable: the number of distinct subproblems must be polynomial (with the pseudo-polynomial caveat of Section 8). The thing to notice is that the greedy branch is narrower: interval scheduling is also solved by the DP of section 10, only more slowly, but a greedy proof does not hand you a DP: none of this lecture's tables solves the spanning trees of L12.
 
 The pairs in this lecture mark the dividing line: interval scheduling (greedy) against weighted interval scheduling (DP); fractional against 0/1 knapsack; coin change for {1, 5, 10, 25} (greedy happens to be right) against {1, 3, 4}. Graph algorithms show both roles. In [L12](L12_Shortest_Paths_And_Minimum_Spanning_Trees.md) Kruskal's and Prim's algorithms are greedy, justified by an exchange argument on cuts, while Bellman–Ford is a dynamic program over the number of edges on a path. The repository's [decision checklist](../../../../14_Mental_Models/11_Greedy_vs_DP_Decision.md#the-decision-checklist) and [table of classic problems](../../../../14_Mental_Models/11_Greedy_vs_DP_Decision.md#the-quick-decision-table) are a useful memory aid; verify any entry you rely on with the method of this lecture, and note that its third question ("no future dependency") is informal where the greedy-choice property is exact.
 
@@ -423,14 +452,57 @@ A working procedure for a new problem: (1) write the brute force; (2) test the n
 | Reconstructed solution is wrong or missing items | Table rolled to one or two rows, or ties resolved differently in fill and walk back | Compare the reconstructed value with the table's answer | Keep the full table; use the same comparison in both |
 | Off-by-one in a string DP on some pairs only | Table indexed by prefix length (n + 1) but characters read as `A[i]` instead of `A[i - 1]` | Empty and one-character strings against brute force | Entries by prefix length; read `A[i - 1]` |
 
-## 13. Summary
+## Common misconceptions
 
-- A **greedy algorithm** commits to the locally best choice and is correct only when an **exchange argument** shows that some optimal solution contains it. The argument's one inequality (for intervals, f(g) ≤ f(o₁)) is the test: earliest start failed in 2,099 of 5,000 trials, shortest first in 309, earliest finish in none, and it is proved.
-- **Divisibility decides.** Fractional knapsack allows exchanges of any amount, so ratio-greedy is optimal; for 0/1 knapsack it was wrong in 1,170 of 5,000 trials. **Huffman's** merge of the two rarest symbols follows from an exchange argument plus a reduction to n − 1 symbols, with the limits of Section 5 stated.
-- **Dynamic programming** needs optimal substructure and *overlapping* subproblems. The naive recursion made 29,860,703 calls for F(35) where 36 subproblems exist, and 80,233,199 for LCS at n = 14 where 225 exist; **memoisation** and **tabulation** compute each once, so the cost is subproblems × work each.
-- The **recipe**: subproblem in words, recurrence, base cases, order, answer, reconstruction, cost. Reconstruction re-evaluates the recurrence; **space reduction** to one or two rows keeps the value but loses the walk back.
-- **O(nW)** is pseudo-polynomial: two more bits of W multiplied the measured work by about 4.
-- **Choosing**: both need optimal substructure; greedy needs the greedy-choice property; test greedy against brute force, and when it fails, use the DP.
+| Tempting idea | What is true |
+| --- | --- |
+| "A rule that never failed in thousands of random trials is correct." | A test can show failure but never its absence. Earliest finish survived 5,000 trials and is trusted because of the proof (sections 2 and 3). |
+| "Greedy coin change is right or wrong as a rule." | It depends on the denominations: for {1, 5, 10, 25} no amount up to 1,000 fails; for {1, 5, 10, 20, 25}, 195 amounts fail, the first at 40 (section 1). |
+| "Memoising speeds up any recursion." | Only a recursion that asks for the same subproblem again gains. Merge sort has no overlap, so a cache gains nothing (section 6). |
+| "Huffman gives the shortest possible encoding of a text." | It is optimal among prefix codes that code one symbol at a time; arithmetic coding can beat it (section 5). |
+| "In the one-array knapsack the loop direction does not matter." | Scanning capacities upward lets an item be counted again and solves the unbounded problem (sections 8 and 12). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| Optimal substructure | An optimal solution contains optimal solutions of the subproblems it leaves (section 6). |
+| Overlapping subproblems | The recursion asks for the same subproblem many times (section 6). |
+| Greedy-choice property | Some optimal solution contains the locally best choice (section 3). |
+| Exchange argument | A proof that turns any optimal solution into the greedy one without making it worse (section 3). |
+| Memoisation | Recursion with a cache keyed by the subproblem (section 6). |
+| Tabulation | Filling the table bottom-up, in dependency order (section 6). |
+| Pseudo-polynomial | Time polynomial in the numeric value of the input but exponential in its bit length (section 8). |
+| Prefix code | A code in which no codeword begins another, so it is a binary tree with the symbols at the leaves (section 5). |
+
+## 13. The lecture on one page
+
+- **Greedy is a sort and a scan** and is trusted only with an exchange argument. Its one inequality for intervals, f(g) ≤ f(o₁), is the test: earliest start failed in 2,099 of 5,000 trials, shortest first in 309, earliest finish in none, and it is proved.
+- **Divisibility decides.** Ratio-greedy is optimal for fractional knapsack and wrong in 1,170 of 5,000 trials for 0/1 knapsack. Huffman's merge of the two rarest symbols is proved optimal among prefix codes, within the limits of section 5.
+- **Dynamic programming needs overlap to pay.** The naive recursion made 29,860,703 calls for F(35) where 36 subproblems exist, and 80,233,199 for LCS at n = 14 where 225 exist; the cost becomes subproblems times work each.
+- **The recipe** is subproblem, recurrence, base cases, order, answer, reconstruction, cost. Reconstruction re-evaluates the recurrence, so one or two rows keep the value but lose the walk back.
+- **O(nW) grows with the value of W:** two more bits multiplied the measured work by about 4.
+- **To choose,** test the natural greedy rule against brute force; a failure is the first test of the DP.
+
+## Self-test
+
+1. Someone proposes scheduling from the right: repeatedly keep the compatible interval with the latest start. Is it optimal? Argue with the inequality of section 3. (2, 3)
+2. Items (w, v) = (3, 4), (4, 5), (2, 3), capacity 6. Compute the table f(i, c) row by row, name the items by traceback, and give the ratio-greedy value. (4, 8)
+3. If W = n², is O(nW) polynomial in the input size? What if W = 2ⁿ? (8)
+4. Fill the LCS table for ABCBDAB and BDCABA: give the length, the number of cells, and two different longest subsequences. (9)
+5. Jobs (start, finish, weight): (0,4,3), (3,6,5), (5,9,4), (6,10,6), (9,12,3). Compute p(j) and OPT(j), the optimum set, and the weight earliest-finish greedy gets. (10)
+
+<details><summary>Answers with reasons</summary>
+
+1. Yes, it is the mirror of earliest finish. Let g have the latest start and o be the interval of an optimal O with the latest start. Then s(g) ≥ s(o), and every other interval of O finishes by s(o) ≤ s(g), so replacing o by g keeps O compatible and the same size. The same induction follows.
+2. Row 1 (item 3,4): 0 0 0 4 4 4 4. Row 2 adds (4,5): 0 0 0 4 5 5 5. Row 3 adds (2,3): 0 0 3 4 5 7 8. So f(3,6) = max(f(2,6), f(2,4) + 3) = max(5, 8) = 8. Traceback: 8 ≠ 5, take item 3, move to (2,4); 5 ≠ 4, take item 2, move to (1,0); done. Items 2 and 3. Ratio-greedy takes the ratio 1.5 item (2,3), then (3,4), cannot fit (4,5), and gets 7.
+3. W = n²: the table has n · (n² + 1) cells, a polynomial in n, and the input holds at least n numbers, so yes. W = 2ⁿ: W needs about n bits, but the table has about n · 2ⁿ cells, which no polynomial in the input size bounds.
+4. The table has 8 · 7 = 56 cells and L(7,6) = 4. BCBA and BDAB are both common subsequences of length 4, so at a tie either answer is optimal.
+5. Sorted by finish, p(1..5) = 0, 0, 1, 2, 3 and OPT(0..5) = 0, 3, 5, 7, 11, 11. Walking back: OPT(5) = OPT(4), so skip job 5; take job 4 (6,10), continue at p(4) = 2, take job 2 (3,6). The optimum is 11. Earliest finish takes jobs 1, 3, 5 and gets 10.
+
+</details>
+
+If all five are right, do [Sheet 7](../exercises/SHEET7_Greedy_And_Dynamic_Programming.md).
 
 **Next:** [Week 14: review, project and exam](../README.md).
 

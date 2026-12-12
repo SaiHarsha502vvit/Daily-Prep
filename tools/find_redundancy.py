@@ -20,6 +20,8 @@ It is a FINDER: it reports where to look. Deciding the canonical home and replac
 import hashlib, os, re, sys
 from collections import defaultdict
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # headings hold emoji; the Windows console default (cp1252) cannot print them
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SKIP_DIRS = {"node_modules", ".git", ".kimchi", ".claude", "_archive", "dist", "__pycache__", "test-results", "playwright-report",
              "audit", ".manifest", "allure-results", "allure-report"}
