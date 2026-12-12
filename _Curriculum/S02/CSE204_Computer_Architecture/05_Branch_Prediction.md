@@ -169,7 +169,7 @@ Lookup on EVERY instruction fetch (using current PC):
     Fetch from PC+4            (predict not-taken or BTB miss)
 ```
 
-With a BTB, a taken-predicted branch has ZERO fetch penalty — the target address was pre-computed and cached. The BTB miss rate is typically low (branches repeat predictably).
+In the idealized pipeline, a correct taken prediction and a timely BTB hit can supply the next fetch without a bubble.
 
 **Combined prediction flow:**
 ```
@@ -241,9 +241,11 @@ This is why **branch prediction accuracy** matters so much in modern CPUs.
 - Longer history gives more context; TAGE uses the longest matching history that has high confidence
 - Accuracy: 98-99% on SPEC CPU benchmarks
 
-Modern CPUs (Apple M1/M2, AMD Zen 4, Intel Raptor Lake) use TAGE-derived predictors and achieve ~99% branch prediction accuracy — making branch mispredictions a minor concern for most code.
+History-based direction prediction and branch target lookup answer different questions. Direction accuracy varies with the instruction stream and predictor.
 
 ---
+
+Run [Lab 2](labs/LAB2_Trace_Branch_And_Cache_Policies.md) after tracing the counter by hand.
 
 ## Section Challenge
 
@@ -251,13 +253,13 @@ Modern CPUs (Apple M1/M2, AMD Zen 4, Intel Raptor Lake) use TAGE-derived predict
 >
 > **Q1:** A 2-bit saturating counter is in state `01` (Weakly Not-Taken). The next 8 branches are: T, T, N, T, T, T, N, T. Trace the state after each branch and count the number of mispredictions.
 >
-> **Q2:** A loop runs n iterations and always takes the branch back to the top, then exits (not-taken) on iteration n. With a 2-bit predictor starting in Strongly Taken state, how many mispredictions occur per loop invocation? What is the prediction accuracy as n → ∞?
+> **Q2:** A loop with n ≥ 2 iterations takes the branch back to the top n − 1 times, then exits on a not-taken branch. With a 2-bit predictor starting in Strongly Taken state, how many mispredictions occur per loop invocation? What is the prediction accuracy as n → ∞?
 >
 > **Q3:** A branch predicts "taken" and the BTB provides target address `0x4020`. But the branch is actually "not taken." What happens in the pipeline? List: (a) what was fetched speculatively, (b) what the pipeline does when the misprediction is detected in EX, (c) where execution continues.
 >
 > **Q4:** Estimate the CPI contribution of branch mispredictions for: 18% branch frequency, 6% misprediction rate, 14-cycle misprediction penalty. Compare this to a system with a 2-cycle penalty and 40% misprediction rate.
 >
-> **Q5 (Stretch):** A program has a branch that is taken 73% of the time. (a) What does a 1-bit predictor get for accuracy (assume steady state)? (b) What does a 2-bit predictor get? (c) If this branch is in a tight loop that runs 1000 iterations, and the BTB has 64 entries indexed by PC[7:2], and two other frequently-taken branches alias to the same BTB entry — what could go wrong, and what solution does the TAGE approach offer?
+> **Q5 (Stretch):** Assume successive outcomes of one branch are independent, each taken with probability 0.73. Find the steady-state accuracy of (a) a last-outcome 1-bit predictor and (b) a 2-bit saturating counter. (c) In a direct-mapped 64-entry BTB indexed by PC[7:2], compare the indexes of PCs `0x1004`, `0x1044`, and `0x1104`. Explain why a matching index alone cannot identify the target.
 
 <details>
 <summary>Full answers</summary>
@@ -281,8 +283,7 @@ Branch  Actual  Predict  State_before → State_after   Correct?
 Mispredictions: 3 (branches 1, 3, 7).
 Accuracy: 5/8 = 62.5%
 
-Note: started from WNT (01) which was far from equilibrium for this mostly-taken branch.
-If we wait for the predictor to saturate at ST (11), accuracy would be higher.
+Starting in ST instead would remove the first miss on this particular trace.
 
 ──────────────────────────────────────────────────────
 
@@ -362,62 +363,23 @@ This illustrates why deep pipelines with good predictors beat shallow pipelines.
 
 ──────────────────────────────────────────────────────
 
-Q5: Branch taken 73% of the time
+Q5: Independent outcomes, with p = 0.73 and q = 0.27
 
-(a) 1-bit predictor (steady state):
+(a) The 1-bit predictor predicts the preceding outcome. Independence
+gives accuracy p² + q² = 0.6058, or 60.58%.
 
-In steady state, the 1-bit predictor will oscillate. When it predicts T:
-  73% of the time: branch T → correct, stay T.
-  27% of the time: branch N → wrong, switch to N.
-When it predicts N:
-  27% of the time: branch N → correct, stay N.
-  73% of the time: branch T → wrong, switch to T.
+(b) In stationarity, the flow from counter state s to s+1 equals the
+reverse flow, so each next state has p/q times the weight of the prior
+one. The four weights are proportional to q³, pq², p²q, and p³.
+Thus P(predict taken) = p²/(p²+q²), and the accuracy is
+(p³+q³)/(p²+q²) ≈ 67.46%. An always-taken predictor gets 73% in this
+independent-outcome model. Correlations can change the comparison.
 
-Steady-state: the predictor spends most time in T (73% of branch outcomes are T).
-After each T: stay T (prob 0.73), go to N (prob 0.27).
-After each N: stay N (prob 0.27), go to T (prob 0.73).
-
-Fraction of time in T = 0.73 / (0.73 + 0.27) = 73% — the predictor tracks the bias.
-Accuracy = 0.73 × 0.73 (predict T, was T) + 0.27 × 0.27 (predict N, was N) = 0.533 + 0.073 = 0.606
-= 73% when in T + 27% when in N:
-  = 0.73 × 0.73 + 0.27 × 0.27 = 0.5329 + 0.0729 = 60.6%
-
-(b) 2-bit predictor (steady state):
-
-The 2-bit predictor typically settles in ST (11) or WT (10) for a 73% taken branch.
-Analysis shows it spends most time in ST and WT, predicting T most of the time.
-Rough steady-state accuracy: ~73% + some improvement over 1-bit ≈ 80-85%.
-
-Exact analysis requires solving the Markov chain for the 4-state machine.
-Key insight: the 2-bit predictor is more accurate than 1-bit because it doesn't flip
-prediction on a single deviation from the dominant behavior.
-
-(c) BTB aliasing and TAGE solution:
-
-BTB has 64 entries, indexed by PC[7:2] (6 bits → 64 entries).
-If two other branches have the same PC[7:2] bits (alias), they share a BTB entry.
-
-The aliasing problem:
-  Branch A (PC = 0x1004): PC[7:2] = 001000 → entry 8
-  Branch B (PC = 0x1044): PC[7:2] = 010001 → entry 17
-  But if PC = 0x1044 and 0x1004 both have the same 6-bit index (possible with more entries)
-  they can collide. Branch A's BTB entry gets overwritten by Branch B's target.
-  Next time Branch A is encountered: BTB miss or wrong target → flush and refetch.
-
-Problem in the loop: the two aliasing branches might thrash the BTB entry for our loop branch.
-The loop branch goes to a different target than the aliasing branches.
-Result: BTB repeatedly evicts the correct loop target → BTB misses → must wait for EX to resolve target every iteration → performance degrades.
-
-TAGE solution:
-  TAGE uses TAGGED entries (each entry has a partial tag from the branch PC).
-  An aliasing branch from a different PC has a different tag → the lookup fails (tag mismatch)
-  → TAGE knows this entry is for a different branch → falls back to a default prediction,
-  avoids using the wrong target.
-
-  Additionally: TAGE uses the global history to distinguish branches that ARE at the same PC
-  (the same branch but in a different program context → different history → different TAGE entry).
-  
-This eliminates destructive aliasing, explaining why TAGE achieves 98-99% accuracy.
+(c) Index = (PC >> 2) & 63. The three indexes are 1, 17, and 1.
+The first and third PCs conflict in this direct-mapped BTB. A tag
+mismatch prevents using the wrong branch's cached target but cannot
+prevent eviction. More ways can let both entries coexist. TAGE direction
+prediction does not resolve a conflict in a separate target buffer.
 ```
 
 </details>

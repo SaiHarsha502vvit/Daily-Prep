@@ -236,21 +236,23 @@ class Counter {
 
 ---
 
+Use [Lab 2](labs/LAB2_Trace_Branch_And_Cache_Policies.md) to check this trace and count bytes under each policy.
+
 ## Section Challenge
 
 > ### Write Policy and Replacement Trace
 >
 > A 2-way set-associative cache with LRU replacement has 4 sets and 8-byte blocks. The cache uses write-back with write-allocate.
 >
-> **Q1:** A program accesses the following addresses in order (all reads): 0, 8, 16, 0, 8, 24, 0. For each access, determine: (a) set index, (b) hit or miss, (c) which way the block occupies. Assume tags never alias (all blocks have unique tags). Track the LRU state per set.
+> **Q1:** A program accesses the following addresses in order (all reads): 0, 8, 16, 0, 8, 24, 0. For each access, determine: (a) set index, (b) hit or miss, (c) which way the block occupies. Start cold. Fill the lowest-numbered free way first. Identify each line by its set and tag, and track LRU per set.
 >
-> **Q2:** Now the program WRITES to address 8 (after the sequence above). What happens? Is a memory write-back triggered? If the line at address 8 is later evicted (because address 24 needs the same set), what happens on eviction?
+> **Q2:** Now the program WRITES to address 8 (after the sequence above). Then read addresses 40 and 72. Which read fills a free way, which evicts a line, and how many bytes are read and written? Treat the write as a one-byte access.
 >
-> **Q3:** If the cache used write-through instead of write-back, how would Q2 differ? What's the memory bandwidth difference?
+> **Q3:** Repeat Q2 with write-through and no write-allocate. Compare the bytes transferred across the cache boundary.
 >
-> **Q4:** A multi-core system has 2 cores sharing a write-back L2 cache. Core 0 has variable `counter_a` at address 0x100. Core 1 has variable `counter_b` at address 0x108. Both are in the same 64-byte cache line. Core 0 increments counter_a 1000 times; Core 1 increments counter_b 1000 times. How many cache line invalidations occur? What's the fix?
+> **Q4:** A multi-core system has 2 cores sharing a write-back L2 cache. Core 0 has variable `counter_a` at address 0x100. Core 1 has variable `counter_b` at address 0x108. Both are in the same 64-byte cache line. Core 0 increments counter_a 1000 times; Core 1 increments counter_b 1000 times. Can the total number of ownership handoffs be determined from the per-core write counts? Compare strict alternation from a cold start with a grouped schedule. Explain how to avoid false sharing.
 >
-> **Q5 (Stretch):** A database does sequential scan writes: it writes to 1 million different 8-byte records, in order, never reading them back before the scan is complete (a sort's write phase). Compare write-back+write-allocate vs write-through+no-write-allocate for this workload. Which performs better, and why? What DRAM write bandwidth does each generate?
+> **Q5 (Stretch):** A database does sequential scan writes: it writes to 1 million different 8-byte records, in order, never reading them back before the scan is complete (a sort's write phase). Compare write-back+write-allocate vs write-through+no-write-allocate for this workload. Assume the scan starts at a line boundary in a cold cache with 64-byte lines, and the eight stores to a line complete before its eviction. Compare read and write traffic, including eventual write-back. Can byte counts alone predict execution time?
 
 <details>
 <summary>Full answers</summary>
@@ -258,155 +260,57 @@ class Counter {
 ```
 Q1: Cache access trace
 
-Cache: 2-way, 4 sets, 8-byte blocks.
-Set index bits: log2(4) = 2 bits. Block offset: log2(8) = 3 bits.
-Address bits:  [tag | set[2:1] | offset[2:0]]
-               Bits 4:3 = set index. Bits 2:0 = offset.
+Block = address / 8 rounded down. Set = block mod 4. Tag = block / 4
+rounded down. Addresses 0, 8, 16, and 24 use sets 0, 1, 2, and 3,
+all with tag 0. A line's identity uses its set and tag together.
 
-Address 0  = 0b00 000 → set 0, offset 0. Tag 0.
-Address 8  = 0b01 000 → set 1, offset 0. Tag 0.
-  Wait: 8 in binary = 0b0001000. Bits 4:3 = 01 → set 1. Tag = upper bits = 0.
-Address 16 = 0b0010000. Bits 4:3 = 10 → set 2. Tag 0.
-Address 24 = 0b0011000. Bits 4:3 = 11 → set 3. Tag 0.
+Read address     0   8   16   0   8   24   0
+Set              0   1    2   0   1    3   0
+Result         miss miss miss hit hit miss hit
+Way              0   0    0   0   0    0   0
 
-Let me redo with proper tag. 5-bit address (for this small cache):
-  bits[2:0] = block offset
-  bits[4:3] = set index
-  bits[...] = tag
+Each set has at most one resident line, so the second way stays empty.
+Four line fills read 32 bytes. There are three hits.
 
-For address 0 (000_00_000): set=0, tag=0.
-For address 8 (000_01_000): set=1, tag=0.
-For address 16 (000_10_000): set=2, tag=0.
-For address 24 (000_11_000): set=3, tag=0.
+Q2: Write-back with write-allocate
 
-Access trace (assuming all tags unique for addresses in this problem):
+The write to address 8 hits and marks its line dirty. No bytes cross
+to the next level on that write. Reading 40 maps to set 1 and fills
+its empty second way. Reading 72 maps to the same set and evicts
+address 8, the least recently used line. The two reads fetch 16 bytes
+and the dirty eviction writes eight bytes.
 
-Access 1: Read address 0 → set 0. MISS. Load into way 0. LRU[set0] = {MRU:way0}.
-Access 2: Read address 8 → set 1. MISS. Load into way 0. LRU[set1] = {MRU:way0}.
-Access 3: Read address 16 → set 2. MISS. Load into way 0. LRU[set2] = {MRU:way0}.
-Access 4: Read address 0 → set 0. HIT (way 0). LRU[set0] = {MRU:way0}.
-Access 5: Read address 8 → set 1. HIT (way 0). LRU[set1] = {MRU:way0}.
-Access 6: Read address 24 → set 3. MISS. Load into way 0. LRU[set3] = {MRU:way0}.
-Access 7: Read address 0 → set 0. HIT (way 0). LRU[set0] = {MRU:way0}.
+Q3: Write-through with no write-allocate
 
-Result: 4 misses (accesses 1,2,3,6), 3 hits (accesses 4,5,7).
-Hit rate: 3/7 = 42.9%.
-Note: with only 1 active address per set at a time, way 1 is never used in this trace.
+The write to address 8 hits and sends one byte to the next level.
+Reading 40 and 72 still fetches 16 bytes, but eviction writes no extra
+bytes. A write miss with this policy would bypass the cache. Counts
+are modeled bytes across the cache boundary, not measured DRAM
+transactions or transfer time.
 
-──────────────────────────────────────────────────────
+Q4: False sharing
 
-Q2: Write to address 8 with write-back + write-allocate
+The addresses share the line 0x100–0x13F. With private coherent caches,
+alternating writes can transfer ownership repeatedly. Counts depend on
+the interleaving and the starting cache state. If both start with no
+copy and ownership switches on every write after the first, 2,000
+writes yield 1,999 handoffs. Grouping writes can reduce handoffs.
+Place the counters on distinct cache-line-aligned allocations to
+avoid false sharing between them.
 
-Address 8 is in set 1, way 0 (from the trace above — it was loaded by access 2).
+Q5: Sequential write traffic
 
-Write to address 8:
-  Cache hit (address 8 is in the cache). Write the new value to the cache line.
-  Mark the line DIRTY (dirty bit ← 1).
-  NO immediate write to memory (write-back policy).
+Eight adjacent 8-byte records occupy a 64-byte line, assuming a
+line-aligned start. For write-back with write-allocate, the first store
+to each line misses and the next seven hit while the line remains
+resident. The 125,000 fills read 8,000,000 bytes. If every dirty line
+is eventually written back, writes total another 8,000,000 bytes.
+At the end of the loop, some dirty lines can still be resident.
 
-Memory write-back NOT triggered by the write itself — only on eviction.
-
-Later: address 24 also maps to set 3 (from trace), not set 1. Let's say a new address
-maps to set 1 (say address 32 = set 0... wait, need a set 1 address). Address 40 = 0b101_000
-→ bits 4:3 = 01 → set 1, tag = 1 (different tag). 
-
-When address 40 is accessed and set 1 is full (1 way occupied):
-  Evict way 0 (the only valid line, LRU = only option).
-  dirty bit = 1 → WRITE BACK: copy the dirty cache line to DRAM[0x8..0xF].
-  Load address 40's block into way 0.
-  dirty bit ← 0.
-
-Result: 1 memory write (write-back of dirty line) + 1 memory read (load address 40).
-Two memory accesses for one eviction when dirty.
-
-──────────────────────────────────────────────────────
-
-Q3: Write-through comparison
-
-With write-through:
-  Write to address 8: hit in cache. Write new value to cache AND immediately write to DRAM[8].
-  No dirty bit needed.
-  When address 8's line is evicted: just discard (no write-back needed, memory already current).
-
-Memory bandwidth difference:
-  Write-back: 1 DRAM write (when evicted) per dirty line.
-  Write-through: 1 DRAM write PER WRITE OPERATION (immediately).
-
-If the program writes to address 8 ten times:
-  Write-back: 1 DRAM write total (on eviction).
-  Write-through: 10 DRAM writes (one per write operation) + optional write buffer batching.
-
-For write-heavy workloads: write-back dramatically reduces DRAM write bandwidth.
-For write-rarely, read-often: similar performance (the single write-back on eviction costs once).
-
-──────────────────────────────────────────────────────
-
-Q4: False sharing analysis
-
-counter_a at 0x100, counter_b at 0x108 — both in same 64-byte cache line (0x100-0x13F).
-
-Core 0 increments counter_a (writes to 0x100):
-  If Core 1's cache has the line in state S (Shared) → invalidate Core 1's copy.
-  Core 1 now has INVALID copy of the line.
-
-Core 1 increments counter_b (writes to 0x108):
-  Core 1 must first re-fetch the line (cache miss due to invalidation).
-  Write → invalidate Core 0's copy.
-
-Alternating:
-  Each time Core 0 writes counter_a: invalidates Core 1's line.
-  Each time Core 1 writes counter_b: invalidates Core 0's line.
-
-Worst case: 1000 writes × 2 cores = 2000 cache line invalidations.
-Each invalidation → cache miss → fetch line from L2/L3/DRAM → high latency.
-
-Fix: Pad variables to separate cache lines:
-  struct {
-    long counter_a;
-    long pad[7];   // 7 × 8 bytes = 56 bytes padding
-    long counter_b; // now at 0x140 (0x100 + 64) → different cache line
-  }
-  
-With padding: Core 0 and Core 1 touch different cache lines → zero false-sharing invalidations.
-Performance improvement: 10-100× on multi-core counter benchmarks.
-
-──────────────────────────────────────────────────────
-
-Q5: Sequential scan write — write policy comparison
-
-Workload: 1M sequential writes, no re-reads.
-Each 8-byte record = unique address. Total = 8MB of writes.
-Cache = 8MB L3.
-
-Write-back + write-allocate:
-  Each write → cache miss (first time accessing this address) → write-allocate:
-    Load 64-byte cache line from DRAM → 1 read per cache line.
-    Write the 8 bytes → mark dirty.
-  Eventually cache fills → evictions begin → dirty lines written back → 1 write per cache line.
-  
-  Cache line size = 64 bytes. Records = 8 bytes. 8 records per cache line.
-  Total cache lines touched = 1M / 8 = 125K lines.
-  DRAM reads (write-allocate): 125K × 64 bytes = 8MB.
-  DRAM writes (write-back on eviction): 125K × 64 bytes = 8MB.
-  Total DRAM bandwidth: 16MB (8MB reads + 8MB writes).
-
-Write-through + no-write-allocate:
-  Each write → bypass cache, write directly to DRAM.
-  No cache line loaded.
-  DRAM writes: 1M × 8 bytes = 8MB.
-  DRAM reads: 0 (no write-allocate).
-  Total DRAM bandwidth: 8MB.
-
-Winner: Write-through + no-write-allocate for sequential scan writes.
-  - Half the DRAM bandwidth (8MB vs 16MB).
-  - No wasted cache space (cache not polluted with data that won't be re-read).
-  - No write-back overhead.
-
-Lesson: Write-back + write-allocate assumes temporal reuse. For streaming writes
-(memset, sort output, log writes), no-write-allocate is the correct policy.
-Many CPUs expose non-temporal store instructions (movnt on x86, stlr variations)
-that bypass the cache for exactly this pattern:
-  _mm_stream_si64((long long*)ptr, value);  // x86 non-temporal store
+With write-through and no write-allocate on a cold cache, the stores
+bypass it. In this byte-count model, they write 8,000,000 bytes and
+read none. This predicts traffic volume, not execution time. Real
+memory systems can combine writes or use different transaction sizes.
 ```
 
 </details>

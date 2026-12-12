@@ -54,13 +54,15 @@ flowchart TD
 
 ### B2 — second semester
 
+All five courses meet the programme standard. See the [B2 semester guide](S02/README.md) for the course links.
+
 | ID | Course | Modelled on (ECTS) | Repo material now | Status |
 | --- | --- | --- | --- | --- |
 | B2-SE | Introduction to Software Engineering | TUM IN0006 Einführung in die Softwaretechnik (6) | [CSE205](S02/CSE205_Software_Engineering/README.md): five lessons and labs, two worked sheets, a compatible release project and a final exam | ✅ Meets standard (2026-12-11) |
 | B2-ADS | Algorithms and Data Structures | TUM IN0007 Grundlagen: Algorithmen und Datenstrukturen (6) | [Course page](S02/CSE201_Data_Structures/README.md) (CSE201 and CSE202 merged): 13 lectures, 7 Java labs with graders, 7 sheets, project, exam; builds on `02_Data_Structures`, `03_Algorithms`, `14_Mental_Models`; practice in `05_Problem_Solving`, `04_Patterns_Templates` | ✅ |
 | B2-FPV | Functional Programming and Verification | TUM IN0003 Funktionale Programmierung und Verifikation (5) | [CSE206](S02/CSE206_Functional_Programming_And_Verification/README.md), five checked labs, two worked sheets, a verification project and 120-minute exam | ✅ Meets standard, independently reviewed (2026-12-12) |
 | B2-LA | Linear Algebra | TUM MA0901 Lineare Algebra für Informatik (8) | [CSE103 Linear Algebra](S01/CSE103_Linear_Algebra/README.md), 14 primary chapters, three checked labs, two worked sheets, a checked image reconstruction project, and a 90-minute final exam | ✅ Assessed path complete (2026-12-12) |
-| B2-ARCHLAB | Computer Architecture Lab | TUM IN0005 Grundlagenpraktikum: Rechnerarchitektur (5) | [CSE204 Computer Architecture](S02/CSE204_Computer_Architecture/README.md), 10 chapters; the lab component is missing | 🟨 Chapters exist |
+| B2-ARCHLAB | Computer Architecture Lab | TUM IN0005 Grundlagenpraktikum: Rechnerarchitektur (5) | [CSE204 Computer Architecture](S02/CSE204_Computer_Architecture/README.md), 10 existing chapters, three checked labs, two worked sheets, a checked timing-budget project, and a 90-minute final | ✅ Assessed path complete (2026-12-12) |
 
 ### B3 — third semester
 
@@ -153,7 +155,7 @@ Each track is a professional course to the same standard as a degree course: rea
 ## Build order
 
 1. ~~B3-OS (pilot)~~ — done 2026-11-30.
-2. The rest of the **BSc spine**, wrappers and gaps first (B2-ARCHLAB, B3-AN and B4-SEM), then the 🟨 courses checked and completed against the standard.
+2. The rest of the **BSc spine**, wrappers and gaps first (B3-AN and B4-SEM), then the 🟨 courses checked and completed against the standard.
 3. **M1** common core.
 4. **Specialisations** one at a time: MS-SWTECH, MS-DSYS, MS-DATA, MS-TCS (choosing all four roughly doubles the master's work).
 5. **Industry tracks** once their prerequisite courses are done; TRK-PLATFORM is furthest along.

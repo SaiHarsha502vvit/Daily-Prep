@@ -252,13 +252,13 @@ Example:
 >
 > A CPU accesses memory as follows: 30% of instructions are loads, 10% are stores. You are designing the cache hierarchy.
 >
-> **Q1:** Calculate AMAT for a single-level cache system: L1 hit time = 2 cycles, L1 miss rate = 8%, DRAM penalty = 150 cycles (including L1 hit time for a miss, the penalty is the additional cycles).
+> **Q1:** Calculate AMAT for a single-level cache system: L1 hit time = 2 cycles, L1 miss rate = 8%, additional DRAM penalty = 150 cycles after the L1 lookup.
 >
 > **Q2:** Now add an L2 cache: L2 hit time = 15 cycles, L2 local miss rate = 25% (fraction of L1 misses that also miss L2). Recalculate AMAT. How much did the L2 improve AMAT?
 >
-> **Q3:** Using the AMAT from Q2, compute the overall CPI (using 40% memory instruction rate). The base CPI (assuming perfect memory) is 1.0.
+> **Q3:** Using the AMAT from Q2, compute the overall CPI (using 40% memory instruction rate). The base CPI with all accesses hitting in L1 is 1.0. Assume one data access per memory instruction and no overlap between miss stalls.
 >
-> **Q4:** A programmer observes that their matrix multiplication code is 10× slower than expected. The matrices are 2048×2048 doubles (each double = 8 bytes). The L3 cache is 8MB. Does the working set fit in L3? (Consider that the naive triple-loop touches 3 matrices). What is the fundamental problem?
+> **Q4:** A programmer observes that their matrix multiplication code is 10× slower than expected. The matrices are 2048×2048 doubles (each double = 8 bytes). The L3 cache is 8 MiB. Does the working set fit in L3? (Consider that the naive triple-loop touches 3 matrices). What is the fundamental problem?
 >
 > **Q5 (Stretch):** You have a direct-mapped 16KB cache with 64-byte blocks. An array `int a[4096]` is stored starting at address 0x0000 (each int = 4 bytes, so the array is 16KB). A second array `int b[4096]` starts at 0x4000 (= 16KB). (a) What is the cache set for a[0] and for b[0]? Do they alias? (b) If you access a[i] then b[i] in a loop, what is the cache miss rate? (c) How would you fix this? (d) What associativity would eliminate this conflict miss?
 
@@ -303,7 +303,7 @@ Memory stall per instruction:
 
 CPI_total = CPI_base + memory_stall = 1.0 + 1.68 = 2.68
 
-The cache hierarchy makes the CPU run at 2.68/1.0 = 2.68× slower than if memory were instantaneous.
+Relative to the all-L1-hit baseline, this takes 2.68 times the cycles for the same instructions.
 Without L2 (single-level cache): memory_stall = 0.40 × 0.08 × 150 = 4.8, CPI = 5.8.
 With L2: CPI = 2.68 (2.16× better overall).
 
@@ -311,10 +311,9 @@ With L2: CPI = 2.68 (2.16× better overall).
 
 Q4: Matrix multiplication working set
 
-Matrix size: 2048 × 2048 doubles = 2048 × 2048 × 8 bytes = 32MB per matrix.
-Three matrices (A, B, C): 3 × 32MB = 96MB working set.
-
-L3 cache = 8MB. Working set (96MB) is 12× larger than L3 → does NOT fit.
+Each matrix occupies 32 MiB, so the three matrices total 96 MiB.
+The 8 MiB cache cannot hold them all. A tiled calculation needs only
+part of each matrix at any given time.
 
 The fundamental problem:
 The naive triple-loop (i, j, k) has poor spatial locality for the B matrix.
@@ -323,17 +322,19 @@ The naive triple-loop (i, j, k) has poor spatial locality for the B matrix.
       for k in range(n):
         C[i][j] += A[i][k] * B[k][j]   ← B is accessed column-by-column (stride-n)
 
-When n=2048, each column of B is 2048 × 8 = 16KB apart in memory.
-Successive accesses to B[k][j] are separated by n × 8 = 16KB. Each access evicts a previous cache line.
-Result: every B access is a cache MISS → DRAM access → 150+ cycles per multiply.
+With row-major storage, stepping down a column of B advances by
+2048 × 8 = 16 KiB. A cache line fetched for one element mostly holds
+nearby elements from that same row. The loop does not use them until
+later columns. The actual miss rate depends on configuration and reuse.
 
 The fix: Cache-oblivious blocking (tiling). Access C, A, B in B×B blocks that fit in L1/L2.
   for ii in range(0, n, B): for jj in range(0, n, B): for kk in range(0, n, B):
     for i in range(ii, ii+B): for j in range(jj, jj+B): for k in range(kk, kk+B):
       C[i][j] += A[i][k] * B[k][j]
 
-With B=32: each B×B block = 32×32×8 = 8KB → fits in L1 cache → reused many times.
-Cache miss rate drops from ~100% to near compulsory only → 100× speedup possible.
+With a tile width of 32, each tile occupies 8 KiB and three tiles occupy
+24 KiB. Check available capacity and set conflicts before assuming
+that all three remain resident.
 
 ──────────────────────────────────────────────────────
 

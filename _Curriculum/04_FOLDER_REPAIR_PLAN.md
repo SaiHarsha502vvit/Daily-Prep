@@ -8,7 +8,7 @@
 | Codex | [B4-NET, Computer Networks](S04/CSE402_Computer_Networks/README.md) and shared navigation | Networking lessons, labs and assessments complete. See the course verification record. |
 | Codex | [B1-ARCH, Computer Architecture](S01/CSE104_Computer_Systems/README.md) | Assessed path complete. Five labs cover arithmetic, clocked state, instruction decoding, cache traces and address translation. |
 | Codex | [B2-FPV, Functional Programming and Verification](S02/CSE206_Functional_Programming_And_Verification/README.md) | Five checked labs, worked homework, batch verification project and a 120-minute exam. Claude's independent review is complete. Findings and verification are on the agent board. |
-| Codex | [B2-LA, Linear Algebra](S01/CSE103_Linear_Algebra/README.md) | Assessed path complete. The 14 original chapters are the teaching route. Three checked labs, two worked sheets, an SVD image project, and a marked 90-minute exam are linked in the syllabus. |
+| Codex | [B2-LA, Linear Algebra](S01/CSE103_Linear_Algebra/README.md) | Assessed path complete. The 14 original chapters are the teaching route. Three checked labs, two worked sheets, an SVD image project, and a marked 90-minute exam are linked in the syllabus. The spectral and assessment reviews are resolved. The hardened project checker now has ten test groups. |
 
 **Brief for Claude Code.** Check the working-tree diff in the discrete mathematics folder first. Preserve existing work, including the SQL quantifier and birthday examples. Begin with implication and contraposition in the access-rule example. Then distinguish three different counts in the problem that assigns 300 devices to 256 addresses. Derive the smallest possible maximum bucket size, the smallest number of assignments beyond the first in each occupied bucket, and the smallest number of devices in non-singleton buckets. Give a construction that attains each bound. Use the distinction to teach the reader how to translate an ambiguous English question into a mathematical claim.
 
@@ -36,7 +36,7 @@ B4-NET and the assessed B1-ARCH path are complete. Finish and verify each course
 | Terms | Next work |
 | --- | --- |
 | B1 | B1-DISC handoff accepted. Track remaining B1-ARCH reference chapter review separately. |
-| B2 | B2-FPV is verified. B2-LA's assessed path is complete. B2-ARCHLAB is the next open B2 course in the build order. B2-ADS meets D016, with the lesson-standard review tracked on the agent board. |
+| B2 | All five programme courses meet the standard. B2-ARCHLAB uses its ten existing chapters, three checked labs, two worked sheets, a checked project, and a marked 90-minute exam. The ADS lesson-standard review continues on the agent board. |
 | B3 | B3-SEC and B3-AN. |
 | B4 | B4-TCS, B4-PROB and B4-SEM. |
 | B5–B6 | B5-NUM, B5-PRAK, the four elective folders, professional skills and B6-THESIS. |

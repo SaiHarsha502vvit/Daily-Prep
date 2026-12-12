@@ -14,7 +14,7 @@ IPC (instructions per cycle) = 1
 Throughput = 1.11 × 10⁹ instructions/second
 ```
 
-Modern CPUs run at 3-5 GHz and complete 3-4 instructions per cycle (superscalar). The gap is roughly 10-20×. Where does the speedup come from?
+A single-issue pipeline can complete one instruction each cycle after it fills. A superscalar processor can complete more than one per cycle when the workload permits. Keep clock frequency and instructions per cycle separate when comparing designs.
 
 The answer is in your laundry room.
 
@@ -47,7 +47,7 @@ You have 4 loads of laundry. Each load takes:
 
 **The pipeline sustains one completion per stage-time (40 min here) in steady state.**
 
-For instructions: instead of one per 900ps, pipelining sustains one per 200ps (the delay of one stage), giving ~5× speedup.
+For instructions: instead of one per 900ps, pipelining sustains one per 200ps (the delay of one stage), giving 4.5× steady-state speedup for these clock periods.
 
 ---
 
@@ -112,7 +112,7 @@ After the pipeline fills, the throughput is **one instruction completed per cloc
 
 **Latency:** Time for one instruction to complete = 5 stages × 200ps = 1000ps. (Slightly SLOWER than single-cycle 900ps — pipelining adds pipeline register overhead.)
 
-**Throughput:** Number of instructions completed per second = 1 per 200ps = 5 GHz (in theory).
+**Throughput.** With one completion per 200 ps cycle, the ideal throughput is 5 billion instructions per second. The clock frequency is 5 GHz.
 
 **Speedup ratio (ideal pipeline):** throughput speedup ≈ number of stages = 5×.
 
@@ -142,7 +142,7 @@ Each stage must complete within one clock cycle. The clock cycle is determined b
 **Critical stage: MEM at 250ps.** Clock cycle = 250ps + pipeline register overhead (~10ps) ≈ 260ps.
 
 ```
-Throughput = 1/260ps ≈ 3.85 GHz
+Clock frequency = 1/260 ps ≈ 3.85 GHz. At one completion per cycle, throughput is about 3.85 GIPS.
 Speedup over single-cycle: 900/260 ≈ 3.46×
 ```
 
@@ -210,7 +210,7 @@ Common breakdown:
   Cache miss: many cycles (Chapter 06)
 ```
 
-**Real CPUs:** Intel Core i9 achieves CPI ≈ 0.25 (IPC ≈ 4) by executing 4+ instructions per cycle (superscalar out-of-order). CPI < 1 is possible with superscalar — we cover this in Chapter 05.
+A superscalar core can have CPI below one when it retires more than one instruction per cycle on average. The measured CPI depends on the workload, dependencies, and memory behavior.
 
 ---
 
@@ -236,9 +236,9 @@ Think of an assembly line: the chassis is being painted while the engine is bein
 >
 > **Q3:** The single-cycle version of this CPU has a clock cycle of 200+180+220+240+120 = 960ps. What is the speedup from pipelining? Is it exactly 5×? Why not?
 >
-> **Q4:** A program has the following instruction mix: 30% lw, 10% sw, 40% arithmetic, 15% branch, 5% other. Due to load-use hazards, 40% of lw instructions are followed by an instruction that uses the loaded value, causing a 1-cycle stall. What is the effective CPI (including stalls)?
+> **Q4:** A program has the following instruction mix: 30% lw, 10% sw, 40% arithmetic, 15% branch, 5% other. Due to load-use hazards, 40% of lw instructions are followed by an instruction that uses the loaded value, causing a 1-cycle stall. What is the steady-state CPI? For the 1,000 instructions in Q2, what is the CPI including pipeline fill if there are exactly 120 stalls?
 >
-> **Q5 (Stretch):** A 10-stage pipeline (stages split for higher frequency) has each stage taking 110ps + 10ps register overhead = 120ps per stage. The single-cycle version took 960ps. (a) What is the maximum theoretical speedup? (b) Why might the actual speedup be less? (c) If the branch misprediction penalty increases from 1 cycle to 4 cycles, and 15% of instructions are branches with a 20% misprediction rate, what is the new CPI contribution from branches alone? Compare to the 5-stage pipeline.
+> **Q5 (Stretch):** A 10-stage design has a slowest stage of 110 ps and a register overhead of 10 ps, so its clock period is 120 ps. The single-cycle version took 960ps. (a) What is the maximum theoretical speedup? (b) Why might the actual speedup be less? (c) If the branch misprediction penalty increases from 1 cycle to 4 cycles, and 15% of instructions are branches with a 20% misprediction rate, what is the new CPI contribution from branches alone? Compare to the 5-stage pipeline.
 
 <details>
 <summary>Full answers</summary>
@@ -278,9 +278,9 @@ NOT exactly 5× because:
 2. Pipeline fill time: the first 4 cycles don't complete any instruction (pipeline filling).
    For small n, this overhead matters. For n=1000, it's negligible (4/1004 = 0.4%).
 
-Lesson: Pipeline speedup = (single_cycle_time) / (bottleneck_stage_time + reg_overhead).
-For balanced stages: speedup approaches k = 5.
-For imbalanced stages: the bottleneck stage limits speedup.
+For a long hazard-free run with one completion per cycle, speedup approaches
+960/250 = 3.84. A finite run still pays for fill. Balanced stages approach
+the stage count only as register overhead becomes negligible.
 
 ──────────────────────────────────────────────────────
 
@@ -291,23 +291,20 @@ Load-use stall: 40% of lw instructions (30% of all) are followed by a dependent 
 Stall cycles = fraction_of_instructions × stall_cycles_per_occurrence
 = 0.30 × 0.40 × 1 = 0.12 stall cycles per instruction.
 
-CPI_actual = 1 + 0.12 = 1.12.
+Steady-state CPI = 1 + 0.12 = 1.12. Steady-state throughput is 4.0/1.12 ≈ 3.57 GIPS.
+This is about 10.7% less throughput than 4.0 GIPS. The execution time per
+instruction is 12% higher.
 
-Throughput drops to: (1/1.12) × 4.0 GHz = 3.57 GIPS (compared to ideal 4.0 GIPS).
-Performance penalty from load-use hazards: (1.12 - 1.0)/1.12 = 10.7% slowdown.
+For 1,000 instructions with exactly 120 stalls, total cycles = 1004 + 120 = 1124.
+The finite-run CPI is therefore 1.124.
 
 ──────────────────────────────────────────────────────
 
 Q5: 10-stage pipeline analysis
 
-(a) Maximum theoretical speedup:
-Single-cycle: 960ps. 10-stage clock: 120ps each (including overhead).
-Speedup = 960/120 = 8× (not 10× — pipeline overhead of 10ps per stage reduces the clock
-from 96ps ideal to 120ps, so we lose some speedup).
-
-Actually: theoretical speedup from k stages = single_cycle / (single_cycle/k + reg_overhead)
-= 960 / (96 + 10) = 960/106 ≈ 9.06× (closer to 10× with this formula; depends on overhead).
-With 120ps clock: 960/120 = 8× exactly.
+(a) The 120 ps period gives a clock of 1000/120 ≈ 8.33 GHz. With one
+completion per cycle and no hazards, the long-run speedup over the 960 ps
+single-cycle design is 960/120 = 8.
 
 (b) Actual speedup is less because:
   - Hazard penalties increase with more stages:
@@ -330,11 +327,11 @@ This partially erodes the clock-speed advantage of the deeper pipeline.
 
 Total CPI comparison (branch hazards only):
   5-stage:  CPI = 1 + 0.03 = 1.03, throughput ≈ 3.88 GIPS (at 4.0 GHz)
-  10-stage: CPI = 1 + 0.12 = 1.12, throughput ≈ 7.14 GIPS (at 8.0 GHz)
+  10-stage: CPI = 1 + 0.12 = 1.12, throughput ≈ 7.44 GIPS (at 8.33 GHz)
 
-Net speedup with branch hazards: 7.14/3.88 = 1.84× (not 2× theoretical from clock).
-Deeper pipelines win IF branch prediction is accurate. This is why Pentium 4's
-20-stage NetBurst pipeline underperformed despite its 3.8 GHz clock.
+The deeper design is about 1.92 times faster with these branch costs.
+The ratio follows from throughput = clock frequency / CPI. Different
+penalties or workloads can change which design is faster.
 ```
 
 </details>

@@ -109,7 +109,7 @@ At most three agents work in parallel, each on separate files; the coordinator v
 | B2-ADS | CSE201 (CSE202 merged) | 13 lectures, 7 Java labs with graders and mutants, 7 sheets, project, exam | ✅ 2026-12-10 |
 | B2-FPV | CSE206 | Five lessons and checked labs, two worked sheets, booking batch project and exam | ✅ Reviewed 2026-12-12 |
 | B2-LA | CSE103 | 14 existing chapters, three checked labs, two worked sheets, a graded SVD image project, and a 90-minute exam with marking criteria. Duplicate guided pages are archived. | ✅ Assessed path complete 2026-12-12 |
-| B2-ARCHLAB | CSE204 | 10 chapters, no lab component | 🟨 |
+| B2-ARCHLAB | CSE204 | Ten existing chapters, three checked labs, two worked sheets, a checked architecture timing-budget project, and a 90-minute final with marking criteria. | ✅ 2026-12-12 |
 | B3-DB | CSE302 | 14 lectures, eight checked labs, six homework sheets, a ticket-office project and a final exam | ✅ 2026-12-11 |
 | B3-OS | CSE401 | 12 lectures, 7 labs with graders, 6 sheets, project, exam | ✅ 2026-11-30 |
 | B3-SEC | CSE403 | 13 chapters (crypto-heavy) | 🟨 |

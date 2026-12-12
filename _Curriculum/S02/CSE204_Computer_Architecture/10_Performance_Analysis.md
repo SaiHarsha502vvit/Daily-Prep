@@ -293,11 +293,11 @@ From this:
 
 > ### Full Performance Analysis
 >
-> A server CPU has: 3.5 GHz clock, 4-wide superscalar (CPI_base = 0.25 = 4 IPC ideal), L1 cache (3 cycles, 5% miss rate), L2 cache (15 cycles, 20% of L1 misses), L3 cache (45 cycles, 40% of L2 misses), DRAM (180 cycles).
+> A server CPU has: 3.5 GHz clock, 4-wide superscalar (CPI_base = 0.25 = 4 IPC ideal), L1 cache (3 cycles, 5% miss rate), L2 cache (15 cycles, 20% of L1 misses), L3 cache (45 cycles, 40% of L2 misses), DRAM (180 cycles). Pay each lookup cost visited, with DRAM as an additional penalty. Assume one data access per memory instruction, no overlap between stalls, and an all-L1-hit base CPI.
 >
 > **Q1:** Calculate the memory stall CPI contribution for a program with 35% memory operations. What is the total CPI (base + memory stalls)?
 >
-> **Q2:** A new L2 cache halves the L2 hit time to 7 cycles and reduces the L2 miss rate to 15%. Recalculate CPI and the speedup achieved.
+> **Q2:** A new L2 cache reduces its lookup time to 7 cycles and reduces the L2 miss rate to 15%. Recalculate CPI and the speedup achieved.
 >
 > **Q3:** Amdahl's Law: 75% of the program's execution time can be sped up 8× by an optimization (vectorization + cache improvement). The remaining 25% is serial I/O. What is the overall speedup? What is the maximum possible speedup (infinite improvement to the 75%)?
 >
@@ -307,7 +307,7 @@ From this:
 > - CPU: 3.5 GHz, CPI = 1.4, IC = 10 billion instructions for a workload
 > - GPU: 1.8 GHz, CPI = 0.25 (4 IPC), IC = 50 billion micro-operations (more operations but massively parallel)
 >
-> Calculate total execution time for each. Then apply Amdahl's Law: if 80% of the workload can run on the GPU (with GPU's execution time for that fraction) but 20% must run on the CPU, and GPU processing is 10× faster than CPU for the parallelizable part — what is the total system speedup from using GPU for the 80%?
+> Calculate total execution time for each. In a separate offload scenario, 80% of the CPU baseline runtime is accelerated 10×. Find the overall speedup assuming transfer overhead is zero.
 
 <details>
 <summary>Full answers</summary>
@@ -315,50 +315,19 @@ From this:
 ```
 Q1: Memory stall CPI
 
-L3 miss penalty (goes to DRAM):
-  L1 miss → L2 → L3 → DRAM
-  L2 miss fraction: 20% of L1 misses.
-  L3 miss fraction: 40% of L2 misses = 0.40 × 0.20 = 8% of L1 misses → DRAM.
-  
-  Average miss penalty per L1 miss:
-  = 15 cycles (L2 hit prob 80%) + 0.20 × [45 cycles (L3 hit prob 60%) + 0.40 × 180]
-  = 0.80 × 15 + 0.20 × [0.60 × 45 + 0.40 × 180]
-  = 12 + 0.20 × [27 + 72]
-  = 12 + 0.20 × 99
-  = 12 + 19.8
-  = 31.8 cycles per L1 miss
+On an L1 miss, the L2 lookup costs 15 cycles. An L2 miss adds
+the L3 lookup and possibly DRAM. The expected extra cost is
+15 + 0.20 × (45 + 0.40 × 180) = 38.4 cycles before any overlap.
+The memory CPI addition is 0.35 × 0.05 × 38.4 = 0.672.
+Total CPI is 0.25 + 0.672 = 0.922.
 
-memory_stall_CPI = frac_mem × L1_miss_rate × avg_miss_penalty
-                 = 0.35 × 0.05 × 31.8
-                 = 0.557
+Q2: Faster L2
 
-Total CPI = CPI_base + memory_stall = 0.25 + 0.557 = 0.807.
+The extra cost becomes 7 + 0.15 × (45 + 0.40 × 180) = 24.55 cycles.
+Memory adds 0.35 × 0.05 × 24.55 = 0.429625 to CPI.
+The new CPI is 0.679625. Instruction count and clock are fixed, so
+the speedup is 0.922/0.679625 ≈ 1.36.
 
-Performance = 3.5 GHz / 0.807 CPI = 4.34 GIPS
-(compared to ideal 3.5 / 0.25 = 14 GIPS — memory stalls cost 68% of peak!)
-
-──────────────────────────────────────────────────────
-
-Q2: New L2 cache (7 cycles, 15% miss rate)
-
-New average miss penalty per L1 miss:
-= 0.85 × 7 + 0.15 × [0.60 × 45 + 0.40 × 180]
-= 5.95 + 0.15 × [27 + 72]
-= 5.95 + 0.15 × 99
-= 5.95 + 14.85
-= 20.8 cycles
-
-New memory_stall_CPI = 0.35 × 0.05 × 20.8 = 0.364
-
-New total CPI = 0.25 + 0.364 = 0.614
-
-Speedup = Old_CPI / New_CPI = 0.807 / 0.614 = 1.31×
-
-The new L2 cache provides a 31% speedup by:
-  - Reducing per-miss penalty from 31.8 to 20.8 cycles (35% reduction per miss)
-  - Reducing L2 miss rate from 20% to 15%
-
-──────────────────────────────────────────────────────
 
 Q3: Amdahl's Law
 
@@ -392,24 +361,12 @@ Our program: I = 4 FLOPS/byte < 12.5 FLOPS/byte → MEMORY BOUND.
 
 Attainable performance = min(P, I × B) = min(500, 4 × 40) = min(500, 160) = 160 GFLOPS.
 
-We achieve only 160/500 = 32% of peak FLOPS — limited by memory bandwidth.
+The roofline bounds performance by 160 GFLOP/s, or 32% of peak.
+Doubling memory bandwidth to 80 GB/s raises the bound to 320 GFLOP/s
+and moves the ridge to 6.25 operations per byte. The work still sits
+below that ridge. Reusing data through tiling can increase the number
+of operations per byte fetched from DRAM.
 
-To become compute-bound: need I > 12.5 FLOPS/byte.
-Options:
-  1. Use SIMD to do more work per byte loaded (e.g., 16 FLOPS per 8 bytes loaded = 2 FLOPS/byte — wait, this doesn't help if it's the same data)
-  
-  Actually: to increase operational intensity, you must either:
-  a. Do more computation per byte (e.g., run more loop iterations over cached data before accessing new data)
-  b. Access less data (cache-tiling: compute over a small tile many times before moving on)
-  
-  Matrix tiling at 12.5 FLOPS/byte would make it just compute-bound.
-  Standard matrix multiply (large n) already achieves I ≈ n/2 FLOPS/byte — for large n, this is compute-bound.
-  
-For our workload (4 FLOPS/byte), doubling memory bandwidth to 80 GB/s would give:
-  Attainable = 4 × 80 = 320 GFLOPS (2× speedup)
-  Still memory bound (ridge is now at 500/80 = 6.25 FLOPS/byte — and 4 < 6.25).
-
-──────────────────────────────────────────────────────
 
 Q5: CPU vs GPU + Amdahl for GPU offload
 
@@ -423,20 +380,15 @@ GPU execution time:
            = 50 × 10^9 × 0.25 / (1.8 × 10^9)
            = 12.5 / 1.8 = 6.94 seconds.
 
-Wait — the GPU is SLOWER despite being "massively parallel"? Yes, for this workload:
-  More micro-operations + lower clock rate → 6.94s vs CPU's 4.0s.
-  The GPU's IPC advantage (4 vs 0.71 on CPU) is offset by 5× more instructions.
-  This shows GPU is only better when the PARALLELISM reduces IC dramatically.
-  (Real GPU workloads are structured so that GPU IC × CPI / GHz < CPU IC × CPI / GHz.)
+The modeled GPU execution time is longer for the full workload. The
+operation counts and CPI estimates apply to their respective execution
+models.
 
-Amdahl with GPU offload (using the given "10× faster for 80% of work"):
+The independent offload scenario speeds up 80% of the CPU baseline
+runtime by ten. Ignoring transfer overhead, the accelerated part takes
+0.80 × 4.0/10 = 0.32 s and the rest takes 0.20 × 4.0 = 0.80 s.
+The combined time is 1.12 s, so the speedup is 4.0/1.12 ≈ 3.57.
 
-If the serial CPU time is T_serial = 4.0 seconds:
-  80% portion (GPU, 10× faster): time = 0.80 × 4.0 / 10 = 0.32 seconds on GPU.
-  20% portion (CPU serial): time = 0.20 × 4.0 = 0.80 seconds on CPU.
-  Total: 0.32 + 0.80 = 1.12 seconds.
-
-Speedup = 4.0 / 1.12 = 3.57×.
 
 Amdahl formula check:
   f = 0.80, k = 10.

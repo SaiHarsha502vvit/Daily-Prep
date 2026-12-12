@@ -242,139 +242,64 @@ NVMe wins for: databases, OS, anything with random access.
 
 > ### I/O Bandwidth and Interrupt Analysis
 >
-> A server has: 3.0 GHz CPU, PCIe 3.0 ×4 NVMe SSD (3.5 GB/s), DMA controller, 1Gbps network card.
+> Assume one 3 GHz core, payload transfer bandwidth of 3.5 GB/s (decimal), and a 1 Gbit/s packet stream. The following calculations use explicit service costs and omit protocol overhead.
 >
-> **Q1:** Without DMA, the CPU copies 1MB of data from the SSD to memory. Each word is 8 bytes. How many load-from-device-register operations does the CPU perform? At 3 GHz with 1 cycle per load, how long does the transfer take? What fraction of CPU time does this occupy per second if you do 100 such transfers?
+> **Q1:** A programmed copy moves 1 MiB in eight-byte words, with one device read and one memory store per word. Assume each costs one CPU cycle. Compute the read count, CPU time per copy, and share of one core at 100 copies per second.
 >
-> **Q2:** With DMA transferring the same 1MB at SSD bandwidth (3.5 GB/s): how long does the transfer take? What does the CPU do during this time? How many interrupts does the CPU receive?
+> **Q2:** With DMA transferring the same 1 MiB at 3.5 GB/s and configured for one interrupt per copy, compute the payload transfer time. Explain what work the CPU can do while the transfer runs.
 >
-> **Q3:** A 1 Gbps network card receives packets of 1500 bytes (MTU). At maximum throughput, how many packets per second arrive? If each packet generates one interrupt with 1000-cycle overhead at 3 GHz, what fraction of CPU time is consumed by interrupt handling?
+> **Q3:** A 1 Gbps network card carries packets with 1,500 payload bytes. Ignoring headers and line overhead, how many packets per second arrive? If each packet generates one interrupt with 1000-cycle overhead at 3 GHz, what fraction of CPU time is consumed by interrupt handling?
 >
 > **Q4:** To address Q3's overhead, the driver switches to interrupt coalescing: batch 8 packets per interrupt. How does this change interrupt frequency and CPU overhead? What is the trade-off?
 >
-> **Q5 (Stretch):** A database performs 500,000 random 4KB reads per second from an NVMe SSD (50μs latency per I/O). (a) What is the maximum possible IOPS (given latency and parallelism — the SSD has 8 independent queues each serving requests in parallel)? (b) If interrupt overhead is 600 cycles per I/O completion and the CPU runs at 3 GHz, what fraction of CPU time goes to interrupt handling? (c) At what IOPS threshold does switching from interrupt to polling completion queue become beneficial?
+> **Q5 (Stretch):** A database targets 500,000 reads/s at a fixed 50 μs per request. The model allows eight outstanding requests. (a) Find the throughput bound and the outstanding count needed for the target. (b) At the bound, compute the core share for 600 interrupt cycles per completion. (c) Compare interrupt cost with polling that uses 30 million cycles/s. At what completion rate do the costs match?
 
 <details>
 <summary>Full answers</summary>
 
 ```
-Q1: CPU copy without DMA
+Q1: Programmed copy
 
-Transfer size: 1MB = 1,048,576 bytes.
-Word size: 8 bytes → 1,048,576 / 8 = 131,072 words = 131,072 device register reads.
-Plus 131,072 memory writes = 262,144 total CPU operations.
+1 MiB contains 1,048,576 bytes, or 131,072 eight-byte words. With one
+device read and one memory store per word, the copying code uses
+262,144 cycles. At 3 GHz that is about 87.38 microseconds of CPU time.
+At 100 transfers per second it uses about 0.874% of one core.
+Device wait time and loop overhead are outside this estimate.
 
-At 3 GHz, 1 cycle per operation:
-Time = 262,144 cycles / (3 × 10^9 cycles/s) = 87.4 μs per 1MB transfer.
+Q2: DMA
 
-Note: SSD bandwidth is 3.5 GB/s. Time to transfer 1MB via DMA: 1MB / 3.5GB = 286 μs.
-CPU copy is FASTER than SSD bandwidth in this case — the bottleneck is SSD, not CPU copy time.
-But at 3.5 GB/s, the CPU would need:
-  3.5 GB/s / 8 bytes = 437.5M reads/second = 437.5M cycles/second = 14.6% of a 3 GHz CPU!
+At 3.5 × 10^9 bytes/s the payload transfer takes about 299.59
+microseconds. The CPU can run other work during the transfer, subject
+to contention for shared resources. The stated model generates one
+completion interrupt and still requires setup and completion handling.
 
-100 transfers per second × 87.4 μs = 8.74 ms/s = 0.874% of CPU time.
-(At 100% SSD throughput this would be much higher.)
+Q3: Interrupt overhead
 
-──────────────────────────────────────────────────────
+With 1,500 payload bytes per packet and headers ignored, the model
+delivers 10^9/(1,500 × 8) ≈ 83,333 packets/s. At 1,000 cycles per
+interrupt, this is about 83.33 million cycles/s or 2.78% of one 3 GHz core.
 
-Q2: DMA transfer
+Q4: Batching
 
-DMA transfer at 3.5 GB/s:
-Time = 1MB / 3.5 GB/s = 1,048,576 / (3.5 × 10^9) ≈ 299 μs (≈ 300 μs).
+Eight packets per interrupt gives about 10,417 interrupts/s and 0.347%
+of the core. Under evenly spaced arrivals the first packet waits for
+seven more packets. The packet interval is 12 microseconds, so the
+extra batch wait is 84 microseconds. With irregular arrivals, a timeout
+policy determines how long a partially filled batch can wait.
 
-During the transfer:
-  CPU is completely free to execute other code.
-  DMA controller moves data from SSD → PCIe → memory controller → DRAM.
-  No CPU cycles consumed during the transfer itself.
+Q5: Outstanding requests and polling
 
-Interrupts received: 1 interrupt (DMA completion interrupt when 1MB is transferred).
-ISR overhead: ~600 cycles (about 0.2 μs at 3 GHz).
+At most eight requests are outstanding. With 50 microseconds of
+service per request and perfect overlap across the eight slots, the
+throughput bound is 8/(50 × 10^-6) = 160,000 completions/s. A target of
+500,000/s would require 25 outstanding requests on average at that
+latency. Having eight queues alone does not set the outstanding count.
 
-CPU cost per 1MB transfer: 600 cycles (ISR) + overhead for DMA setup (~100 cycles) = ~700 cycles.
-Compare to CPU copy: 262,144 cycles — DMA is 374× more CPU-efficient per transfer!
-
-──────────────────────────────────────────────────────
-
-Q3: Network interrupt overhead
-
-1 Gbps = 10^9 bits/second.
-Packet size: 1500 bytes = 12,000 bits.
-Packets per second = 10^9 / 12,000 = 83,333 packets/second.
-
-Interrupt overhead per packet: 1000 cycles.
-Total interrupt cycles/second: 83,333 × 1,000 = 83.3M cycles/second.
-At 3 GHz: 83.3M / 3,000M = 2.78% of CPU time.
-
-This seems manageable, but this assumes only 1 Gbps. With 10 Gbps or 25 Gbps:
-  10 Gbps: 833,333 packets/s → 27.8% CPU time on interrupts alone!
-  25 Gbps: 2,083,333 packets/s → 69.4% CPU time — effectively impossible!
-
-This is why 10+ Gbps networking requires interrupt coalescing and DPDK (polling-based).
-
-──────────────────────────────────────────────────────
-
-Q4: Interrupt coalescing (8 packets per interrupt)
-
-New interrupt rate: 83,333 / 8 = 10,416 interrupts/second.
-Total interrupt cycles: 10,416 × 1,000 = 10.4M cycles/second.
-CPU overhead: 10.4M / 3,000M = 0.35% — 8× reduction!
-
-Trade-off:
-  Pros: 8× less CPU overhead → CPU available for application code.
-  Cons: Latency increases. The first packet in a batch waits for 7 more to arrive
-        before an interrupt fires. At 83,333 packets/s: batch fills in ~96 μs.
-        First packet in a batch experiences up to 96 μs extra latency!
-
-For throughput-sensitive applications (bulk file transfer): coalescing is great.
-For latency-sensitive applications (trading systems, real-time gaming): coalescing
-is catastrophic (96 μs added latency is unacceptable — target latency might be 10 μs).
-
-Modern NICs allow configuring coalescing parameters or per-flow settings.
-
-──────────────────────────────────────────────────────
-
-Q5: NVMe IOPS and interrupt threshold
-
-(a) Maximum IOPS with 8 independent queues at 50μs latency:
-
-Each queue can serve: 1 I/O per 50μs = 20,000 I/Os per second per queue.
-8 queues: 8 × 20,000 = 160,000 IOPS maximum from latency alone.
-(In practice, NVMe SSDs are advertised at 500K-1M IOPS — this comes from much lower
-latency for cached/warm operations, not the 50μs cold latency we assumed.)
-
-With 500,000 desired IOPS: 500,000 / 8 queues = 62,500 I/Os/queue/second.
-Required latency: 1/62,500 = 16μs per I/O. Faster than our 50μs assumption.
-At 50μs: maximum with 8 queues = 160,000 IOPS (can't reach 500K with this assumption).
-Let's proceed with 160,000 IOPS as the realistic maximum.
-
-(b) Interrupt overhead at 160,000 IOPS:
-Interrupts per second: 160,000.
-Cycles per second: 160,000 × 600 = 96M cycles/second.
-CPU fraction: 96M / 3,000M = 3.2%.
-
-At 500,000 IOPS (if achievable): 500,000 × 600 / 3,000M = 10% CPU time.
-At 1,000,000 IOPS: 1M × 600 / 3B = 20% CPU time — significant!
-
-(c) Threshold where polling beats interrupts:
-
-Polling cost: continuously reading the completion queue ring buffer.
-  At 1 completion/cycle (optimistic), CPU reads ~1 cache line per completion check.
-  At 1B checks/second: each check = ~1 cycle.
-
-If there are always completions available (high IOPS): polling is ~1 cycle per completion.
-Interrupt: 600 cycles per completion.
-Polling wins when: IOPS × 1 cycle/completion < IOPS × 600 cycles = always for high IOPS!
-
-But when IOPS is LOW:
-  Polling at 100 IOPS: CPU does 3B checks/second for 100 completions = 30M wasted cycles/completion.
-  Interrupts at 100 IOPS: 100 × 600 = 60K cycles/second = 0.002% CPU time.
-
-Threshold: polling is better when IOPS is high enough that poll cycles per completion are lower.
-Rough threshold: if completion rate > 1M/s (CPU spends every cycle checking), polling efficient.
-At < 100K IOPS: interrupts are less wasteful.
-
-Practical threshold: Linux NVMe driver switches to polling (io_uring with SQPOLL) when
-queue depth > 64 outstanding I/Os, indicating high load. Below that, interrupts used.
+At the modeled bound, 160,000 × 600 = 96 million interrupt cycles per
+second, or 3.2% of one 3 GHz core. Polling costs the stated 30 million
+cycles per second. Ignoring common completion work, costs cross at
+30,000,000/600 = 50,000 completions/s. Real choices also depend on wait
+latency, batching, and load fluctuations.
 ```
 
 </details>

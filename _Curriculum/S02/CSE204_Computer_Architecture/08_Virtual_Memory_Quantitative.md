@@ -45,7 +45,7 @@ Total to map 1 page: 4 page table entries (one per level) = 32 bytes overhead.
 
 ## The TLB: Cache for Address Translations
 
-Translating a VA through 4 levels requires 4 memory accesses (one per table level) — before the actual memory access. Every load/store would take 5× as long without a TLB!
+In a model with four uncached page-table levels, a walk reads four entries before the data access. Translation caches and page-walk caches can reduce that work. The ratio of memory accesses alone does not determine elapsed time.
 
 **TLB (Translation Lookaside Buffer):** A small, fully-associative cache of recent VPN → PFN translations.
 
@@ -83,7 +83,7 @@ AMAT = max(TLB_time, cache_index_time)
        + Cache_miss_rate × DRAM_penalty
 ```
 
-**For most architectures:** TLB lookup and cache set index lookup happen in parallel (since the cache index bits are within the page offset and don't require translation):
+When all index bits lie within the unchanged page offset, a virtually indexed, physically tagged cache can start the index lookup in parallel with translation.
 
 ```
 VA[11:6] = cache set index (bottom bits are the same in VA and PA for page-indexed caches)
@@ -183,19 +183,17 @@ Coverage comparison (64-entry TLB):
 
 ## Page Faults and Their Cost
 
-**Page fault:** The PTE's valid bit is 0 — the page is not in physical memory (it's been swapped to disk, or was never loaded).
+**Page fault.** Translation or an access-permission check traps to the operating system. A legal nonpresent page can be backed by a file or swap, or may need a fresh zero-filled frame. An illegal access can fail without being retried.
 
 ```
-OS page fault handler:
-1. Trap to kernel (very expensive: mode switch, save registers)
-2. Find the page on disk (or in mmap'd file)
-3. Allocate a physical frame
-4. Read the page from disk → physical frame  ← disk I/O: 1-10ms!
-5. Update PTE: valid = 1, PFN = new frame
-6. Resume the faulting instruction
+One possible handler for a legal page backed by storage:
+1. Trap to the kernel and check the mapping and permissions.
+2. Obtain a physical frame and read the page into it.
+3. Update the page table and perform any required translation invalidation.
+4. Resume the faulting instruction.
 ```
 
-**Page fault cost: 1-10 milliseconds** = 3-30 million CPU cycles at 3 GHz.
+A fault that needs storage I/O can take much longer than a fault served entirely in memory. The comparison below uses illustrative timings.
 
 **Compare to everything else:**
 ```
@@ -206,9 +204,9 @@ L1 cache miss + DRAM:  150 cycles  (50 ns)
 Page fault:  5,000,000 cycles  (1.7 ms)
 ```
 
-**Page fault is 30,000× slower than a DRAM access.** Minimizing page faults is critical for performance in memory-constrained systems.
+In this illustration the storage-backed fault takes roughly 33,000 times as long as the 150-cycle data access.
 
-**Swap thrashing:** When the working set doesn't fit in physical memory and the OS pages constantly (every access faults, the OS brings in page X which evicts page Y which is immediately needed again). The system becomes ~1000× slower — effectively locked up. This is why modern systems prefer killing processes (OOM killer) over allowing thrashing.
+**Swap thrashing** occurs when demand repeatedly evicts pages shortly before they are needed again, so paging occupies much of the workload's time. Working-set size and locality determine whether this happens.
 
 ---
 
@@ -234,25 +232,27 @@ TLB lookup: match (VPN AND ASID) → coexistence of multiple processes' translat
 
 **ASID is used in:** ARM (called ASID), RISC-V (ASID field in satp register), x86 (called PCID since Sandy Bridge 2011).
 
-With ASID: context switch TLB cost ≈ 0 (just change the ASID register). Without ASID: cost = 64 TLB misses × miss_penalty = 64 × 40 cycles = 2,560 cycles per context switch.
+ASID tags let translations survive switches if the entries remain resident. In a model that flushes on each switch and then accesses 64 distinct pages with a 40-cycle refill penalty, the refill costs 2,560 cycles.
 
 ---
+
+Use [Lab 3](labs/LAB3_Trace_TLB_Refills.md) to check the cold scan, repeated scan, and address-space switches.
 
 ## Section Challenge
 
 > ### TLB and Virtual Memory Performance Analysis
 >
-> A system has: 4KB pages, 64-entry L1 DTLB (1 cycle, fully associative), 512-entry L2 TLB (4 cycles), 4-level page walk (20 cycles when page tables are in L3), L1 cache (2 cycles, 4% miss rate), DRAM (120 cycles).
+> A system has: 4 KiB pages, a 64-entry fully associative L1 DTLB (1 cycle), a 512-entry L2 TLB (4 additional cycles), a page walk (20 additional cycles when needed), and an L1 data cache (2 cycles, 4% miss rate with 120 additional DRAM cycles). The timing model serializes these steps and excludes page faults.
 >
 > **Q1:** Calculate the effective AMAT assuming: L1 TLB miss rate = 2%, L2 TLB miss rate = 15% (of L1 misses).
 >
-> **Q2:** A process accesses 256 distinct pages sequentially, then repeats the sequence 100 times. With a 64-entry TLB (LRU), how many TLB misses occur total? What fraction of all accesses are TLB misses? (Assume 1 memory access per page per access round.)
+> **Q2:** A process accesses 256 distinct resident pages in order, for 100 passes total. With a cold, fully associative 64-entry LRU TLB, how many misses occur?
 >
-> **Q3:** The system switches to using 2MB huge pages. The L1 TLB still has 64 entries. How much virtual address space does the TLB now cover? If the process's working set is 200MB, does it fit in the TLB? Recalculate TLB miss rate roughly for this case.
+> **Q3:** Use 2 MiB pages and 64 TLB entries. Find the reach for a contiguous, aligned 200 MiB working set. Compare the miss rate for a cyclic scan with the steady-state rate for independent uniform page accesses.
 >
-> **Q4:** A database with 32GB working set runs on a machine with 16GB RAM. Describe what happens when the working set exceeds RAM. What is the approximate page fault rate if the database accesses 1 million random pages per second and the working set is 50% larger than physical memory? What is the performance impact?
+> **Q4:** A database has a 32 GiB working set and half of its pages are resident. Under independent uniform references and an offered rate of one million accesses per second, estimate the requested fault rate. If backing-store fetches take 1 ms and accesses are serialized, estimate the sustainable access rate ignoring hit time.
 >
-> **Q5 (Stretch):** A system WITHOUT ASID flushes the TLB on every context switch. It context-switches 10,000 times per second (a busy server). Each TLB refill requires 64 misses at 40 cycles each (page walk cost). At 3 GHz clock rate, what fraction of CPU time is spent on TLB refill after context switches? How does ASID eliminate this overhead?
+> **Q5 (Stretch):** A system WITHOUT ASID flushes the TLB on every context switch. It context-switches 10,000 times per second (a busy server). Each TLB refill requires 64 misses at 40 cycles each (page walk cost). At 3 GHz clock rate, what fraction of CPU time is spent on TLB refill after context switches? Explain what address-space tags can preserve when a process resumes.
 
 <details>
 <summary>Full answers</summary>
@@ -276,126 +276,43 @@ AMAT_cache = L1_cache_time + L1_miss_rate × DRAM_penalty
 
 Total AMAT ≈ TLB_overhead + AMAT_cache = 1.14 + 6.8 = 7.94 cycles
 
-(In practice, TLB lookup and cache index lookup occur in parallel, so the effective
-AMAT is approximately the maximum of their parallel portions plus sequential miss penalties.
-The simplified formula gives a useful upper bound.)
+This is the result for the stated serial model. A design that overlaps parts of lookup needs a timing model for its actual critical paths.
 
 ──────────────────────────────────────────────────────
 
 Q2: TLB misses for 256 pages, 100 rounds
 
-Working set: 256 distinct pages. TLB: 64 entries (LRU).
+The first pass has 256 cold misses. Between uses of a page, 255 other
+distinct pages are accessed. A 64-entry fully associative LRU TLB has
+already evicted that page by its next use. All 25,600 accesses miss.
+These misses require page walks when all pages are present.
 
-Round 1 (first pass through 256 pages):
-  All 256 pages start as cold misses.
-  First 64: TLB fills up (64 misses, 64 hits for subsequent accesses in this explanation
-  — but since we access each page ONCE per round, each page is a miss in round 1).
-  
-  Actually: each of the 256 pages is accessed once in round 1. All 256 are misses.
-  256 TLB misses in round 1.
+Q3: Huge pages and access order
 
-Rounds 2-100 (subsequent passes):
-  TLB has 64 entries. Working set = 256 pages. 256 > 64 → TLB thrashing!
-  
-  Round 2: access page 0 → TLB miss (was evicted). TLB loads page 0, evicts page 193 (LRU).
-  As we walk through 256 pages sequentially, the TLB keeps cycling through 64 of the 256 pages.
-  With LRU + sequential access pattern + 256 pages (exactly 4× TLB size):
-  EVERY access in rounds 2-100 is a TLB miss (the page was evicted in the same round).
-  
-  Actually: in each round of 256 accesses, we access 256 unique pages in order.
-  TLB holds 64. After 64 accesses, the first page is being evicted by new pages.
-  Page 65 evicts page 1. Page 66 evicts page 2. ... Page 128 evicts page 64.
-  When we come back to page 65 in round 2: page 65 was evicted by page 129. Miss.
-  Pattern: every access in rounds 2-100 is a miss.
+64 entries cover 64 × 2 MiB = 128 MiB. The 200 MiB region needs 100
+aligned huge pages and exceeds reach. A cold pass over the 100 pages
+misses on all of them. A repeated cyclic pass still misses on every
+access. Under independent uniform accesses after warm-up, the next
+access hits with probability 64/100, so the miss rate is 36%. Reach
+alone does not determine the miss rate.
 
-Total TLB misses:
-  Round 1: 256 misses.
-  Rounds 2-100: 256 × 99 = 25,344 misses.
-  Total: 256 + 25,344 = 25,600 misses.
-  
-Total accesses: 256 × 100 = 25,600.
-TLB miss rate: 25,600/25,600 = 100%! (Perfect thrashing due to working set > TLB size)
+Q4: Demand paging
 
-──────────────────────────────────────────────────────
+If exactly half the pages are resident, independent uniform accesses
+miss the resident set half the time. At an offered rate of one million
+accesses per second, that would request 500,000 backing-store fetches
+per second. A serial fetch at 1 ms per fault cannot sustain that load.
+With serialized accesses and negligible hit time, each access takes
+0.5 ms on average, for at most about 2,000 accesses per second. Actual
+rates depend on locality, service time, and overlap.
 
-Q3: Huge pages coverage and TLB miss rate
+Q5: ASID tags and context switches
 
-With 2MB huge pages:
-  64-entry TLB covers: 64 × 2MB = 128MB.
-  
-  Process working set = 200MB. 200MB > 128MB → doesn't fit!
-  But barely (200/128 = 1.5625× TLB coverage) — much better than 4KB case.
-
-With 4KB pages:
-  64 entries × 4KB = 256KB coverage → 200MB / 256KB = 781× more than TLB!
-  TLB miss rate: extremely high (close to 100% for random 200MB accesses).
-
-With 2MB huge pages:
-  Working set = 200MB. Pages needed = 100 pages (200MB / 2MB).
-  TLB capacity: 64 entries. 100 > 64 → some misses.
-  Miss rate: roughly (100 - 64) / 100 = 36% for first access (compulsory + capacity),
-  but temporal locality helps — in practice, the TLB covers 64/100 = 64% of working set.
-  Approximate TLB miss rate for 2MB pages: ~36% (vs ~100% for 4KB in same scenario).
-  
-  Result: Huge pages reduce TLB miss rate dramatically for large working sets.
-  Even though the TLB still can't hold the entire 200MB working set, 2MB pages
-  reduce the number of pages needed by 512× (from 50,000 pages to 100 pages).
-
-──────────────────────────────────────────────────────
-
-Q4: Database page faults with oversized working set
-
-32GB working set, 16GB RAM → working set is 2× physical memory.
-OS has 16GB of pages in RAM; the other 16GB is on disk (SSD/HDD).
-
-At 1 million random page accesses per second:
-  Physical hit rate ≈ 16GB / 32GB = 50% (random access to 32GB working set; half in RAM).
-  Page fault rate ≈ 50% × 1M = 500,000 page faults per second.
-
-Page fault cost: ~1ms each (SSD) or ~10ms (HDD).
-
-With SSD (1ms per page fault):
-  Performance impact: 500,000 faults/s × 1ms/fault = 500 seconds of fault time per second.
-  The CPU would need to be 500× faster than it is just to keep up — impossible.
-  Reality: CPU stalls most of the time waiting for page faults to resolve.
-  Effective throughput: drops to ~2,000 page accesses/second (instead of 1M).
-  ~500× slowdown.
-
-Prevention:
-  1. Add more RAM (scale up).
-  2. Use a smaller, hot working set (partition data, keep hot data in RAM).
-  3. Use mmap() with MADV_SEQUENTIAL hint (OS prefetches pages).
-  4. Use SSDs (1ms vs 10ms — 10× better than HDD, still 1000× worse than DRAM).
-
-──────────────────────────────────────────────────────
-
-Q5: ASID vs TLB flush on context switch
-
-TLB flush cost per context switch:
-  64 TLB entries need to be refilled.
-  Each refill = 1 page walk = 40 cycles.
-  Total per context switch: 64 × 40 = 2,560 cycles.
-
-10,000 context switches per second:
-  Total TLB refill cycles: 10,000 × 2,560 = 25,600,000 cycles per second.
-  At 3 GHz: 25,600,000 / (3 × 10^9) = 0.0085 = 0.85% of CPU time.
-
-Actually this seems small — but this is just the DIRECT cost of the 64 guaranteed misses.
-The INDIRECT cost (cache thrashing — processes compete for L1/L2 cache) is much larger.
-
-ASID elimination:
-  With ASID: no TLB flush on context switch. Just change ASID register (1 cycle).
-  TLB entries from Process A and Process B coexist.
-  When Process A returns (after B ran), its TLB entries are still valid.
-  
-  Direct saving: 2,560 cycles × 10,000 switches = 25.6M cycles/s = 0.85% CPU time.
-  Indirect saving: Process A resumes with warm TLB → no compulsory misses on return.
-  For a process that gets 100μs of CPU time before each switch:
-    Without ASID: 64 misses × 40 cycles = 2,560 cycles = 0.85μs of overhead = 0.85% of runtime.
-    With ASID: 0 overhead on resume → effectively free context switching.
-  
-  For high-context-switch workloads (web servers, game schedulers): ASID provides
-  meaningful throughput improvement, especially when TLB miss rate is high.
+Refill cost per switch is 64 × 40 = 2,560 cycles in the stated model.
+At 10,000 switches per second, this is 25.6 million cycles per second,
+about 0.85% of a 3 GHz core. ASID tags can keep translations across
+switches, so resumed accesses can hit. Entries can still be evicted or
+invalidated when mappings change.
 ```
 
 </details>
@@ -408,10 +325,10 @@ ASID elimination:
 Virtual memory adds ~0.14 cycles overhead per memory access in the example above — about 2% overhead on AMAT. The TLB hit rate is >98% for most programs, making the overhead negligible. The benefits (isolation, overcommit, demand paging, mmap) far outweigh this.
 
 **"A page fault is just a slow memory access"**
-Page faults involve disk I/O (1-10ms). An L1 cache miss is 2ns. The ratio is 5×10^5 to 5×10^6. Disk access is not slow — it's categorically different. Programs should be structured to avoid page faults in critical paths entirely.
+A page fault invokes operating-system handling. A fault may be resolved in memory, may need storage I/O, or may report an invalid access.
 
 **"TLB flushing on every context switch is unavoidable"**
-ASIDs (implemented in ARM, RISC-V) and PCIDs (implemented in x86 since Sandy Bridge 2011) eliminate the need to flush the TLB on context switches. Modern OSes (Linux, Windows) use PCIDs/ASIDs to eliminate this overhead.
+Address-space tags let different mappings coexist in the TLB. The OS still invalidates entries when required, for example when reusing a tag for a different address space.
 
 ---
 

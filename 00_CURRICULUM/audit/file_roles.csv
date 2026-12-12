@@ -1486,6 +1486,13 @@ _Curriculum/S02/CSE204_Computer_Architecture/08_Virtual_Memory_Quantitative.md,B
 _Curriculum/S02/CSE204_Computer_Architecture/09_IO_Subsystems_DMA.md,B2-ARCHLAB,lecture,high,course folder CSE204
 _Curriculum/S02/CSE204_Computer_Architecture/10_Performance_Analysis.md,B2-ARCHLAB,lecture,high,course folder CSE204
 _Curriculum/S02/CSE204_Computer_Architecture/README.md,B2-ARCHLAB,index,high,folder index
+_Curriculum/S02/CSE204_Computer_Architecture/exam/EXAM.md,B2-ARCHLAB,exercise,high,course folder CSE204
+_Curriculum/S02/CSE204_Computer_Architecture/exercises/SHEET1_Pipeline_And_Cache_Budgets.md,B2-ARCHLAB,exercise,high,course folder CSE204
+_Curriculum/S02/CSE204_Computer_Architecture/exercises/SHEET2_Translation_And_IO_Budgets.md,B2-ARCHLAB,exercise,high,course folder CSE204
+_Curriculum/S02/CSE204_Computer_Architecture/labs/LAB1_Trace_Pipeline_Hazards.md,B2-ARCHLAB,lab,high,course folder CSE204
+_Curriculum/S02/CSE204_Computer_Architecture/labs/LAB2_Trace_Branch_And_Cache_Policies.md,B2-ARCHLAB,lab,high,course folder CSE204
+_Curriculum/S02/CSE204_Computer_Architecture/labs/LAB3_Trace_TLB_Refills.md,B2-ARCHLAB,lab,high,course folder CSE204
+_Curriculum/S02/CSE204_Computer_Architecture/project/PROJECT_Compare_Architecture_Budgets.md,B2-ARCHLAB,project,high,course folder CSE204
 _Curriculum/S02/CSE205_Software_Engineering/README.md,B2-SE,index,high,folder index
 _Curriculum/S02/CSE205_Software_Engineering/exam/EXAM.md,B2-SE,exercise,high,course folder CSE205
 _Curriculum/S02/CSE205_Software_Engineering/exercises/SHEET1_Contracts_Models_And_Checks.md,B2-SE,exercise,high,course folder CSE205

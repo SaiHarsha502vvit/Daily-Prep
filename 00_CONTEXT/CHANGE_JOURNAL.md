@@ -4,6 +4,32 @@
 
 Add short entries when context, structure, or domain boundaries change.
 
+## 2026-12-12 — Addressed the B2-LA spectral review
+
+- Corrected conditions for simultaneous diagonalization, symmetric SVD, and numerical rank. Clarified the PCA covariance convention, SVD truncation bounds, and ratings challenge. The five chapter fixes are committed locally in `6c5123d`. All nine spectral Python examples passed.
+
+## 2026-12-12 — Completed the B2 assessed semester
+
+- Completed CSE204 with two worked sheets, an integrated timing-budget project, and a marked 90-minute exam. Reused its ten chapters and three lab reference models. All 16 lab tests and five project checks passed, and the two sheets and exam answers were recomputed.
+- Updated the B2 index to list the five programme courses. It links to Linear Algebra in S01 and identifies Probability and Statistics as B4 material.
+
+## 2026-12-12 — Verified B2-ARCHLAB translation and performance
+
+- Reused Chapter 08's cyclic scan in Lab 3. Five tests and 8,190 generated traces checked TLB hits, page walks, faults, and context tags. Corrected the existing I/O and performance budgets and reproduced their numbers with exact arithmetic.
+- Addressed Claude's B2-LA assessment review in `d8fae11`. The checker now varies image data, verifies input boundaries, and requires a complete test run. The sheet and exam marking guides accept the intended results.
+
+## 2026-12-12 — Checked B2-ARCHLAB branch and cache policies
+
+- Reused the Chapter 05 and 07 traces in Lab 2. Corrected branch accuracy assumptions and BTB indexing, clarified the AMAT and CPI baseline, and fixed the dirty-eviction and streaming-write calculations. Lab 2 passed six tests, including 3,124 generated trace/policy comparisons.
+
+## 2026-12-12 — Checked the B2-ARCHLAB pipeline trace
+
+- Reused the Chapter 04 instruction trace and replaced its conflicting schedules with one table that shows the cycle 5 bubble. Lab 1 checks the timing model against 1,555 generated traces. Five tests passed, and the checker rejected the starter and five targeted incorrect implementations.
+
+## 2026-12-12 — Started B2-ARCHLAB
+
+- Inventoried CSE204's ten existing chapters and hand-worked challenges. Linked the B1-ARCH CPU, cache, and address labs as prerequisites. Corrected and verified the pipeline timing challenge in place. CSE204-specific graders and assessments remain open.
+
 ## 2026-12-12 — Finished the B2-LA assessed path
 
 - Completed Sheet 2, the low-rank image project and checker, and the marked 90-minute exam. All three lab references and the seven project test groups passed. Independent calculations reproduced the new marking guides.
