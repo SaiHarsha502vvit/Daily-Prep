@@ -143,7 +143,7 @@ By the spectral theorem, A = QΛQᵀ, so:
 xᵀAx = xᵀQΛQᵀx = (Qᵀx)ᵀΛ(Qᵀx) = yᵀΛy = Σᵢ λᵢyᵢ²
 ```
 
-Where y = Qᵀx ≠ 0 (since Q is invertible). This sum is > 0 iff all λᵢ > 0.
+For any nonzero x, y = Qᵀx is nonzero. Positive eigenvalues make the sum positive. Conversely, take y to be the j-th coordinate vector: the sum is then λⱼ, so that eigenvalue must be positive.
 
 **Therefore: A is positive definite iff all eigenvalues are positive.**
 
@@ -154,7 +154,7 @@ Where y = Qᵀx ≠ 0 (since Q is invertible). This sum is > 0 iff all λᵢ > 0
 | Indefinite | Mixed positive and negative λᵢ | Saddle points in optimization |
 | Negative definite | All λᵢ < 0 | Concave maximization |
 
-**Covariance matrices are ALWAYS PSD.** The covariance matrix Σ = (1/n)XᵀX — it's the sum of rank-1 PSD outer products xᵢxᵢᵀ.
+A covariance matrix is positive semidefinite. For centered data Z, ZᵀZ/n is the average of the positive semidefinite outer products of its rows.
 
 ```python
 import numpy as np
@@ -178,7 +178,7 @@ PCA is one of the most important algorithms in data science. It finds the orthog
 
 **Center:** Subtract the mean: X̃ = X - 1·μᵀ where μ = (1/n)Xᵀ1.
 
-**Covariance matrix:** C = (1/n)X̃ᵀX̃ ∈ ℝᵈˣᵈ. Symmetric, PSD.
+This chapter uses C = X̃ᵀX̃/n for the covariance of the supplied observations. For the usual sample covariance estimate with an estimated mean, use divisor n − 1 when n > 1. Changing the positive divisor rescales eigenvalues and preserves the principal directions and explained-variance ratios when total variance is positive.
 
 ### The PCA Objective
 
@@ -199,9 +199,7 @@ Cu₁ = λu₁
 
 This is the eigenvalue equation! The optimal direction u₁ is the eigenvector of C corresponding to the LARGEST eigenvalue λ₁. The maximum variance achieved is λ₁.
 
-**Second principal component u₂:** Maximize variance in directions orthogonal to u₁ → eigenvector for λ₂ (second-largest eigenvalue).
-
-In general: **the k-th principal component = the eigenvector for the k-th largest eigenvalue of C**.
+Order an orthonormal eigenbasis q₁, …, q_d by decreasing eigenvalue. For any unit u perpendicular to q₁, the projected variance is Σᵢ₌₂ᵈ λᵢ(u·qᵢ)². The squared coefficients sum to one, so the largest possible value is λ₂, attained at q₂. Apply the same argument after excluding more directions. A tie permits different orthonormal directions within the tied eigenspace.
 
 ### Full PCA Algorithm
 
@@ -213,7 +211,7 @@ def pca(X, k):
     Compute top-k principal components of data matrix X.
     X: shape (n, d) — n observations, d features
     k: number of principal components to return
-    Returns: components (d×k), scores (n×k), explained_variance (k,)
+    Returns: components (d×k), scores (n×k), explained_variance_ratio (k,)
     """
     # 1. Center the data
     mu = X.mean(axis=0)
@@ -395,22 +393,21 @@ can rotate or reflect the scores while preserving their distances.
 
 A symmetric matrix A = QΛQᵀ applies a specific geometric recipe to any vector v:
 
-1. **Rotate by Qᵀ:** Express v in the eigenvector basis (no geometric distortion, just relabeling).
+1. **Rotate or reflect by Qᵀ.** Express v in the eigenvector basis (no geometric distortion, just relabeling).
 2. **Scale along each axis by λᵢ:** Diagonal scaling — different stretching/shrinking along each principal direction.
-3. **Rotate by Q:** Return to original coordinates.
+3. **Undo the orthogonal change of coordinates with Q.** Return to original coordinates.
 
-Every symmetric transformation is: rotate to eigenbasis → scale independently → rotate back. No shearing, no off-axis mixing — the cleanest possible transformation structure.
+In an orthonormal eigenbasis, each coordinate scales independently.
 
 ---
 
 ## Common Mistakes
 
 **Mistake 1: Confusing PCA with SVD**
-- PCA on centered data is equivalent to SVD on the data matrix: if X̃ = UΣVᵀ, then the right singular vectors V = principal components, and Σ²/n = eigenvalues of C.
-- `sklearn.decomposition.PCA` uses SVD internally (more numerically stable than forming XᵀX).
+- Centering and the covariance divisor define this PCA calculation. [Chapter 14 derives the equivalent computation directly from the centered data matrix](14_SVD_Applications.md#3-pca-via-svd).
 
 **Mistake 2: Forgetting to center data before PCA**
-- Without centering, PC1 captures the mean direction, not the variance direction. Always center.
+- Without centering, the second-moment matrix includes an extra outer product of the mean. This term can change the leading direction.
 
 **Mistake 3: Interpreting negative eigenvalues of a covariance matrix**
 - For nonempty centered data $Z$, the exact covariance $C=Z^\top Z/n$ is positive semidefinite because $x^\top C x=\lVert Zx\rVert^2/n\ge0$. `np.linalg.eigh` computes eigenvalues of a symmetric or Hermitian matrix and may return negative eigenvalues. A small negative eigenvalue relative to the matrix scale can come from rounding. A substantial one warrants checking how the covariance was formed.
@@ -425,7 +422,7 @@ Every symmetric transformation is: rotate to eigenbasis → scale independently 
 - **Chapter 10 — Eigenvalues:** Spectral theorem = the "perfect case" of eigenvalue theory for symmetric matrices.
 - **Chapter 11 — Diagonalization:** A = QΛQᵀ is diagonalization with the orthogonal matrix Q. Special case: P = Q, P⁻¹ = Qᵀ.
 - **Chapter 09 — Projections:** Each term qᵢqᵢᵀ in the outer product expansion is the projection matrix onto qᵢ. PCA finds the best k-dimensional projection subspace.
-- **Chapter 13 — SVD:** For non-square or non-symmetric matrices, SVD A = UΣVᵀ plays the role of the spectral theorem. The spectral theorem is the square+symmetric special case.
+- **Chapter 13 — SVD:** A real symmetric positive semidefinite matrix has an SVD with the same orthonormal basis and diagonal as its ordered spectral decomposition. Negative eigenvalues require sign changes in the corresponding left singular vectors when using that eigenbasis.
 
 ---
 

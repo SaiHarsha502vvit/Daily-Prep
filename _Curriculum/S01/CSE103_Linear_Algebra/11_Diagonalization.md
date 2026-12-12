@@ -63,9 +63,9 @@ A = PDP⁻¹
 
 ## When Is A Diagonalizable?
 
-**A is diagonalizable iff A has n linearly independent eigenvectors.**
+Over the chosen field, a matrix is diagonalizable exactly when it has a basis of n eigenvectors with eigenvalues in that field.
 
-This is GUARANTEED when A has n DISTINCT eigenvalues (all different). Eigenvectors for distinct eigenvalues are automatically linearly independent.
+This is guaranteed when A has n distinct eigenvalues in that field. A 90-degree rotation has eigenvalues ±i and diagonalizes over ℂ. Eigenvectors for distinct eigenvalues are automatically linearly independent.
 
 When eigenvalues repeat (algebraic multiplicity > 1), it MAY still be diagonalizable if there are enough independent eigenvectors (geometric multiplicity = algebraic multiplicity for each eigenvalue).
 
@@ -153,7 +153,7 @@ Dᵏ = | λ₁ᵏ   0  |
 
 So: **Aᵏ = P · diag(λ₁ᵏ, ..., λₙᵏ) · P⁻¹**
 
-This costs 2 matrix multiplications regardless of k!
+Once P, D, and P⁻¹ are known, this costs two matrix products and n scalar powers. For a single power, repeated squaring avoids computing an eigenbasis and uses a logarithmic number of matrix products. An ill-conditioned P can make the eigendecomposition formula inaccurate in floating point.
 
 ### Example: Computing A¹⁰⁰
 
@@ -208,7 +208,7 @@ det(A - λI) = (1-λ)(0-λ) - 1 = λ² - λ - 1 = 0
 
 **Result (Binet's formula):** Fₙ = (φⁿ - ψⁿ) / √5 where φ = (1+√5)/2 and ψ = (1-√5)/2.
 
-This is an exact closed-form formula for the n-th Fibonacci number — derived entirely through diagonalization!
+For each root λ of λ² = λ + 1, (λ,1) is an eigenvector. The initial state (1,0) equals ((φ,1) − (ψ,1))/√5. After n steps take the second coordinate to obtain the formula.
 
 ---
 
@@ -378,9 +378,9 @@ Two matrices A and B are **simultaneously diagonalizable** if there exists one P
 
 **A = PΛ_AP⁻¹  and  B = PΛ_BP⁻¹**
 
-This happens iff **AB = BA** (commuting matrices). In this case, A and B share the same eigenvectors.
+If A and B are each diagonalizable over the same field, a common eigenbasis exists exactly when AB = BA. Each eigenspace of A is then invariant under B. Diagonalize B on each such eigenspace and combine the resulting bases.
 
-Application: in quantum mechanics, two observables (energy, momentum) can be simultaneously measured precisely iff their operator matrices commute — the famous Heisenberg uncertainty principle says position X and momentum P do NOT commute, so you can't simultaneously diagonalize them.
+Commutation alone is insufficient. For example, the matrix [[1,1],[0,1]] commutes with the identity and still has only one independent eigenvector.
 
 ---
 
@@ -390,7 +390,7 @@ Application: in quantum mechanics, two observables (energy, momentum) can be sim
 - A = PDP⁻¹, NOT P⁻¹DP. The columns of P are eigenvectors. The formula P⁻¹AP = D (not PAP⁻¹).
 
 **Mistake 2: Assuming all matrices are diagonalizable**
-- Defective matrices (repeated eigenvalues with insufficient eigenvectors) are NOT diagonalizable. They require Jordan normal form.
+- Defective matrices (repeated eigenvalues with insufficient eigenvectors) are NOT diagonalizable. For matrix powers, multiplication or repeated squaring still works.
 
 **Mistake 3: Eigenvalue ordering**
 - If you put λ₁ first in D, you must put the corresponding eigenvector v₁ first in P. Mismatching destroys the decomposition.

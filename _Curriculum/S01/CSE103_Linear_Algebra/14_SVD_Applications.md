@@ -27,13 +27,13 @@ Each term σᵢuᵢvᵢᵀ is a **rank-1 matrix** (outer product of two vectors)
 
 **Question.** What is the closest matrix of rank at most k to A in the Frobenius norm? The squared norm of A − B is the sum of its squared entries.
 
-**Eckart–Young Theorem:** The best rank-k approximation to A is:
+**Eckart–Young theorem.** Among all matrices of rank at most k, the following truncated SVD minimizes both the Frobenius and spectral-norm errors.
 
 **Aₖ = σ₁u₁v₁ᵀ + σ₂u₂v₂ᵀ + ... + σₖuₖvₖᵀ**
 
 The approximation error is:
 
-**||A - Aₖ||_F² = σₖ₊₁² + σₖ₊₂² + ... + σᵣ²**
+**||A − Aₖ||_F² = σₖ₊₁² + σₖ₊₂² + … + σᵣ².** In the spectral norm, the error is σₖ₊₁. For k ≥ r both errors are zero. For 1 ≤ k < r, the Frobenius-norm minimizer is unique exactly when σₖ > σₖ₊₁. For instance, either coordinate-axis projector is a best rank-one approximation of I₂.
 
 Each retained term accounts for σᵢ² of the squared Frobenius norm. The theorem gives the smallest reconstruction error under that norm. A feature important to another task can still lie in a discarded direction.
 
@@ -47,7 +47,7 @@ An image is a matrix M ∈ ℝᵐˣⁿ (grayscale: pixel intensities). SVD gives
 - Full image: m·n numbers
 - Rank-k approximation: k·m (U-columns) + k (singular values) + k·n (V-columns) = k(m+n+1) numbers
 
-**Compression ratio:** m·n / [k(m+n+1)]. For a 1080×1920 image with k=50: save 50·3001 ≈ 150K vs 2M pixels — about 13× compression.
+**Compression ratio:** m·n / [k(m+n+1)]. For a 1080×1920 image with k=50, the factors store 150,050 scalars instead of 2,073,600 pixels, about 13.82 times fewer entries. Actual file sizes also depend on the encoding and bytes per entry.
 
 ```python
 import numpy as np
@@ -298,11 +298,10 @@ U (term-topic matrix): column k = "topic k" in word space
 V (doc-topic matrix): column k = "topic k" in document space
 Σ: importance of each topic
 
-Low-rank approximation Aₖ = Uₖ Σₖ Vₖᵀ groups semantically related words
-together even if they don't appear in the same documents.
+The approximation Aₖ = UₖΣₖVₖᵀ represents term and document weight patterns in k directions.
 
-Topic 1 (highest σ₁) might correspond to "transportation" —
-with high weights for car, auto, driver, road.
+In the first left singular vector, car, driver, and road have the
+largest loading magnitudes. Auto has a much smaller loading.
 
 Topic 2 (σ₂) might correspond to "engines/fuel" —
 with high weights for engine, fuel.
@@ -314,7 +313,7 @@ To find documents relevant to query q (a new word vector):
 
 1. Project q into topic space: q_topics = Σₖ⁻¹ Uₖᵀ q
 2. Compare the query against rows of Vₖ. The example uses dot-product scores. Divide each score by the product of the query and document norms if using cosine similarity.
-3. Return top-k documents.
+3. Return the requested number of documents in descending score order. This number is independent of the retained rank.
 
 ```python
 import numpy as np
@@ -378,7 +377,7 @@ A_rank2 = U_true @ V_true.T
 A_noisy = A_rank2 + 1e-12 * rng.standard_normal((100, 50))
 
 print(numerical_rank(A_noisy))  # Should print 2 (ignores the 1e-12 noise)
-print(numerical_rank(A_noisy, threshold=1e-14))  # Might print higher — too tight
+print(numerical_rank(A_noisy, threshold=1e-14))  # 50 in the seeded fixture
 ```
 
 A library rank routine may choose a default tolerance based on dimensions and machine precision. The example deliberately uses an explicit relative threshold.
@@ -403,7 +402,7 @@ A library rank routine may choose a default tolerance based on dimensions and ma
 >
 > **Q2:** Center each row of R̃ by subtracting the row mean. This removes differences in users' average rating levels. It leaves differences in the spread of their ratings.
 >
-> **Q3:** Compute the rank-1 approximation R̃₁ (by hand or describe the computation).
+> **Q3:** Write the rank-one approximation of the centered matrix Z from its leading SVD factors. Explain how to turn it back into a ratings estimate.
 >
 > **Q4:** Compute the singular values of the centered matrix and report the fraction of its squared Frobenius norm captured by the first two. Inspect the loadings before interpreting the directions.
 >
@@ -442,11 +441,11 @@ R̃ row means:
 
 Centered R̃ (approximately):
        S1     S2    S3    S4    S5
-U1: [ 1.93   0.93  1.26 -2.07 -2.07]  (likes pop, dislikes rock)
-U2: [ 0.73   1.73  1.07 -1.27 -2.27]  (similar taste to U1)
-U3: [-1.20  -0.95  0.05  1.05  1.05]  (opposite: likes rock)
-U4: [-1.75  -1.75  2.25  1.25  0.00]  (likes rock, neutral on S5)
-U5: [-1.80  -0.80  1.20  0.20  1.20]  (mild rock preference)
+U1: [ 1.93   0.93  1.26 -2.07 -2.07]
+U2: [ 0.73   1.73  1.07 -1.27 -2.27]
+U3: [-1.20  -0.95  0.05  1.05  1.05]
+U4: [-1.75  -1.75  2.25  1.25  0.00]
+U5: [-1.80  -0.80  1.20  0.20  1.20]
 
 ────────────────────────────────────────────
 
@@ -464,7 +463,7 @@ Q5. Apply the same preprocessing to the new user's song vector. Let x be
 the resulting centered row, and let V₂ contain the two retained right
 singular vectors. The score row is xV₂. Reconstruct it as (xV₂)V₂ᵀ, then
 restore the new user's row mean. This gives about 2.99 for Song 4.
-The example uses mean imputation and gives a model estimate. Test the
+The estimate is close to the imputed Song 4 mean of 3.0. Users 1 and 2 rated that song 1 and 2, so the matches in their first two ratings do not justify this prediction on their own. Test the
 model on held-out ratings before trusting its predictions.
 ```
 
@@ -483,7 +482,7 @@ model on held-out ratings before trusting its predictions.
 | Data analysis / compression | SVD | Best low-rank approximation |
 | PCA (production) | SVD on X̃ | Avoids squaring condition number |
 | Recommendation systems | SVD | Latent factor discovery |
-| Checking rank numerically | SVD | Only stable rank detection method |
+| Checking rank numerically | SVD | Inspect the singular values and choose a tolerance. Rank-revealing QR is an alternative. |
 
 ---
 
@@ -492,7 +491,7 @@ model on held-out ratings before trusting its predictions.
 **Mistake 1: Confusing SVD with eigendecomposition**
 - SVD: A = UΣVᵀ, works for any m×n matrix. U and V are different.
 - Eigendecomposition: A = PDP⁻¹, only for square matrices. P's columns are eigenvectors. P may not be orthogonal.
-- For symmetric A: they coincide with U=V=Q and σᵢ = |λᵢ|.
+- For real symmetric positive semidefinite A, choose U = V = Q and Σ = Λ in descending order. A general symmetric matrix has singular values |λᵢ|. When using its eigenbasis for V, pair each negative eigenvalue with a left vector of opposite sign.
 
 **Mistake 2: Using `np.linalg.eig(A.T @ A)` to get singular values**
 - This squares the condition number. For ill-conditioned A, the singular values computed this way are inaccurate.
@@ -502,7 +501,7 @@ model on held-out ratings before trusting its predictions.
 - SVD-based approximation makes dense matrices from sparse ones. For million×million matrices (Netflix), this is memory-infeasible. Use stochastic SVD (randomized algorithms) or matrix factorization (ALS, SGD).
 
 **Mistake 4: Forgetting to center and scale before SVD/PCA**
-- Without centering: PC1 captures the mean, not variance.
+- Without centering, the second-moment matrix includes the mean's outer product, which can change the principal directions.
 - Without standardizing features: features with large numeric range dominate. Consider `StandardScaler` before PCA.
 
 ---

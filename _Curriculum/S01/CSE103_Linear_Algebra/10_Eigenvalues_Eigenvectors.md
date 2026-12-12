@@ -18,7 +18,7 @@ Every linear transformation A scrambles vectors: direction changes, magnitude ch
 
 **Av = λv**
 
-The matrix A, when applied to v, only scales v by λ. It does NOT change direction (unless λ < 0, which flips direction).
+For a real eigenpair, A sends v along the same direction if λ > 0, reverses it if λ < 0, and sends it to zero if λ = 0.
 
 ---
 
@@ -164,13 +164,13 @@ The **algebraic multiplicity** is the multiplicity of λ as a root of det(A - λ
 
 **Fundamental inequality:** geometric multiplicity ≤ algebraic multiplicity.
 
-When they're equal for every eigenvalue, A is **diagonalizable** (Chapter 11). When strictly less, it's **defective** — a case requiring more advanced treatment (Jordan form).
+Once the characteristic polynomial splits over the chosen field, A is diagonalizable exactly when the two multiplicities agree for every eigenvalue. A smaller eigenspace leaves too few independent eigenvectors for a basis.
 
 ---
 
 ## Rotation Matrices: Complex Eigenvalues
 
-For the 2D rotation matrix R(θ), no real vector stays in the same direction after rotation — every direction rotates. So R(θ) has no real eigenvalues:
+A planar rotation R(θ) has no real eigenvalues when θ is not an integer multiple of π. The exceptional rotations are I or −I and act by a real scalar.
 
 ```
 R(θ) = | cos θ  -sin θ |
@@ -182,7 +182,7 @@ det(R - λI) = (cos θ - λ)² + sin²θ
 
 Discriminant: 4cos²θ - 4 = -4sin²θ
 
-For θ ≠ 0, π: discriminant < 0 → complex roots.
+If θ is not an integer multiple of π, the discriminant is negative and the roots are nonreal.
 λ = cos θ ± i·sin θ = e^(±iθ)    (Euler's formula)
 
 For θ = 90°: λ = ±i.
@@ -271,7 +271,7 @@ Aᵏv₀ = c₁λ₁ᵏv₁ + c₂λ₂ᵏv₂ + ... + cₙλₙᵏvₙ
 
 For this derivation, assume A has an eigenbasis, |λ₁| > |λ₂| ≥ ..., and c₁ ≠ 0. Then the other terms shrink relative to λ₁ᵏ, so the iterates approach the dominant eigendirection. If λ₁ is negative, their signs can alternate. If c₁ is zero or the leading magnitudes tie, this argument gives no convergence guarantee.
 
-A damped PageRank iteration applies this idea to a stochastic matrix with a stationary distribution. The iteration count depends on the spectral gap, the initial vector, and the requested tolerance.
+Convergence slows as the ratio |λ₂/λ₁| approaches one. The difference |λ₁| − |λ₂| is the gap between the two largest eigenvalue magnitudes.
 
 ---
 
@@ -403,10 +403,10 @@ So v is also an eigenvector of A², with eigenvalue λ².
 
 By induction: Aᵏv = λᵏv.
 
-Implication: eigenvalues of Aᵏ are the k-th powers of eigenvalues of A.
+If A is diagonalizable, its eigenvectors form a basis, so the powers of those eigenvalues account for all eigenvalues of Aᵏ.
   - If |λ| > 1: iterating Aᵏ causes that mode to BLOW UP.
   - If |λ| < 1: iterating Aᵏ causes that mode to DECAY TO ZERO.
-  - If |λ| = 1: iterating Aᵏ keeps that mode BOUNDED.
+  - If |λ| = 1: an ordinary eigenvector keeps its norm. Outside an eigenbasis, a defective matrix can still cause growth. For J = [[1,1],[0,1]], the upper-right entry of Jᵏ is k.
 
 This is the foundation of:
   - Stability analysis (does a dynamical system y_{k+1} = Ay_k converge?)
@@ -434,14 +434,14 @@ This is the foundation of:
 
 **Mistake 5: np.linalg.eig vs np.linalg.eigh**
 - `np.linalg.eig`: general (non-symmetric) matrices. Returns complex eigenvalues in general. Less numerically stable.
-- `np.linalg.eigh`: symmetric/Hermitian matrices. Guarantees real eigenvalues. Faster and more accurate. Use this for covariance matrices, graph Laplacians, Hessians.
+- Use `np.linalg.eigh` after establishing that the matrix is real symmetric or complex Hermitian. The routine assumes that structure and uses the selected triangle without checking that the other triangle matches.
 
 ```python
 import numpy as np
 
 C = np.array([[5, 2], [2, 2]], dtype=float)
 
-# For symmetric matrices, ALWAYS use eigh
+# C is real symmetric, so use eigh.
 eigenvalues, eigenvectors = np.linalg.eigh(C)
 print(eigenvalues)     # [1., 6.]  (real, sorted ascending)
 print(eigenvectors)    # columns = eigenvectors, guaranteed orthonormal

@@ -40,7 +40,7 @@ This is the SVD. Let's derive it.
 
 ## Deriving the SVD
 
-**Step 1:** AᵀA is a symmetric positive semidefinite n×n matrix. By the Spectral Theorem, it has orthonormal eigenvectors v₁, ..., vₙ with non-negative real eigenvalues λ₁ ≥ λ₂ ≥ ... ≥ λₙ ≥ 0.
+**Step 1:** AᵀA is symmetric, and vᵀAᵀAv = ‖Av‖² ≥ 0. This identity also gives N(AᵀA) = N(A): a vector in the first kernel has zero image norm, and any vector in N(A) is in both kernels. By the Spectral Theorem, it has orthonormal eigenvectors v₁, ..., vₙ with non-negative real eigenvalues λ₁ ≥ λ₂ ≥ ... ≥ λₙ ≥ 0.
 
 **Step 2:** Define **singular values** σᵢ = √λᵢ ≥ 0 (square roots of eigenvalues of AᵀA).
 
@@ -72,7 +72,7 @@ A    =   U    ·   Σ   ·  Vᵀ
 (m×n)  (m×m)  (m×n)  (n×n)
 ```
 
-The singular values are unique. The diagonal of the m×n factor has min(m,n) entries, including zeros when the rank is smaller. The vectors in U and V may vary in sign or within a repeated singular subspace.
+The singular values are unique. The diagonal of the m×n factor has min(m,n) entries, including zeros when the rank is smaller. The vectors in U and V may vary in sign or within a repeated singular subspace. In the full SVD, choose the unused left and right vectors as orthonormal bases of N(Aᵀ) and N(A), respectively.
 
 ---
 
@@ -85,8 +85,8 @@ The singular values are unique. The diagonal of the m×n factor has min(m,n) ent
 **Critical fact:** AᵀA and AAᵀ have the same non-zero eigenvalues (= σᵢ²).
 
 ```
-AᵀA has n eigenvalues: σ₁² ≥ σ₂² ≥ ... ≥ σᵣ² > 0 = 0 = ... = 0
-AAᵀ has m eigenvalues: σ₁² ≥ σ₂² ≥ ... ≥ σᵣ² > 0 = 0 = ... = 0
+AᵀA has r positive eigenvalues σ₁², …, σᵣ² and n − r zeros.
+AAᵀ has the same r positive eigenvalues and m − r zeros.
 ```
 
 The non-zero eigenvalues match! The zero eigenvalues differ in count (n-r vs m-r).
@@ -385,7 +385,7 @@ For an invertible square matrix, $\kappa_2(A)=\sigma_{\max}/\sigma_{\min}$ bound
 **Mistake 1: SVD of A vs SVD of AᵀA**
 - SVD of A: A = UΣVᵀ (singular values = σᵢ)
 - Eigendecomposition of AᵀA: AᵀA = VΛVᵀ (eigenvalues = σᵢ²)
-- DON'T use eig(A.T @ A) to get singular values numerically — use scipy.linalg.svd directly, it's more stable.
+- Use `np.linalg.svd(A)` directly when you need numerical singular values. Forming AᵀA first can obscure small values.
 
 **Mistake 2: `np.linalg.svd` returns Vᵀ, not V**
 - `U, s, Vt = np.linalg.svd(A)` — `Vt` is V-transpose. To get V: `V = Vt.T`.
