@@ -7,7 +7,7 @@
 | **Learning outcomes** | After this lecture you can (1) draw the on-disk layout (superblock, bitmaps, inode table, data blocks) and say which structure each system call changes; (2) compute the largest file a pointer scheme can address and the I/Os needed to open a path; (3) enumerate which partial writes of an append leave which inconsistency; (4) explain why `fsck` cannot fix every case and does not scale; (5) explain journaling (transaction order, recovery) and compare data, ordered and writeback modes; (6) describe how copy-on-write avoids the problem; (7) write the application-level safe-update recipe and justify each step by the crash it prevents. |
 | **Prerequisites** | L09 (inodes, descriptors, the page cache, `fsync`); B2-ADS (bitmaps, trees) |
 | **Reading** | OSTEP Ch 40 *File System Implementation* and Ch 42 *FSCK and Journaling*; kernel-level companion: [I02 sections 3.2, 3.6, 3.9 and 7.1–7.3](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#part-3-the-mechanism-at-kernel-level) |
-| **Why this matters** | A power cut in the middle of one append can leave the disk in 8 possible states, and 5 of them are broken (section 3). In the scan model, reading a 10 TB volume's inode tables takes about nine minutes at 150 MB/s. A 128 MiB sequential log read takes about one second at that rate (sections 3 and 4). And the obvious code for replacing a config file gave 4,663 torn or empty reads in about 4,800, against none for the five-step recipe (section 6). This lecture shows what a file system must write, which partial writes are dangerous, and why the recipe has its order. |
+| **Why this matters** | A power cut in the middle of one append can leave the disk in 8 possible states, and 5 of them are broken (section 3). In the scan model, reading a 10 TB volume's inode tables takes about nine minutes at 150 MB/s. A 128 MiB sequential log read takes about one second at that rate (sections 3 and 4). And the obvious code for replacing a config file gave 4,663 torn or empty reads in about 4,800, against none for the four-step recipe in one recorded run (section 6). This lecture shows what a file system must write, which partial writes are dangerous, and why the recipe has its order. |
 | **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1, 3, 4 and 6. Deep dive: sections 2 and 5. Practice: seven challenges, the self-test, then [Lab 6](../labs/LAB6_Files_Durability_And_Storage.md). |
 | **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, e2fsprogs for `mke2fs`, `dumpe2fs`, `debugfs` and `filefrag`; the root file system is ext4 mounted `data=ordered`. The scripts are in [`../labs/lab6/`](../labs/lab6/). Crash behaviour itself (power loss, a failing device) is **not verified here**: the crash results come from models whose assumptions are stated, and the real layouts come from an ext4 image in a regular file. |
 
@@ -116,7 +116,7 @@ triple indirect     1,073,741,824  4,398,046,511,104          4100.004 GiB
 
 ```
 
-The scheme is skewed toward small files and still reaches 4 TiB. The overhead is about 0.1% (one pointer block per 1,024 data blocks), but a read deep in a big file may need *three extra block reads before the data block*. A 1 GiB file needs 257 pointer blocks; the same file in ext4 is described by **extents** (start block, length) and needs at least 8, each up to 128 MiB; the inode holds the first four, and a small tree of extra blocks holds more ([I02 3.2](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#32-from-an-inode-to-bytes--extents-sparse-files-and-delayed-allocation) shows `debugfs` printing a real extent).
+The scheme is skewed toward small files and still reaches 4 TiB by pointer arithmetic (real ext2 and ext3 on 4 KiB blocks stop at 2 TiB for other reasons). The overhead is about 0.1% (one pointer block per 1,024 data blocks), but a read deep in a big file may need *three extra block reads before the data block*. A 1 GiB file needs 257 pointer blocks; the same file in ext4 is described by **extents** (start block, length) and needs at least 8 extents, each up to 128 MiB: the inode holds four, and one extra tree block holds the rest, against 257 pointer blocks ([I02 3.2](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#32-from-an-inode-to-bytes--extents-sparse-files-and-delayed-allocation) shows `debugfs` printing a real extent).
 
 **What does `open("/foo/bar")` cost?** Without a cache, every step is a disk read: the root inode (its location is known from the superblock), the root directory's data block to find `foo`, `foo`'s inode, `foo`'s directory block to find `bar`, then `bar`'s inode: **five reads** for two path components, and two more for each extra directory level. Only then does `read` fetch the first data block. This is why the VFS keeps a cache of directory entries and inodes ([I02 3.4](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#34-the-vfs--one-read-many-file-systems)): path lookup would otherwise dominate.
 
@@ -169,7 +169,7 @@ Now the central difficulty. Append one block to a file. The file system must cha
   summary: {'old file': 2, 'LEAK': 2, 'DANGLING': 2, 'GARBAGE': 1, 'new file': 1}
 ```
 
-Only 3 of the 8 outcomes are acceptable: nothing written, data only (the append is lost, and the block is still free), and everything written. The other five are the failure classes of the textbook:
+Only 3 of the 8 outcomes are acceptable: nothing written, data only (the append is lost, and the block is still free), and everything written. The other five are not acceptable (a LEAK wastes space but loses no data; the others damage the file):
 
 | Outcome | What is on disk | Why it hurts | Can `fsck` repair it? |
 | --- | --- | --- | --- |
@@ -186,7 +186,7 @@ The first two are *metadata inconsistencies*; the third is the dangerous one, be
   order data then inode then bitmap  after 1, 2, 3 writes: ['old file', 'DANGLING', 'new file']
   order bitmap then inode then data  after 1, 2, 3 writes: ['LEAK', 'GARBAGE', 'new file']
   order inode then bitmap then data  after 1, 2, 3 writes: ['DANGLING', 'GARBAGE', 'new file']
-  data first, then the bitmap, then the inode never shows DANGLING or GARBAGE: only a harmless LEAK that fsck can repair.
+  data first, then the bitmap, then the inode never shows DANGLING or GARBAGE: only a LEAK, which wastes a block but loses no data and which fsck can repair.
 ```
 
 One order is safe up to a repairable leak: **data first, then the allocation record, then the thing that makes the data reachable (the inode)**. This is the dependency tracked by the toy soft-updates example. In ext4 ordered mode, file data covered by that mode are written before the associated metadata commit. The journal groups the metadata changes into a transaction. Waiting after every individual write is one way to impose the toy model’s order and costs batching opportunities. The toy no-journal model still needs a scan to find leaks after a crash. [Linux ext4 journal documentation](https://docs.kernel.org/filesystems/ext4/journal.html)
@@ -195,8 +195,8 @@ One order is safe up to a repairable leak: **data first, then the allocation rec
 
 ```text
    1 TB:     61 M inodes, inode tables   15.6 GB; reading JUST those at  150 MB/s takes    104 s =   1.7 min   (replaying 128 MiB of log: 0.9 s)
-  10 TB:    305 M inodes, inode tables   78.1 GB; reading JUST those at  150 MB/s takes    521 s =   8.7 min   (journal replay of 128 MiB: 0.9 s)
-  10 TB:    305 M inodes, inode tables   78.1 GB; reading JUST those at 1000 MB/s takes     78 s =   1.3 min   (journal replay of 128 MiB: 0.1 s)
+  10 TB:    305 M inodes, inode tables   78.1 GB; reading JUST those at  150 MB/s takes    521 s =   8.7 min   (replaying 128 MiB of log: 0.9 s)
+  10 TB:    305 M inodes, inode tables   78.1 GB; reading JUST those at 1000 MB/s takes     78 s =   1.3 min   (replaying 128 MiB of log: 0.1 s)
 ```
 
 This estimate assumes all inode-table bytes are read at the stated rate. An actual check can skip unused inode-table areas and must also examine other metadata. The table is a transfer-cost model. Reading 128 MiB of log measures transfer time only. Replay also writes blocks to their final locations. The comparison shows why scanning all allocated structures can take much longer than recovering a bounded amount of recent work.
@@ -250,7 +250,7 @@ sequenceDiagram
 
 **How to read this diagram.** Time runs downward; the two notes are the points where the file system *waits* for the device before continuing. Step 1 puts the intended changes in the log; step 2 commits; only then does step 3 touch the real structures. The thing to notice is that **each step starts only after the previous one is durable**: that ordering is the entire protocol. A crash before step 2 completes leaves no commit record and the transaction is discarded; a crash after it leaves a complete log record to replay, whatever state the home locations are in.
 
-The model checks this by crashing at every point, then running recovery, then classifying the result (script part 2). The three modes differ in **what goes through the journal**, and in what is allowed to race it:
+The model checks this by crashing at every point, then running recovery, then classifying the result (script part 2). Each count below is the number of distinct on-disk states that a crash at some point can leave; the modes have different numbers of writes, so compare the classes, not the totals. The three modes differ in **what goes through the journal**, and in what is allowed to race it:
 
 ```text
 === 2. journaling: crash at every point, then recovery replays committed transactions
@@ -264,9 +264,9 @@ The model checks this by crashing at every point, then running recovery, then cl
 
 | Mode | What is journaled | Rule | Crash outcomes in the model | Cost |
 | --- | --- | --- | --- | --- |
-| **Writeback** (ext4 `data=writeback`) | metadata only | no ordering between data and the journal | 4 of 24 states show **GARBAGE** (the commit and checkpoint happened, the data block had not) | cheapest; stale data can appear in files |
+| **Writeback** (ext4 `data=writeback`) | metadata only | no ordering between data and the journal | 4 of 24 states show **GARBAGE** (the commit record was written and the data block had not been; recovery replays the metadata onto an unwritten block) | cheapest; stale data can appear in files |
 | **Ordered** (ext4 `data=ordered`, the default; this machine's root is mounted so) | metadata only | **data is written before the metadata transaction commits** | never inconsistent, never garbage for newly allocated blocks; the append is either lost or complete | one extra wait; data written once |
-| **Data journaling** (`data=journal`) | metadata **and** data | everything goes through the log | never inconsistent; the data are also protected (all-or-nothing, including content) | every data block is written **twice** (log, then home) |
+| **Data journaling** (`data=journal`) | metadata **and** data | everything goes through the log | never inconsistent; a block's content is logged with its metadata, so a replayed block is whole (a multi-block `write` is still not atomic; this mode disables delayed allocation and O_DIRECT, and the current kernel documentation marks it deprecated) | every data block is written **twice** (log, then home) |
 
 Ordered mode applies exactly the lesson of Section 3 ("data first, then the structure that points to it") but only to the *metadata transaction*, so recovery needs no scan. Its guarantee is narrow and worth stating: after a crash the file system is **consistent** and no file shows another file's stale bytes, but the last data you wrote may be **lost**. It also does not make a data write atomic: an overwrite of blocks that already exist can be torn by a crash, because ordered mode only puts the data before the metadata commit. Journaling protects the file system's structure, not your application's expectations; that is the job of Section 6.
 
@@ -329,7 +329,7 @@ D  C, then fsync(directory)        NEW,OLD                        NEW           
 Read the rows as a derivation of the recipe:
 
 - **A, in place.** `open(..., "w")` truncates the file *first*, so the old content is destroyed before the new exists: after a crash the file may be **EMPTY** or **PARTIAL**. A concurrent reader sees the same states even without a crash. (Measured below.)
-- **B, temp file and `rename` without `fsync`.** The rename is atomic for readers, so the old content survives until it happens. But the rename is a *name* operation and may reach the disk before the new file's *data* do: after the crash the name points at the new file and the file is **empty** (the classic "zero-length file after a crash"). Linux's ext4 has a heuristic that flushes data when a rename replaces an existing file (the `auto_da_alloc` option in the kernel's ext4 documentation), which hides this on ext4 by default (not tested here); other file systems and settings do not promise it, and a program must not rely on it.
+- **B, temp file and `rename` without `fsync`.** The rename is atomic for readers, so the old content survives until it happens. But the rename is a *name* operation and may reach the disk before the new file's *data* do: after the crash the name points at the new file and the file is **empty** (the classic "zero-length file after a crash"). Linux's ext4 has a heuristic that flushes data when a rename replaces an existing file, and when a file is truncated and rewritten as in variant A (the `auto_da_alloc` option; the kernel's ext4 documentation names both patterns), which hides this on ext4 by default (not tested here); other file systems and settings do not promise it, and a program must not rely on it.
 - **C, add `fsync` of the temp file before the rename.** Now the data are durable *before* the name can point at them, so the only reachable states are **OLD or NEW**: atomic. But when the function returns, the rename may still be only in the journal's memory: after a crash the old file can reappear. Atomic, **not durable**.
 - **D, add `fsync` on the directory.** The rename itself is made durable. Only now can the caller say "the new content is there for good".
 
@@ -364,7 +364,7 @@ in place (open 'wb')   reader saw old=  162 new=    4  torn or missing=4663
 temp file + rename     reader saw old= 1186 new= 1039  torn or missing=0
 ```
 
-With in-place writing, the reader got a torn or empty file **4,663 times** in about 4,800 reads. With the recipe: **zero**, in over 2,200 reads. (This tests visibility to other processes, not crash safety; the crash states are the model above, and an actual power-loss test is **not verified here**.) The recipe has costs: two device round trips per update, the old inode is replaced (other hard links and other open descriptors keep the *old* file: L09 sections 1 and 2), and ownership and permissions of the new file must be copied from the old if they matter. For data that are too large to copy on every update, or updated in many places, the same ideas return as an **append-only log** with a checksum on each record (a journal for your own data), which is how databases do it.
+With in-place writing, the reader got a torn or empty file **4,663 times** in about 4,800 reads in this recorded run (a rerun gave 2,517 in 2,711: the in-place count varies with timing, the recipe's count was 0 in both). With the recipe: **zero**, in over 2,200 reads. (This tests visibility to other processes, not crash safety; the crash states are the model above, and an actual power-loss test is **not verified here**.) The recipe has costs: two device round trips per update, the old inode is replaced (other hard links and other open descriptors keep the *old* file: L09 sections 1 and 2), and ownership and permissions of the new file must be copied from the old if they matter. For data that are too large to copy on every update, or updated in many places, the same ideas return as an **append-only log** with a checksum on each record (a journal for your own data), which is how databases do it.
 
 ```mermaid
 flowchart TD
@@ -378,7 +378,7 @@ flowchart TD
     R -. "crash before the directory is flushed" .-> O2["old OR new file, both complete"]
 ```
 
-**How to read this diagram.** The solid path is the four steps in order; the dotted arrows say what a crash leaves at each point. Before the rename, a crash leaves the old file (plus a temp file to clean up). Between the rename and the directory `fsync`, either complete file may be found, never a mix. The thing to notice is that **no dotted arrow leads to a partial or empty file**: the `fsync` before the rename is what removed that outcome, and the directory `fsync` is what turns "old or new" into "new".
+**How to read this diagram.** The solid path is the four steps of the recipe in order; the dotted arrows say what a crash leaves at each point. Before the rename, a crash leaves the old file (plus a temp file to clean up). Between the rename and the directory `fsync`, either complete file may be found, never a mix. The thing to notice is that **no dotted arrow leads to a partial or empty file**: the `fsync` before the rename is what removed that outcome, and the directory `fsync` is what turns "old or new" into "new".
 
 ---
 
@@ -406,7 +406,7 @@ flowchart TD
 
 | Symptom | Cause | How to find it | Fix |
 | --- | --- | --- | --- |
-| Config or data file zero-length after a crash | Replace without `fsync` before the rename | `strace -f -e trace=openat,fsync,rename` on the writer shows no `fsync` between write and rename | The safe-update recipe; Lab 6 Task A |
+| Config or data file zero-length after a crash | Replace without `fsync` before the rename | `strace -f -e trace=openat,fsync,fdatasync,rename,renameat2` on the writer shows no `fsync` between write and rename | The safe-update recipe; Lab 6 Task A |
 | An "acknowledged" update vanishes after a crash | No directory `fsync`, or the data only in the page cache | Same trace: no `fsync` of a directory fd after the rename | `fsync` the directory; the data file too |
 | File shows another file's old contents after a crash | Data written after the metadata that points to it (writeback mode, or a file system without ordering) | Mount options (`grep ' / ' /proc/self/mountinfo` shows `data=ordered` here) | Use ordered or data journaling; sync before relying on it |
 | Mount after a crash takes hours | Scan-based repair of a very large volume | `fsck` time grows with the number of used inodes | Journaling file system; keep volumes a manageable size |
@@ -447,14 +447,14 @@ Close the lecture. Do each task on paper, then open the answers. If one goes wro
 1. With no cache, a program opens `/a/b/c/d` and reads the byte at offset 6 MiB. The file system uses 12 direct pointers, 4 KiB blocks and 4-byte pointers. How many reads happen before the data block? (1)
 2. Recovery may replay a committed transaction that was already written to its real places. Why is that safe when the log holds whole new block contents? What goes wrong if the log held the instruction "add one to the link count of inode 7"? (4)
 3. A program overwrites 16 KiB (four blocks that already exist) in place on ext4 in `data=ordered` mode, and the power fails during the write. Can the file hold a mix of old and new blocks? What does the recipe of section 6 do differently? (4, 6)
-4. A 4 TB volume has one 256-byte inode per 16 KiB, and its disk reads 200 MB/s. How long does it take to read all the inode tables, and how long to replay a 128 MiB journal? Is the first figure a lower or an upper bound? (3)
+4. A 4 TB volume has one 256-byte inode per 16 KiB, and its disk reads 200 MB/s. How long does it take to read all the inode tables, and how long to replay a 128 MiB journal? For a full volume, is the scan time a lower or an upper bound on the whole `fsck`? (3)
 
 <details><summary>Answers with reasons</summary>
 
 1. The path costs 9 reads: the root inode, then a directory block and an inode for each of the four names (1 + 2 x 4). Offset 6 MiB is block 1,536. The 12 direct pointers cover blocks 0 to 11 and the single-indirect block covers 12 to 1,035, so block 1,536 needs the double-indirect block and one second-level block: 2 more reads. That is 11 reads before the data block, which is the 12th.
 2. Writing the same block image a second time leaves the disk as it was after the first, so replay is idempotent. An "add one" instruction run twice adds two, and the link count would be wrong; a log of instructions needs a way to know which ones were already done.
-3. Yes. Ordered mode puts data before the metadata commit, but an overwrite of existing blocks changes no metadata, so nothing makes the four block writes all-or-nothing, and a crash can leave any mix. The recipe writes the new content to a new file and switches the name in one atomic `rename`, so a reader or a crash sees the old file or the new one.
-4. 4 x 10^12 / 16,384 = 244,140,625 inodes x 256 bytes = 62.5 GB, which takes 312.5 s (about 5.2 minutes) at 200 MB/s. The journal replay reads 128 MiB: 0.67 s. The scan time is a lower bound for a full volume: directories and bitmaps come on top. For a mostly empty volume it is smaller, because ext4 skips unused parts of the inode table.
+3. Yes. Ordered mode puts data before the metadata commit, but an overwrite of existing blocks changes no allocation metadata (only timestamps), so ordered mode has no data-before-commit ordering to apply and nothing makes the four block writes all-or-nothing, and a crash can leave any mix. The recipe writes the new content to a new file and switches the name in one atomic `rename`, so a reader or a crash sees the old file or the new one.
+4. 4 x 10^12 / 16,384 = 244,140,625 inodes x 256 bytes = 62.5 GB, which takes 312.5 s (about 5.2 minutes) at 200 MB/s. The journal replay reads 128 MiB: 0.67 s. For a full volume it is a lower bound on the whole `fsck`: directories and bitmaps come on top. (For a mostly empty volume even the table scan is smaller, because ext4 skips unused parts of the inode table.)
 
 </details>
 
