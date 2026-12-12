@@ -7,8 +7,38 @@
 | **Learning outcomes** | After this lecture you can (1) explain what an address space gives a process (isolation, relocation, more addresses than RAM) and why a base register alone cannot give all three; (2) derive paging from base-and-bounds and segmentation by following external fragmentation; (3) split a virtual address into page number and offset and translate it through a page table by hand; (4) compute the size of a flat page table for a 48-bit address space and of a four-level tree for a sparse process; (5) compute hit rate, effective access time and TLB reach, and explain what huge pages change. |
 | **Prerequisites** | B1-ARCH (addresses, memory, instructions); L02 (a process has its own memory) |
 | **Reading** | OSTEP Ch 13 *Address Spaces*, Ch 15 *Address Translation*, Ch 18 *Introduction to Paging*, Ch 19 *Translation Lookaside Buffers*, Ch 20 *Advanced Page Tables* |
-| **Time** | 2 hours lecture, 3 hours reading |
+| **Why this matters** | Every pointer in your program is a virtual address, and the hardware translates each use of it. Section 1 shows one address holding two different values in two processes, section 6 shows a page table that would need 512 GiB shrink to 44 KiB, and section 8 shows a model of the translation cache going from a 99.80% hit rate to 0.00% when only the access stride changes. This lecture shows how an address is split and translated, why the tables are trees, and what the TLB and huge pages do about the cost. |
+| **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1 to 7. Deep dive: sections 8 and 9 (the simulator and huge pages; self-test task 2 needs them). Practice: six challenges, the self-test, then [Lab 5](../labs/LAB5_Page_Tables_And_Page_Faults.md). |
 | **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs (AMD Ryzen 5 5600H). The scripts are in [`../labs/lab5/`](../labs/lab5/). The TLB sections are **simulations and arithmetic**: real TLB timing cannot be measured reliably from Python, so no measured TLB latency is claimed anywhere in this lecture. |
+
+---
+
+## Before you start
+
+Three things from earlier are used all the time.
+
+- **Hex and bits (B1-ARCH).** One hex digit is four bits, so `0xA7C` is 12 bits. Shifting left by 12 bits multiplies by 2^12 = 4,096.
+- **Units.** 2^10 bytes is 1 KiB, 2^20 is 1 MiB, 2^30 is 1 GiB.
+- **Weighted average.** If 3 of 4 trips take 10 minutes and 1 takes 50, the average is (3 × 10 + 1 × 50) / 4 = 20 minutes.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    D["Isolation, relocation, more addresses than RAM"] --> B["Base and bounds, then segments: holes appear"]
+    B --> P["Fixed-size pages: any frame fits any page"]
+    P --> T["Translate: split, look up, check, glue"]
+    T --> F["A flat table is far too big"]
+    F --> R["A tree of tables: empty branches cost nothing"]
+    R --> L["The TLB caches translations"]
+    L --> H["Locality and reach set the hit rate; huge pages raise reach"]
+```
+
+**How to read this diagram.** Start at the left box and follow the arrows. Sections 1 to 3 build paging, section 4 does the arithmetic, sections 5 and 6 shrink the table, and sections 7 to 9 make translation fast.
+
+**Three questions lead through the lecture.** What does an address space give a program, and how do pages deliver it? How can the tables be small? How does translation stay fast?
+
+**The whole lecture in a few sentences.** Programs need isolation, relocation and more addresses than RAM, and an address space gives all three by translating every address. Fixed-size pages avoid the holes of segments, and a page number plus an offset make translation arithmetic. A flat table is far too big, so x86-64 uses a four-level tree whose empty branches cost nothing, and a TLB caches translations so that walks are rare. Locality and TLB reach decide how well that works, and huge pages raise the reach.
 
 ---
 
@@ -18,11 +48,11 @@ Early machines ran one program at a time and gave it all of memory; the program'
 
 | Demand | Meaning | What breaks without it |
 | --- | --- | --- |
-| **Isolation** | A program cannot read or write another program's memory (or the kernel's) | One bug or one attacker corrupts everything |
+| **Isolation** | A program cannot read or write another program's memory (or the kernel's), except where the kernel maps a region into both on purpose | One bug or one attacker corrupts everything |
 | **Relocation** | A program can be loaded wherever memory is free and still use the addresses it was compiled with | Programs must be linked for a fixed place, so two programs cannot both live at "address 0x400000" |
 | **More addresses than RAM** | A program may use an address range larger than the memory that is physically free (L08 shows how) | The program must fit in whatever is left |
 
-The idea that delivers all three is the **address space**: each process sees a private range of **virtual addresses**, and the hardware (the memory management unit, MMU) translates every address the program uses into a **physical address** on its way to RAM. The program never sees the physical address. Run [`same_address.py`](../labs/lab5/same_address.py): a process stores a string, forks, and the child overwrites the string through the same virtual address.
+The idea that delivers all three is the **address space**: each process sees a private range of **virtual addresses**, and the hardware (the memory management unit, MMU) translates every address the program uses into a **physical address** on its way to RAM. A program does not normally see the physical address. Run [`same_address.py`](../labs/lab5/same_address.py): a process stores a string, forks, and the child overwrites the string through the same virtual address.
 
 ```text
 parent pid 529: buffer at virtual address 0x737e17b1b430: b'parent says hello'
@@ -30,7 +60,7 @@ child  pid 530: buffer at virtual address 0x737e17b1b430: b'child wrote this!'
 parent after child exits: address 0x737e17b1b430 still holds b'parent says hello'
 ```
 
-One address, two values. The two processes use the same *number*, and the hardware sends it to two different places in RAM. That is isolation and relocation in one picture: the kernel may place the child's memory anywhere, and the program is none the wiser. (The address itself changes between runs, `0x7dbef3b1be30` in another run, because the kernel randomises where it places things. That randomisation, ASLR, is possible only because programs do not depend on physical placement.)
+One address, two values. The two processes use the same *number*, and the hardware sends it to two different places in RAM. That is isolation and relocation in one picture: the kernel may place the child's memory anywhere, and the program is none the wiser. (The address itself changes between runs, `0x7dbef3b1be30` in another run, because the kernel randomises where it places things in virtual memory: ASLR.)
 
 Everything in this lecture answers one question: **how can the hardware translate every load, store and instruction fetch, billions of times a second, without making memory twice as slow?**
 
@@ -129,7 +159,7 @@ The offset is the low 12 bits, `0xA10`; the page number is the remaining 20 bits
 
 ## 5. Why a flat page table is too big
 
-The simplest page table is an array with one entry per virtual page, indexed by VPN. How big is it for a 64-bit machine? Current x86-64 processors use 48 of the 64 address bits (this machine's `/proc/cpuinfo` says `address sizes : 48 bits physical, 48 bits virtual`). With 4 KiB pages that is 2^36 pages; with 8-byte entries ([`pagetable_size.py`](../labs/lab5/pagetable_size.py)):
+The simplest page table is an array with one entry per virtual page, indexed by VPN. How big is it for a 64-bit machine? Most x86-64 systems use 48 of the 64 address bits (newer processors can add a 57-bit mode, section 6; this machine's `/proc/cpuinfo` says `address sizes : 48 bits physical, 48 bits virtual`). With 4 KiB pages that is 2^36 pages; with 8-byte entries ([`pagetable_size.py`](../labs/lab5/pagetable_size.py)):
 
 ```text
 virtual pages in a 48-bit space: 2^36 = 68,719,476,736
@@ -203,7 +233,7 @@ Five: four page-table reads (L4, L3, L2, L1) and the data read. None can overlap
 
 ## 7. The TLB: a cache for translations
 
-Five memory accesses per load would make a computer five times slower, so the MMU keeps a small, very fast cache of recent translations: the **translation lookaside buffer** (TLB). It maps a virtual page number straight to its frame and permissions. Before walking, the MMU checks the TLB; a **hit** returns the frame in about a clock cycle, a **miss** triggers the table walk, and the result is stored in the TLB (evicting an old entry). On x86 the walk is done by hardware; on some architectures (older MIPS, for example) a miss traps to software.
+Five memory accesses per load would make a computer five times slower, so the MMU keeps a small, very fast cache of recent translations: the **translation lookaside buffer** (TLB). It maps a virtual page number straight to its frame and permissions. Before walking, the MMU checks the TLB; a **hit** in the first-level TLB returns the frame in about a clock cycle (a typical figure, not measured here), a **miss** triggers the table walk, and the result is stored in the TLB (evicting an old entry). On x86 the walk is done by hardware; on some architectures (older MIPS, for example) a miss traps to software.
 
 ```mermaid
 flowchart TD
@@ -218,7 +248,7 @@ flowchart TD
     D --> I["Physical address: frame and offset, access RAM or cache"]
 ```
 
-**How to read this diagram.** Follow one access from the top. The diamond at the TLB is the whole story: the left, "hit" path involves no table at all; the "miss" path is the walk of Section 6, after which the translation is remembered. The thing to notice is the exit at the bottom right: a page fault is discovered only on a miss, because a translation enters the TLB only after the walk found it valid.
+**How to read this diagram.** Follow one access from the top. The diamond at the TLB is the whole story: the left, "hit" path involves no table at all; the "miss" path is the walk of Section 6, after which the translation is remembered. The thing to notice is the exit at the bottom right: a not-present page is discovered only on a miss, because a translation enters the TLB only after the walk found it valid. A write to a page whose cached entry says read-only also faults, on a hit, because the permissions travel with the entry.
 
 **Why it works: locality.** A program that touches an address tends to touch nearby addresses next (**spatial locality**) and the same addresses again soon (**temporal locality**). One TLB entry covers a whole 4 KiB page, 512 consecutive 8-byte values, so scanning an array misses once per page and hits 511 times.
 
@@ -226,7 +256,7 @@ flowchart TD
 
 `EAT = h × (t_tlb + t_mem) + (1 − h) × (t_tlb + L × t_mem + t_mem)`
 
-With the illustrative values `t_mem = 100 ns` and `t_tlb = 1 ns` (assumptions chosen for round numbers, not measurements of this machine), a hit rate of 98% gives 0.98 × 101 + 0.02 × 501 = **109 ns**: about 8% slower than the 101 ns ideal. At 90% the formula gives 0.9 × 101 + 0.1 × 501 = 141 ns, about 40% slower. The cost of a miss is so large that a hit rate that sounds excellent still matters, and the work is to keep the rate above 99%.
+With the illustrative values `t_mem = 100 ns` and `t_tlb = 1 ns` (assumptions chosen for round numbers, not measurements of this machine), a hit rate of 98% gives 0.98 × 101 + 0.02 × 501 = **109 ns**: about 8% slower than the 101 ns ideal. At 90% the formula gives 0.9 × 101 + 0.1 × 501 = 141 ns, about 40% slower. The cost of a miss is so large that a hit rate that sounds excellent still matters.
 
 ## 8. A TLB simulator
 
@@ -247,7 +277,9 @@ class TLB:
             self.map[vpn] = True
 ```
 
-Real TLBs are set-associative and hardware replacement is only approximately LRU, so the model captures the *shape* of the behaviour, not its exact numbers. Four patterns over a 64 MiB region (16,384 pages of 4 KiB), 1,000,000 accesses of 8-byte elements: *sequential* (a scan), *stride 64 B* (one access per cache line), *stride 4096 B* (one access per page) and *random*. Three TLBs: 64 entries (a typical small first-level TLB size), 2,560 entries (this machine's `/proc/cpuinfo` line reads `TLB size : 2560 4K pages`), and 4 KiB pages replaced by 2 MiB pages with 64 entries (Section 9).
+Real TLBs are set-associative and hardware replacement is only approximately LRU, so the model captures the *shape* of the behaviour, not its exact numbers. **Predict before you read on.** Which of the four patterns below will hit least on the 2,560-entry TLB, and why? The bullets after the table answer it.
+
+Four patterns over a 64 MiB region (16,384 pages of 4 KiB), 1,000,000 accesses of 8-byte elements: *sequential* (a scan), *stride 64 B* (one access per cache line), *stride 4096 B* (one access per page) and *random*. Three TLBs: 64 entries (a typical small first-level TLB size), 2,560 entries (this machine's `/proc/cpuinfo` line reads `TLB size : 2560 4K pages`), and 4 KiB pages replaced by 2 MiB pages with 64 entries (Section 9).
 
 ```text
 region 64 MiB, 1,000,000 accesses; hit rate in %
@@ -262,7 +294,7 @@ Read the table row by row, with the arithmetic that predicts each cell.
 
 - **Sequential: 99.80%.** One miss per page, 512 accesses per page: 511/512 = 99.8%. Any TLB size gives this, because the scan never returns to an old page.
 - **Stride 64 B: 98.44%.** 64 accesses per page, one miss each: 63/64 = 98.44%. A larger stride means fewer accesses per translation.
-- **Stride 4096 B: 0.00%**, even with 2,560 entries. Every access touches a new page, and the loop returns to a page only after visiting all 16,384 others. With LRU, the entry for a page is evicted before it is needed again (16,384 > 2,560): the **cyclic-scan pathology** of LRU, where a working set one entry larger than the cache gives a hit rate of zero. The *size* of the region relative to the TLB decides, not the pattern.
+- **Stride 4096 B: 0.00%**, even with 2,560 entries. Every access touches a new page, and the loop returns to a page only after visiting all 16,384 others. With LRU, the entry for a page is evicted before it is needed again (16,384 > 2,560): the **cyclic-scan pathology** of LRU: a cyclic scan over more pages than the TLB holds (here 6.4 times more) gives a hit rate of zero. Region size and access pattern decide together.
 - **Random: 0.40% and 15.51%.** Each access is a uniform guess among 16,384 pages, so the chance that the page is among the `N` cached is about `N / 16,384`: 64/16,384 = 0.39%, 2,560/16,384 = 15.6%. The simulation agrees. Random access over a region far larger than the TLB reach is the worst realistic case (hash tables, graph traversal, pointer chasing).
 
 Feed the hit rates into the formula of Section 7:
@@ -293,7 +325,7 @@ At 98%: 0.98 × 101 + 0.02 × 501 = 98.98 + 10.02 = **109.0 ns**, 7.9% above 101
 
 <details><summary>Answer</summary>
 
-A TLB of 20,000 entries holds all 16,384 pages: after the first pass (16,384 compulsory misses) every access hits, so the rate approaches 100% over a long run. With random replacement the result changes from exactly 0% to a small positive number: a page survives the 16,384 accesses until its next use only if it is never chosen as the victim, with probability (1 − 1/2,560)^16,384 ≈ e^−6.4 ≈ 0.17%; `python3 tlb_sim.py random-replacement` prints `stride 4096 B, 2560 entries, random replacement: 0.16% hits (LRU: 0.00%)`. So random replacement avoids the *exact* zero but does not rescue the pattern: the working set (16,384 pages) is simply 6.4 times the TLB (2,560 entries). It is a known weakness of strict LRU on loops slightly larger than the cache, and one reason hardware replacement policies are not true LRU.
+A TLB of 20,000 entries holds all 16,384 pages: after the first pass (16,384 compulsory misses) every access hits, so the rate approaches 100% over a long run. With random replacement the result changes from exactly 0% to a small positive number: a page survives the 16,384 accesses until its next use only if it is never chosen as the victim, with probability (1 − 1/2,560)^16,384 ≈ e^−6.4 ≈ 0.17%; `python3 tlb_sim.py random-replacement` prints `stride 4096 B, 2560 entries, random replacement: 0.16% hits (LRU: 0.00%)`. So random replacement avoids the *exact* zero but does not rescue the pattern: the working set (16,384 pages) is 6.4 times the TLB (2,560 entries). It is a known weakness of strict LRU on loops slightly larger than the cache, and one reason hardware replacement policies are not true LRU.
 
 </details>
 
@@ -314,7 +346,7 @@ TLB reach = entries x page size:
 
 (The entry counts for the huge-page rows are illustrative; real processors have separate, smaller structures per page size, which this machine's output does not reveal.) The last column of the Section 8 table already shows the effect: with 2 MiB pages the 64 MiB region is 32 pages, fewer than the 64 entries, so **every** pattern, even random, hits 100% after 32 compulsory misses. A database that randomly accesses a 64 GiB buffer pool is the real-world case: with 4 KiB pages, 2,560 entries reach 10 MiB, 0.015% of 64 GiB, so nearly every access misses; with 2 MiB pages, 1,024 entries reach 2 GiB, 3.1% of it, still a miss most of the time but a 200-fold improvement in coverage, and the walk is also one level shorter (L2 is the leaf).
 
-Huge pages have costs. A 2 MiB page needs 2 MiB of *contiguous, aligned* physical memory, which fragmentation can make hard to find. A process that touches one byte of a huge page is charged 2 MiB (internal fragmentation grows 512-fold). Copy-on-write (L08) of a huge page copies 2 MiB for a one-byte write. Linux offers **transparent huge pages** (the kernel promotes ranges automatically) and explicit **hugetlbfs**. This machine reads:
+Huge pages have costs. A 2 MiB page needs 2 MiB of *contiguous, aligned* physical memory, which fragmentation can make hard to find. A process that touches one byte of a huge page is charged 2 MiB (internal fragmentation grows 512-fold). Copy-on-write (L08) of an explicit hugetlbfs page copies the whole 2 MiB for a one-byte write; for a transparent huge page, recent kernels split the 2 MiB mapping into 4 KiB mappings and copy only the written 4 KiB (a one-off test on this kernel agreed: after one write in a forked child, `AnonHugePages` fell by 2 MiB and the child's private pages stayed under 1 MiB; that test is not in the lab folder). Linux offers **transparent huge pages** (the kernel promotes ranges automatically) and explicit **hugetlbfs**. This machine reads:
 
 ```text
 $ cat /sys/kernel/mm/transparent_hugepage/enabled
@@ -330,21 +362,58 @@ Hugepagesize:       2048 kB
 
 | Symptom | Cause | How to find it | Fix |
 | --- | --- | --- | --- |
-| Same code 3-5x slower on large random data than on small data | Working set far larger than TLB reach; nearly every access walks the table | Hardware counters for dTLB misses (`perf stat -e dTLB-load-misses`; needs `perf` and permissions, **not verified here**); the simulation of Section 8 | Better locality (sort, block, pack); huge pages; smaller working set |
+| Same code several times slower on large random data than on small data | Working set far larger than TLB reach; nearly every access walks the table | Hardware counters for dTLB misses (`perf stat -e dTLB-load-misses`; needs `perf` and permissions, **not verified here**); the simulation of Section 8 | Better locality (sort, block, pack); huge pages; smaller working set |
 | Column-wise loop over a 2-D array much slower than row-wise | Stride equals row length: new page (and new cache line) per access | Swap loop order and compare | Traverse in memory order |
 | Pointer to freed memory "works" in a test | The page is still mapped and holds old data; the MMU only checks page granularity | Run under a memory checker that unmaps or poisons freed memory | Fix the lifetime bug; do not rely on faults to find it |
 | Memory use jumps after enabling huge pages | Each touched 2 MiB region is charged in full | Compare `RSS` before and after | Restrict huge pages to big, dense regions with `madvise` |
-| Out-of-memory with plenty of "free" RAM on a huge-page system | No contiguous, aligned 2 MiB block is free (external fragmentation returns, one level up) | `/proc/meminfo`, `/proc/buddyinfo` | Reserve huge pages at boot; compaction settings |
+| A huge-page allocation fails with plenty of "free" RAM | No contiguous, aligned 2 MiB block is free (external fragmentation returns, one level up) | `/proc/meminfo`, `/proc/buddyinfo` | Reserve huge pages at boot; compaction settings |
 | "Segmentation fault" at a plausible address | Access to a virtual page with no mapping, or a permission violation | `dmesg`, core file, `gdb` backtrace (L08) | Fix the pointer |
 
-## 11. Summary
+## Common misconceptions
 
-- An **address space** gives each process private, relocatable virtual addresses; the MMU translates every access, and nothing a program does can name another process's memory.
-- Base-and-bounds is cheap but contiguous; segments fragment (**external fragmentation**); **fixed-size pages** make any free frame fit any request, at the price of half a page of internal waste per region.
-- Translation is arithmetic: **split** the address (offset = log2 page size low bits), **look up** the page number, **check** the bits, **glue** frame and offset.
-- A flat table for 48-bit addresses is **512 GiB** per process; a **four-level tree** of 4 KiB tables with 512 entries needed **44 KiB** for a sparse example, because a not-present upper entry removes a whole subtree.
-- The walk costs four dependent reads, so a **TLB** caches translations: EAT = h × (t_tlb + t_mem) + (1 − h) × (t_tlb + L × t_mem + t_mem). Hit rate depends on locality and on **TLB reach** (entries × page size); **huge pages** raise the reach, at the cost of contiguity and internal waste.
-- The TLB numbers here are a **model**; measuring real TLB behaviour needs hardware counters.
+| Tempting idea | What is true |
+| --- | --- |
+| "Virtual memory means memory backed by disk." | It means translated addresses; every access is translated, whether or not anything is ever swapped (section 1). |
+| "A TLB miss means the page is not in memory." | A miss costs a table walk, and the walk usually finds the page (section 7). |
+| "A tree of tables must be bigger than one flat table." | Absent branches are never built, so only a fully mapped range pays for every table (section 6). |
+| "Huge pages are always a win." | They need contiguous, aligned memory and charge 2 MiB per region touched (section 9). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Virtual address** | the number a program uses, translated by the MMU before it reaches RAM |
+| **Page and frame** | a fixed-size piece of virtual memory, and the same-sized piece of RAM that can hold it |
+| **Page table** | the per-process map from page number to frame, with permission bits |
+| **TLB** | a small, fast cache of recent translations |
+| **TLB reach** | entries times page size: how much memory the TLB can cover |
+| **Internal fragmentation** | space wasted inside an allocated unit |
+
+## 11. The lecture on one page
+
+- One virtual address held two different strings, one in the parent and one in the child, so each process has its own mapping.
+- Four 16 KiB processes in 64 KiB: after two exit, 32 KiB are free but a 24 KiB segment fails, while 4 KiB pages need 6 of the 8 free frames.
+- Address `0x2A7C` is page 2, offset `0xA7C`; frame 5 gives `0x5A7C`.
+- A flat table is 512 GiB for a 48-bit space, the sparse example needed 11 tables (44 KiB), and a fully mapped 1 GiB costs 0.2% extra.
+- In the model, a scan hit 99.80%, stride 4096 B hit 0.00% on 2,560 entries and 100% with 2 MiB pages; modelled access time ran from 101.8 ns to 501.0 ns.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. With 4 KiB pages, a process maps exactly 3 MiB starting at the 2 MiB-aligned address `0x200000`. How many page tables does x86-64 need for it, and how many if it starts at `0x1FF000`? (6)
+2. A TLB has 1,536 entries. A program makes random accesses over a 100 MiB array. Estimate the hit rate with 4 KiB pages and with 2 MiB pages. (8, 9)
+3. Memory has free holes of 12, 8 and 4 KiB. Can a 16 KiB request be satisfied by a segment? By 4 KiB pages? (2)
+
+<details><summary>Answers with reasons</summary>
+
+1. 3 MiB is 768 pages. From `0x200000` they fall in two leaf tables (512 + 256 pages), under one table each at the three upper levels: 5 tables = 20 KiB. From `0x1FF000` the run starts at the last entry of one leaf table, so it needs three leaf tables: 6 tables = 24 KiB.
+2. The array has 25,600 pages of 4 KiB. A random access finds its page cached with probability about 1,536 / 25,600 = 6%. With 2 MiB pages the array is 50 pages, which fit in 1,536 entries (reach 3,072 MiB), so after 50 misses almost every access hits.
+3. No for a segment: the largest hole is 12 KiB, although 24 KiB are free. Yes for pages: 16 KiB needs 4 frames and 6 are free, and they need not be adjacent.
+
+</details>
+
+If all three are right, do [Lab 5](../labs/LAB5_Page_Tables_And_Page_Faults.md).
 
 **Next:** L08 asks what happens when the entry says "not present": demand paging, minor and major page faults, copy-on-write after `fork`, swapping and the out-of-memory killer, all measured on this machine.
 
