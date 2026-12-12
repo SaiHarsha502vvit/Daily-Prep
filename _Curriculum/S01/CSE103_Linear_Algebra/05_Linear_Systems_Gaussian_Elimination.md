@@ -52,7 +52,7 @@ Three operations that preserve the solution set:
 | Multiply row by nonzero scalar | Rᵢ ← c·Rᵢ, c≠0 | R1 ← 3R1 | Scale both sides |
 | Add scalar multiple of one row to another | Rᵢ ← Rᵢ + c·Rⱼ | R2 ← R2 − R1 | Adding equations — valid algebra |
 
-These are the ONLY operations allowed in Gaussian elimination. No other operations preserve the solution set.
+Each of these operations preserves the solution set because it can be undone by another row operation. They are enough to carry out Gaussian elimination.
 
 ---
 
@@ -69,6 +69,8 @@ These are the ONLY operations allowed in Gaussian elimination. No other operatio
 - REF conditions, plus:
 - Each pivot is 1.
 - Above each pivot: all zeros.
+
+For the RREF of the full augmented matrix, include the right-hand-side column in the pivot search. A pivot there produces a row with all coefficients zero and a right-hand side of one. Clear above that pivot as you would in a coefficient column. Lab 2 returns the full RREF and lists the coefficient pivot positions separately.
 
 ### Working Example
 
@@ -105,30 +107,14 @@ Row Echelon Form:
 
 **Conclusion: No solution exists.** The system is inconsistent. (We'll verify why below.)
 
-What went wrong with the coffee shop? Let me fix the numbers:
+The first two pivots give x₁ + x₃ = 50 and x₂ = −10. The original
+third row's coefficient vector is the average of the first two,
+so the third right-hand side must be (50 + 30)/2 = 40.
+If it were 40, the last reduced row would say 0 = 0 and the real
+solutions would be (50 − t, −10, t) for any real t. A model that
+also requires nonnegative quantities would reject those solutions.
 
-```
-Produce: 50 Espresso, 30 Latte, 20 Cappuccino with b = (100, 60, 50)
-```
-
-```
-| 1  0  1 | 100 |
-| 1  2  1 |  60 |
-| 1  1  1 |  50 |
-
-R2 ← R2 - R1:  [0, 2, 0 | -40]
-R3 ← R3 - R1:  [0, 1, 0 | -50]
-
-| 1  0  1 | 100 |
-| 0  2  0 | -40 |
-| 0  1  0 | -50 |
-
-R3 ← R3 - (1/2)R2:  [0, 0, 0 | -50+20] = [0, 0, 0 | -30]
-
-Still inconsistent!
-```
-
-The matrix A itself is rank-deficient. Let's use a solvable example:
+The next example has three coefficient pivots and a unique solution.
 
 ```
 A = | 2  1 -1 |    b = |  8 |

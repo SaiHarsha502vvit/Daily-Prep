@@ -6,7 +6,7 @@
 
 ## The Problem Vectors Solve
 
-You're building a physics simulation. A character is at position (3, 4) on your screen. They jump with velocity (2, 5) — meaning 2 units per second right and 5 units per second up. After 1 second, where are they?
+You're building a physics simulation. A character is at position (3, 4) on your screen. They jump with velocity (2, 5) — meaning 2 units per second right and 5 units per second up. If the velocity stays constant for one second, where are they?
 
 You add component-wise: (3+2, 4+5) = (5, 9). Easy.
 
@@ -34,7 +34,7 @@ The arrow starts somewhere (its "tail") and points somewhere (its "head"). Criti
 All three arrows are the SAME vector — identical length and direction.
 ```
 
-**Why this matters:** A force of 10N pushing north is the same force regardless of where in the room it's applied. The PHYSICAL CONTENT is length + direction, not location.
+**Example.** A displacement of two units right and three units up has the same components at any starting position. A force vector also records magnitude and direction, but its point of application can affect torque.
 
 ### View 2: Algebraic — A List of Components
 
@@ -280,9 +280,11 @@ const pos: Vec = [3, 4, 0];
 const vel: Vec = [2, 5, 0];
 const gravity: Vec = [0, -9.8, 0];
 
-// Physics: position after 1 second at constant velocity + gravity acceleration
-const newVel = add(vel, scale(1, gravity));   // [2, -4.8, 0]
-const newPos = add(pos, scale(1, newVel));    // [5, -0.8, 0]
+// Exact update over one second with constant acceleration.
+const dt = 1;
+const newVel = add(vel, scale(dt, gravity));
+const newPos = add(add(pos, scale(dt, vel)), scale(dt * dt / 2, gravity));
+// newVel is approximately [2, -4.8, 0]. newPos is [5, 4.1, 0].
 ```
 
 ---

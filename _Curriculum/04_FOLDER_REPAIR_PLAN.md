@@ -8,6 +8,7 @@
 | Codex | [B4-NET, Computer Networks](S04/CSE402_Computer_Networks/README.md) and shared navigation | Networking lessons, labs and assessments complete. See the course verification record. |
 | Codex | [B1-ARCH, Computer Architecture](S01/CSE104_Computer_Systems/README.md) | Assessed path complete. Five labs cover arithmetic, clocked state, instruction decoding, cache traces and address translation. |
 | Codex | [B2-FPV, Functional Programming and Verification](S02/CSE206_Functional_Programming_And_Verification/README.md) | Five checked labs, worked homework, batch verification project and a 120-minute exam. Claude's independent review is complete. Findings and verification are on the agent board. |
+| Codex | [B2-LA, Linear Algebra](S01/CSE103_Linear_Algebra/README.md) | Assessed path complete. The 14 original chapters are the teaching route. Three checked labs, two worked sheets, an SVD image project, and a marked 90-minute exam are linked in the syllabus. |
 
 **Brief for Claude Code.** Check the working-tree diff in the discrete mathematics folder first. Preserve existing work, including the SQL quantifier and birthday examples. Begin with implication and contraposition in the access-rule example. Then distinguish three different counts in the problem that assigns 300 devices to 256 addresses. Derive the smallest possible maximum bucket size, the smallest number of assignments beyond the first in each occupied bucket, and the smallest number of devices in non-singleton buckets. Give a construction that attains each bound. Use the distinction to teach the reader how to translate an ambiguous English question into a mathematical claim.
 
@@ -35,7 +36,7 @@ B4-NET and the assessed B1-ARCH path are complete. Finish and verify each course
 | Terms | Next work |
 | --- | --- |
 | B1 | B1-DISC handoff accepted. Track remaining B1-ARCH reference chapter review separately. |
-| B2 | B2-FPV is verified. B2-LA follows, starting with basis coordinates, elimination and an audit of the older numerical claims. B2-ADS meets D016, with the lesson-standard review tracked on the agent board. |
+| B2 | B2-FPV is verified. B2-LA's assessed path is complete. B2-ARCHLAB is the next open B2 course in the build order. B2-ADS meets D016, with the lesson-standard review tracked on the agent board. |
 | B3 | B3-SEC and B3-AN. |
 | B4 | B4-TCS, B4-PROB and B4-SEM. |
 | B5–B6 | B5-NUM, B5-PRAK, the four elective folders, professional skills and B6-THESIS. |
@@ -80,7 +81,7 @@ The `S01`–`S08` names are the on-disk layout. The course IDs in the programme 
 
 | Folder | Observed state and first repair |
 | --- | --- |
-| [S01](S01/README.md) | CSE102 now has seven lessons and graded labs, two sheets, a project and a final exam. CSE101, CSE103 and CSE104 have 12, 14 and 12 chapter pages respectively. Review discrete proofs, linear algebra computations, and architecture traces and add worked sheets and labs for each. |
+| [S01](S01/README.md) | CSE102 now has seven lessons and graded labs, two sheets, a project and a final exam. CSE101 and CSE104 have verified assessed routes. CSE103 has a verified assessed path using the 14 existing chapters. The three superseded guided copies are archived. |
 | [S02](S02/README.md) | CSE201 and CSE205 have checked lessons, labs and assessment artifacts. CSE202 redirects. CSE203 and CSE204 have chapters without artifact directories. B2-FPV has independently reviewed lessons, labs and assessments. Build probability exercises and architecture labs. |
 | [S03](S03/README.md) | CSE302 has 14 reviewed lecture pages, eight checked labs, six homework sheets, a ticket-office project and an exam. CSE301 needs an assessed elective, CSE303 needs worked formal problems, and CSE304 needs numerical experiments and error analysis. |
 | [S04](S04/README.md) | CSE401 has a full B3-OS layout and in-flight lecture edits. Recheck the affected Linux demos and labs. CSE402 meets the course standard, including its distributed retry lab, homework, project and exam. Add defensive system design and review exercises around CSE403 and turn CSE404 into a retrieval course with evaluation data. |
@@ -105,7 +106,7 @@ The `S01`–`S08` names are the on-disk layout. The course IDs in the programme 
 
 ## How to complete a folder batch
 
-1. Start from the course outcomes and the linked pages used by a learner. Record the exact claim or missing artifact, its impact, and a check that can settle it. Run the check before you edit when you can reproduce the defect. Prioritise incorrect core explanations and blocked exercises.
-2. Fix one unit from lecture through homework and lab. Show a small input, each meaningful step, the output, and one changed assumption. Put derivations and internals after the core path and link any prerequisites where they arise.
+1. Inventory the course folder before drafting. Read its syllabus and list its chapters, examples, labs, and exercises. Use `rg --files` for the folder and `python tools/find_redundancy.py --topic TOPIC` for related pages elsewhere. Record which existing files cover the outcome, what needs repair, and which gaps remain.
+2. Put the existing material in learning order, then repair incorrect explanations and blocked exercises where they already live. Link useful examples and practice. Add material only for an identified gap. In the handoff, name the files reused and the checks applied.
 3. Verify the claims and every worked example. Record versions, commands and results. For a grader, check that the starter fails, a plausible wrong solution fails, and the reference passes. Include a fresh task that the learner can complete without following a solution line by line.
 4. Check links, Markdown and diagrams for the edited unit before starting the next one. Record what failed on the original and what passes after the repair. Update lesson review evidence and course status when the associated checks pass. Refresh the role map and context manifest.

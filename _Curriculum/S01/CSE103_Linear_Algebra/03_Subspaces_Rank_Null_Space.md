@@ -250,7 +250,7 @@ N(A) = span{(-2, 1, 0)}   nullity = 1
 
 ### Finding the Column Space
 
-The **pivot columns** of the original matrix A form a basis for C(A). (Not the row-reduced columns — the ORIGINAL columns at pivot positions.)
+Use the pivot positions to select the columns of the original matrix A. In echelon form, the pivot columns are independent and span the reduced column space. Each row operation applies the same invertible transformation to all columns, so the same linear relations hold among the original columns. The selected original columns therefore form a basis for C(A).
 
 From above: pivots in columns 1 and 3.  
 Basis for C(A): columns 1 and 3 of the ORIGINAL A:
@@ -259,7 +259,7 @@ Basis for C(A): columns 1 and 3 of the ORIGINAL A:
 C(A) = span{ (1,2,1), (3,6,4) }   rank = 2
 ```
 
-**Verification of Rank-Nullity:** rank + nullity = 2 + 1 = 3 = n ✓
+**Verification of rank–nullity.** Rank plus nullity is 2 + 1 = 3. In general, a matrix with n columns and r pivots has n − r free variables. In Ax = 0, set each free variable to one in turn with the others zero. The resulting vectors form a kernel basis because their free coordinates are the standard basis and any solution is reconstructed from its free coordinates.
 
 ---
 
@@ -376,76 +376,29 @@ The column space is: { (b₁, b₂, b₃) | b₂ = 2b₁ } — a plane in ℝ³.
 
 ──────────────────────────────────────────────────────────
 
-QUESTION 4: What must "?" be? How many solutions?
+QUESTION 4: What must the third component c of b = (3, 6, c) be?
 
-b = (3, 6, ?)
+  Start with the augmented matrix:
+  | 1  -1   2 | 3 |
+  | 2  -2   4 | 6 |
+  | 0   1  -1 | c |
 
-CHECK: does b satisfy b₂ = 2b₁?
-  b₁ = 3, b₂ = 6 → b₂ = 2(3) = 6 ✓
-  The first two rows are consistent. Good.
+  Subtract twice row 1 from row 2, then swap rows 2 and 3:
+  | 1  -1   2 | 3 |
+  | 0   1  -1 | c |
+  | 0   0   0 | 0 |
 
-Now find the constraint on b₃:
-  From the augmented system, add b to the row reduction:
+The zero row comes from the original second equation. Its right-hand side
+is 6 - 2(3) = 0, so it imposes no additional constraint. The original third
+equation survives the swap as x₂ - x₃ = c. It determines x₂ once x₃ is set.
 
-  | 1  -1   2 | b₁  |     | 1  -1   2 | 3  |
-  | 0   1  -1 | b₃  | =   | 0   1  -1 | ?  |
-  | 0   0   0 | ...  |     | 0   0   0 | 0  |
+Let x₃ = t. Then x₂ = c + t and x₁ = 3 + c - t. For every real c, the
+solutions are (3 + c - t, c + t, t) for all real t. In particular, t = 0
+gives (3 + c, c, 0).
 
-  Wait, let me redo. Augmented matrix [A | b] with b = (3, 6, ?):
-
-  | 1  -1   2  | 3 |
-  | 2  -2   4  | 6 |
-  | 0   1  -1  | ? |
-
-  R2 ← R2 - 2R1:
-  | 1  -1   2  | 3  |
-  | 0   0   0  | 0  |   ← 2(3)-2(3)+4(0)-6 = 0 ✓ (consistent)
-  | 0   1  -1  | ?  |
-
-  Swap R2 ↔ R3:
-  | 1  -1   2  | 3  |
-  | 0   1  -1  | ?  |
-  | 0   0   0  | 0  |
-
-  For consistency: the last row must give 0 = 0. It does, regardless of ?.
-
-  ANSWER: "?" can be ANY value. The third equation is always consistent
-  because row 3 of A reduces to the zero row.
-
-  Wait, that means b₃ (?) can be anything — BUT the third EQUATION (row 3 of
-  the augmented system) already became 0·x = ? after reduction.
-
-  Let me check more carefully. Original row 3: 0·x₁ + 1·x₂ + (-1)·x₃ = ?
-  This is just the third equation: x₂ - x₃ = ?.
-  
-  From our null space analysis: x₂ = x₃ + ? (no wait, in the null space ? = 0).
-  Actually for the non-homogeneous system: the third row of A is (0, 1, -1).
-  
-  The row-reduced augmented system:
-  Row 1: x₁ - x₂ + 2x₃ = 3
-  Row 2: x₂ - x₃ = ?  (from original row 3)
-  Row 3: 0 = 0 (original row 2 reduced to zero)
-
-  These are consistent for any value of ?.
-  
-  ANSWER: "?" can be any real number. The system has infinitely many solutions
-  for any b₃ value. Specifically, with x₃ = t (free):
-    x₂ = ? + t
-    x₁ = 3 + x₂ - 2t = 3 + ? + t - 2t = (3 + ?) - t
-
-  One particular solution (t = 0): x = (3+?, ?, 0).
-
-SUMMARY:
-  - "?" can be anything → C(A) only constrains b₂ = 2b₁ (which holds: 6 = 6)
-  - The third component is free because row 3 of A gave a dependent equation
-  - Solutions: infinitely many (nullity = 1 → null space direction (-1,1,1))
-  - General solution: (3+?-t, ?+t, t) for any t ∈ ℝ
-
-THE BIG PICTURE:
-  Rank-Nullity guaranteed: rank=2 + nullity=1 = 3 ✓
-  The system has a 1D family of solutions (the null space direction).
-  The solvability condition (b ∈ C(A)) reduced to b₂ = 2b₁ — not b₃.
-  b₃ is "already covered" by the dependent third row of A.
+The condition b₂ = 2b₁ fixes the second output in terms of the first.
+The third output can vary independently. The input solutions form a line
+through (3 + c, c, 0) with direction (-1, 1, 1).
 ```
 
 </details>
@@ -456,7 +409,7 @@ THE BIG PICTURE:
 
 **Mistake 1: Using row-reduced columns as the column space basis**
 - After row reduction, the PIVOT POSITIONS (column indices) identify which ORIGINAL columns form a basis for C(A).
-- The actual pivot columns of the row echelon form are NOT in C(A) — they're in the column space of the reduced matrix, not the original A.
+- Use the pivot positions to select columns from the original matrix. Row operations can change the column space, even though they preserve which columns are independent.
 
 **Mistake 2: Confusing null space with column space (input vs output)**
 - N(A) ⊆ ℝⁿ: input space. The vectors that A maps to zero.

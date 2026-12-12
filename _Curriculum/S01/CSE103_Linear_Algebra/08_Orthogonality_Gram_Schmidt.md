@@ -4,11 +4,13 @@
 
 ---
 
+**Unit 4, first reading.** Review [the dot product](01_Vectors.md#the-dot-product-measuring-alignment). Work through the Gram–Schmidt example and [the challenge](#section-challenge) before moving to [projections and least squares](09_Projections_Least_Squares.md).
+
 ## The Problem With Arbitrary Bases
 
 In Chapter 02, we learned any basis works for expressing vectors. But "works" doesn't mean "works nicely." Suppose your basis is {b₁, b₂, b₃} and you want to express a vector v = c₁b₁ + c₂b₂ + c₃b₃. Finding c₁, c₂, c₃ requires solving a 3×3 linear system — inversion cost.
 
-**Orthogonal bases eliminate this cost.** When the basis vectors are at right angles, the coefficients are just dot products. No system solving. No inversion. Just projections.
+In an orthogonal basis, divide each dot product by the squared norm of that basis vector. In an orthonormal basis every squared norm is one, so the dot products give the coefficients directly.
 
 This is why GPS receivers, MRI machines, JPEG compression, and machine learning all operate in orthogonal coordinate systems. Orthogonality is the computational superpower of linear algebra.
 
@@ -342,7 +344,7 @@ Note: NumPy's Q may have sign flips on columns compared to Gram-Schmidt — sign
 >
 > **Q1:** Are {v₁, v₂, v₃} linearly independent? Justify without computing a determinant.
 >
-> **Q2:** Apply Gram-Schmidt to produce orthonormal basis {q₁, q₂, q₃}.
+> **Q2:** Apply Gram–Schmidt to find an orthonormal basis of the span. If the result has two vectors, extend it to an orthonormal basis of ℝ³ for Q3–Q5.
 >
 > **Q3:** Verify ||q₁|| = ||q₂|| = ||q₃|| = 1 and q₁·q₂ = q₁·q₃ = q₂·q₃ = 0.
 >
@@ -363,9 +365,9 @@ Suppose c₁v₁ + c₂v₂ + c₃v₃ = 0:
 
 From (i): c₁ = -2c₂
 From (iii): c₁ = -2c₃, so c₂ = c₃
-Substitute into (ii): -2c₂ + c₂ + c₂ = 0 → 0 = 0 ← Wait, this is always satisfied!
+Substituting c₁ = -2c₂ and c₃ = c₂ into (ii) gives 0 = 0, so c₂ is free.
 
-Let's check: if c₂ = c₃ = 1, c₁ = -2: check (i): -2+2 = 0 ✓, (ii): -2+1+1 = 0 ✓, (iii): -2+2 = 0 ✓
+Taking c₂ = 1 gives the nonzero coefficient triple (-2, 1, 1).
 
 The system has non-trivial solutions! v₁, v₂, v₃ are LINEARLY DEPENDENT.
 Relation: -2v₁ + v₂ + v₃ = 0, i.e., v₂ + v₃ = 2v₁.
@@ -479,7 +481,7 @@ their pattern is "everything equally."
 ## Common Mistakes
 
 **Mistake 1: Forgetting to subtract projections from the CURRENT vector (not the original)**
-- Classical GS is fine on paper. But in code, Modified GS is always safer — subtract one projection at a time.
+- In exact arithmetic, either version gives the same orthogonal directions. In floating-point arithmetic, modified Gram–Schmidt typically retains orthogonality better and can still lose it for nearly dependent columns.
 
 **Mistake 2: Treating QᵀQ = I as QQᵀ = I**
 - For non-square Q (tall m×n, m > n): QᵀQ = Iₙ, but QQᵀ ≠ Iₘ. QQᵀ is the PROJECTION matrix onto C(Q).

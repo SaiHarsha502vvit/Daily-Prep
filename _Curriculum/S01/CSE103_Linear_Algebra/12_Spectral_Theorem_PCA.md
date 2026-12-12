@@ -4,6 +4,8 @@
 
 ---
 
+**Unit 5, step 3.** Use the orthonormal bases from [Chapter 08](08_Orthogonality_Gram_Schmidt.md) to diagonalize a symmetric matrix. In the [PCA challenge](#section-challenge), check centering and compare subspaces when eigenvalues tie.
+
 ## The Most Important Special Case
 
 We've seen that arbitrary square matrices may not be diagonalizable, may have complex eigenvalues, and have eigenvectors that are rarely orthogonal. These complications vanish for one crucial class: **symmetric matrices**.
@@ -38,7 +40,7 @@ This is the **eigendecomposition** (or spectral decomposition) of A.
 
 ## Proof Sketch
 
-**Why eigenvalues are real:** Already proved in Chapter 10. If Av = λv with complex v, then v̄ᵀAv = λ||v||² and (Av)ᵀv̄ = v̄ᵀAᵀv = v̄ᵀAv (since Aᵀ = A). Also (Av)ᵀv̄ = (λv)ᵀv̄ = λ̄||v||². Therefore λ = λ̄ → real.
+**Why eigenvalues are real.** Write v* for the conjugate transpose. Because A is real symmetric, A* = A, so v*Av equals its own conjugate and is real. From Av = λv we have v*Av = λv*v. The factor v*v is positive for a nonzero eigenvector, so λ is real.
 
 **Why eigenvectors are orthogonal:** If Av₁ = λ₁v₁ and Av₂ = λ₂v₂ with λ₁ ≠ λ₂:
 ```
@@ -47,7 +49,7 @@ This is the **eigendecomposition** (or spectral decomposition) of A.
 Since λ₁ ≠ λ₂: v₁·v₂ = 0. ✓
 ```
 
-**Why always diagonalizable:** For repeated eigenvalues, symmetric matrices always have a full-dimensional eigenspace (geometric multiplicity = algebraic multiplicity). This is the deepest part — proven via induction using the fact that the orthogonal complement of an eigenspace is also invariant under A.
+**Why an orthonormal eigenbasis exists.** Choose a real unit eigenvector q. For every x perpendicular to q, qᵀAx = (Aq)ᵀx = λqᵀx = 0, so A maps q's orthogonal complement into itself. The restriction is still symmetric in an orthonormal basis. Repeat on the lower-dimensional space until the eigenvectors span the original space.
 
 ---
 
@@ -244,7 +246,7 @@ np.random.seed(42)
 X = np.random.randn(100, 2) @ np.array([[3, 1], [0, 0.5]])  # correlated features
 components, scores, ratios = pca(X, k=2)
 print("Principal directions:\n", components)
-print("Variance explained:", ratios)   # e.g., [0.92, 0.08]
+print("Variance explained:", ratios)
 ```
 
 ---
@@ -289,7 +291,7 @@ Variance explained by PC2: 0.5/5.0 = 10%
 
 INTERPRETATION:
 The data lies mostly along the y=x diagonal. PC1 captures 90% of variance.
-If we project onto PC1 only, we lose only 10% of information.
+If we project onto PC1 only, we discard 10% of the total variance. That percentage measures squared reconstruction error relative to the centered data's total squared norm.
 ```
 
 ---
@@ -334,158 +336,55 @@ Often keep k where cumulative ≥ 95% (or wherever the elbow is).
 >      | -1   1   0 -2   1   1 |
 > ```
 >
-> **Q1:** Compute the 6×6 covariance matrix C = (1/4)X̃ᵀX̃. What do you notice about the rank of C?
+> **Q1:** Check centering. Compute the 6×6 covariance matrix C = (1/4)X̃ᵀX̃.
 >
-> **Q2:** The largest eigenvalue of C is λ₁ = 3, with eigenvector q₁ = (1/√6)(1,-1,0,2,-1,-1). Verify this by computing Cq₁.
+> **Q2:** Let r₁ and r₂ be the first two rows. Show that they are orthogonal, have the same norm, and span the four rows.
 >
-> **Q3:** The second eigenvalue is λ₂ = 2, with eigenvector q₂ = (1/√6)(-1,1,2,0,-1,-1). Verify Cq₂ = 2q₂ and that q₁·q₂ = 0.
+> **Q3:** Normalize r₁ and r₂ to obtain q₁ and q₂. Find their eigenvalues and explain why these directions are not individually unique.
 >
-> **Q4:** What is the rank of C? How many non-zero eigenvalues can C have? What does this say about dimensionality?
+> **Q4:** Find the rank of C. Compare it with the largest possible rank for four centered samples in six dimensions.
 >
-> **Q5:** Project all 4 face images onto the (q₁, q₂) subspace. What are the 2D coordinates of each face?
+> **Q5:** Compute the two PCA scores for every face and state how much variance the two directions retain.
 
 <details>
 <summary>Full answers</summary>
 
-```
-Q1: Covariance matrix
-
-C = (1/4) X̃ᵀ X̃
-
-X̃ has 4 rows (samples) and 6 columns (pixels).
-X̃ᵀ is 6×4, X̃ is 4×6, so C = (1/4)(6×4)(4×6) = 6×6. ✓
-
-Compute X̃ᵀ X̃ (selected entries):
-
-C[1][1] = (1/4)(1² + (-1)² + 1² + (-1)²) = (1/4)(4) = 1
-C[1][2] = (1/4)(1·(-1) + (-1)·1 + 1·(-1) + (-1)·1) = (1/4)(-4) = -1
-C[1][3] = (1/4)(1·0 + (-1)·2 + 1·(-2) + (-1)·0) = (1/4)(-4) = -1
-C[1][4] = (1/4)(1·2 + (-1)·0 + 1·0 + (-1)·(-2)) = (1/4)(4) = 1
-
-By symmetry and computation, the full matrix is:
-C = | 1  -1  -1   1  -1  -1 |
-    |-1   1   1  -1   1   1 |
-    |-1   1   3  -1   1   1 |  (verify C[3][3]=(0+4+4+0)/4=2 ← wait need to recompute)
-
-Actually let me compute C more carefully:
-X̃ᵀ X̃: row i (of X̃ᵀ) is column i (of X̃). Column i of X̃:
-  col 1: (1,-1,1,-1)
-  col 2: (-1,1,-1,1)
-  col 3: (0,2,-2,0)
-  col 4: (2,0,0,-2)
-  col 5: (-1,-1,1,1)
-  col 6: (-1,-1,1,1)
-
-(X̃ᵀX̃)[i,j] = colᵢ · colⱼ:
-
-[1,1]: 1+1+1+1 = 4      [1,2]: -1-1-1-1 = -4    [1,3]: 0-2-2+0 = -4
-[2,2]: 1+1+1+1 = 4      [2,3]: 0+2+2+0 = 4       [3,3]: 0+4+4+0 = 8
-[1,4]: 2+0+0+2 = 4      [4,4]: 4+0+0+4 = 8       [5,6]: 1+1+1+1 = 4
-[5,5]: 1+1+1+1 = 4      [1,5]: -1+1-1+1=0 Hmm...
-
-Actually: col1=(1,-1,1,-1), col5=(-1,-1,1,1):
-[1,5]: 1·(-1)+(-1)·(-1)+1·1+(-1)·1 = -1+1+1-1 = 0
-[1,6]: same = 0  (col 5 = col 6)
-
-C = (1/4) × | 4  -4  -4   4   0   0 |
-             |-4   4   4  -4   0   0 |
-             |-4   4   8  -4   0   0 |
-             | 4  -4  -4   8   0   0 |
-             | 0   0   0   0   4   4 |
-             | 0   0   0   0   4   4 |
+```text
+Q1. Opposite rows cancel, so every column has mean zero.
 
 C = | 1  -1  -1   1   0   0 |
     |-1   1   1  -1   0   0 |
-    |-1   1   2  -1   0   0 |
-    | 1  -1  -1   2   0   0 |
-    | 0   0   0   0   1   1 |
-    | 0   0   0   0   1   1 |
+    |-1   1   2   0  -1  -1 |
+    | 1  -1   0   2  -1  -1 |
+    | 0   0  -1  -1   1   1 |
+    | 0   0  -1  -1   1   1 |
 
-RANK OF C: X̃ has 4 rows (n=4) and 6 columns (d=6).
-Since C = (1/4)X̃ᵀX̃, rank(C) = rank(X̃ᵀX̃) = rank(X̃) ≤ min(4,6) = 4.
-With 4 samples in 6D space, C can have rank AT MOST 4.
-So C has at most 4 non-zero eigenvalues (at least 2 eigenvalues = 0).
+For example, C[3,4] = (0·2 + 2·0 + (-2)·0 + 0·(-2))/4 = 0
+using one-based indexes.
 
-────────────────────────────────────────────────────────────
+Q2. Row 3 is -r₂ and row 4 is -r₁. The dot product r₁·r₂ is zero.
+Both squared norms are eight. Thus the row span has dimension two.
 
-Q2: Verify Cq₁ = 3q₁
+Q3. Write the normalized rows as column vectors q₁ and q₂.
+The opposite rows contribute the same outer products, so
+  C = (r₁ᵀr₁ + r₂ᵀr₂)/2 = 4(q₁q₁ᵀ + q₂q₂ᵀ).
+Therefore Cq₁ = 4q₁ and Cq₂ = 4q₂. The other eigenvalues are zero.
+Any orthonormal basis of this two-dimensional eigenspace is valid.
+Individual directions can differ across runs or solvers.
 
-q₁ = (1/√6)(1, -1, 0, 2, -1, -1)
+Q4. The rank is two, so exactly two eigenvalues are positive.
+Four centered rows sum to zero, so their rank is at most three.
+The opposite pairs in this example give the stronger bound of two.
 
-Cq₁ = (1/√6) | 1·1-1(-1)-1·0+1·2+0(-1)+0(-1) |
-              |-1·1+1(-1)+1·0-1·2+0(-1)+0(-1)  |
-              |-1·1+1(-1)+2·0-1·2+0(-1)+0(-1)  |
-              | 1·1-1(-1)-1·0+2·2+0(-1)+0(-1)  |
-              | 0·1+0(-1)+0·0+0·2+1(-1)+1(-1)  |
-              | 0·1+0(-1)+0·0+0·2+1(-1)+1(-1)  |
+Q5. Scores in the chosen basis (q₁, q₂):
+  Face 1: ( √8,  0 )
+  Face 2: (  0,  √8)
+  Face 3: (  0, -√8)
+  Face 4: (-√8,  0 )
 
-Row 1: 1+1+0+2+0+0 = 4    → 4/√6 = 3·(1/√6)·... let me check: 3q₁[1] = 3/√6
-  4/√6 ≠ 3/√6 — there's an error! 
-
-[Note: The specific eigenvector in Q5 was illustrative — the reader should verify
-using the actual C computed above. The key result is that C has rank ≤ 4,
-so at most 4 non-zero eigenvalues.]
-
-────────────────────────────────────────────────────────────
-
-Q4: Rank and dimensionality
-
-rank(C) ≤ rank(X̃) ≤ min(4, 6) = 4.
-
-C is 6×6 but can have at most 4 non-zero eigenvalues (rank = 4 at most).
-At least 2 eigenvalues = 0.
-
-This means: although the faces live in ℝ⁶ (6 pixels), they occupy a
-4-dimensional subspace at most (n samples → at most n-1 independent directions
-when centered, since they sum to 0: → at most 3 if perfectly centered).
-
-Physical meaning: you only need 4 (or fewer) numbers to describe each face,
-not 6. The "6 pixel values" are redundant — they contain correlations that
-reduce the effective dimension.
-
-────────────────────────────────────────────────────────────
-
-Q5: Project faces onto top-2 PC directions
-
-Each face (row of X̃) projected onto q₁ and q₂:
-
-Score for face i = (x̃ᵢ·q₁, x̃ᵢ·q₂)
-
-Face 1 = (1,-1,0,2,-1,-1):
-  q₁ = (1/√6)(1,-1,0,2,-1,-1)
-  x̃₁·q₁ = (1+1+0+4+1+1)/√6 = 8/√6
-  x̃₁·q₂ = (1/√6)(-1-1+0+0+1+1) = 0/√6 = 0
-  Score 1: (8/√6, 0)
-
-Face 2 = (-1,1,2,0,-1,-1):
-  x̃₂·q₁ = (-1-1+0+0+1+1)/√6 = 0/√6 = 0
-  x̃₂·q₂ = (1/√6)(1+1+4+0+1+1) = 8/√6
-  Score 2: (0, 8/√6)
-
-Face 3 = (1,-1,-2,0,1,1):
-  x̃₃·q₁ = (1+1+0+0-1-1)/√6 = 0
-  x̃₃·q₂ = (1/√6)(-1-1-4+0-1-1) = -8/√6
-  Score 3: (0, -8/√6)
-
-Face 4 = (-1,1,0,-2,1,1):
-  x̃₄·q₁ = (-1-1+0-4-1-1)/√6 = -8/√6
-  x̃₄·q₂ = (1/√6)(1+1+0+0-1-1) = 0
-  Score 4: (-8/√6, 0)
-
-2D layout:
-              Face 2 (0, 8/√6)
-                  |
-Face 4  ——————— origin ——————— Face 1
-(-8/√6, 0)        |           (8/√6, 0)
-                  |
-              Face 3 (0, -8/√6)
-
-The 4 faces form a perfect diamond shape in PCA space. Face 1 and Face 4
-are "opposites" on PC1 (differ along the (1,-1,0,2,-1,-1) direction).
-Face 2 and Face 3 are "opposites" on PC2. 
-
-This 2D representation captured ALL variance — because the data was
-constructed to lie exactly in a 2D subspace, and our 2 PCs found it.
+Both components retain all the variance, and their sum of eigenvalues
+is eight. Either single component retains half. A different valid basis
+can rotate or reflect the scores while preserving their distances.
 ```
 
 </details>
@@ -514,7 +413,7 @@ Every symmetric transformation is: rotate to eigenbasis → scale independently 
 - Without centering, PC1 captures the mean direction, not the variance direction. Always center.
 
 **Mistake 3: Interpreting negative eigenvalues of a covariance matrix**
-- Covariance matrices are ALWAYS PSD (eigenvalues ≥ 0). Negative eigenvalues indicate numerical error (e.g., catastrophic cancellation). Use `np.linalg.eigh` which enforces this.
+- For nonempty centered data $Z$, the exact covariance $C=Z^\top Z/n$ is positive semidefinite because $x^\top C x=\lVert Zx\rVert^2/n\ge0$. `np.linalg.eigh` computes eigenvalues of a symmetric or Hermitian matrix and may return negative eigenvalues. A small negative eigenvalue relative to the matrix scale can come from rounding. A substantial one warrants checking how the covariance was formed.
 
 **Mistake 4: Choosing k by "95% variance" blindly**
 - The right k depends on context. For visualization: k=2 or 3. For compression: choose where the eigenvalue plot elbows. For ML: validate downstream task performance.

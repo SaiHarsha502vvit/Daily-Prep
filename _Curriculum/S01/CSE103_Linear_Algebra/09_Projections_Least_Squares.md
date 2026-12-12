@@ -4,9 +4,11 @@
 
 ---
 
+**Unit 4, second reading.** Start with the projection onto one vector, then follow the same residual test for every column of a matrix. Use the [fitting challenge](#section-challenge) to check the result of a complete fit.
+
 ## The Problem: When Exact Solutions Don't Exist
 
-You measure the position of a satellite 1000 times. Each measurement gives a slightly different answer due to sensor noise. You model the position as a linear function of time: p(t) = a₀ + a₁t. That's 2 unknowns, 1000 equations — a system with NO exact solution.
+You measure the position of a satellite 1000 times. Each measurement gives a slightly different answer due to sensor noise. You model the position as a linear function of time: p(t) = a₀ + a₁t. There are two unknowns and 1,000 equations. An exact solution exists only if every measurement lies on the same line. With noisy measurements, the equations typically conflict.
 
 You can't satisfy all equations simultaneously. But you can find the (a₀, a₁) that is **closest to satisfying all equations** — the least squares solution. Every GPS, every ML model, every scientific regression uses this idea.
 
@@ -16,7 +18,7 @@ You can't satisfy all equations simultaneously. But you can find the (a₀, a₁
 
 ## Projection onto a Line
 
-**Setup:** Project vector b onto the line spanned by vector a.
+Project vector b onto the line spanned by a nonzero vector a. If a is zero, its span is {0}, so the projection is zero.
 
 The projection p = x̂a must satisfy: the residual e = b - p is orthogonal to a.
 
@@ -61,7 +63,7 @@ P·b = (1/5)| 1  2||4| = (1/5)| 6 | = (6/5, 12/5) ✓
 
 ## Projection Matrix Properties
 
-For any projection matrix P:
+For an orthogonal projection matrix P:
 
 **P² = P (idempotent)** — projecting twice = projecting once.
 ```
@@ -70,7 +72,7 @@ Proof: (aaᵀ/aᵀa)² = a(aᵀa)aᵀ/(aᵀa)² = aaᵀ/(aᵀa) = P ✓
 
 **Pᵀ = P (symmetric)** — (aaᵀ/(aᵀa))ᵀ = (aᵀ)ᵀaᵀ/(aᵀa) = aaᵀ/(aᵀa) = P ✓
 
-These two properties — **idempotent + symmetric** — completely characterize projection matrices. Any matrix with P² = P and Pᵀ = P is a projection.
+Idempotence and symmetry together characterize orthogonal projections over the reals. An idempotent matrix can also define an oblique projection if its kernel is not perpendicular to its image.
 
 **Eigenvalues of P:** The eigenvalues of a projection matrix are 0 and 1 only.
 - λ = 1: vectors in C(P) (they're fixed by P)
@@ -126,7 +128,7 @@ For any other x in place of x̂, let p' = Ax. Then b - p' = (b - p) + (p - p') =
 ||b - p'||² = ||e + (p-p')||² = ||e||² + ||p-p'||²   (Pythagorean theorem, ⊥ vectors)
 ```
 
-This is minimized when ||p-p'||² = 0, i.e., p' = p. So x̂ is the minimum. ✓
+The squared distance is smallest exactly at p' = p, so the fitted vector is unique. Every coefficient vector with Ax = p is a minimizer. The coefficients are unique when A has full column rank.
 
 ---
 
@@ -249,7 +251,7 @@ The normal equation solution x̂ = (AᵀA)⁻¹Aᵀb requires AᵀA to be invert
 
 **The problem with normal equations in practice:**
 
-The condition number of AᵀA = κ(A)². If A has condition number 1000, AᵀA has condition number 10⁶. Errors in b are amplified by 10⁶ in the solution. For ill-conditioned problems, the normal equations give garbage.
+For a matrix $A$ of full column rank, $\kappa_2(A^\top A)=\kappa_2(A)^2$ because the eigenvalues of $A^\top A$ are the squared singular values of $A$. If $\kappa_2(A)=1000$, the normal-equation coefficient matrix has condition number $10^6$. That value describes worst-case sensitivity of the formed system. Actual amplification depends on the perturbation. Forming $A^\top A$ in floating-point arithmetic can erase information in directions with small singular values.
 
 **Solution: QR decomposition (Chapter 08)**
 
@@ -356,9 +358,9 @@ This is the **fundamental theorem of linear algebra** in action: ℝᵐ = C(A) �
 >
 > **Q3:** Solve the normal equations for (a, b, c).
 >
-> **Q4:** What does the sign of c tell you about the orbit? At what time is the predicted altitude minimum?
+> **Q4:** What does the sign of c tell you about the fitted curve? At what time is the predicted altitude minimum?
 >
-> **Q5 (Stretch):** The sum of squared residuals ||b - Ax̂||² = ?. If you added a 4th coefficient d (cubic term), the sum of squared residuals would be 0. Explain why, and whether this is desirable.
+> **Q5 (Stretch):** Compute the sum of squared residuals for the quadratic. Does adding a cubic term make the residual zero for these data? Explain why a quartic can interpolate the five measurements.
 
 <details>
 <summary>Full answers</summary>
@@ -420,65 +422,34 @@ From (1) ÷ 5:  a + 2b + 6c = 384.8  ... (1')
   Subtract:        14c = 36
                     c = 36/14 = 18/7 ≈ 2.571
 
-From (4): b = -5.2 - 4c = -5.2 - 4(18/7) = -5.2 - 72/7 = -36.4/7 - 72/7 = -108.4/7 ≈ -15.486
+From (4), b = -26/5 - 4(18/7) = -542/35.
+From (1'), a = 1924/5 - 2b - 6c = 14012/35.
 
-Hmm, let me redo this more carefully:
+Best-fit quadratic: h(t) = 14012/35 - (542/35)t + (18/7)t².
 
-b + 4c = -5.2 and c = 18/7:
-b = -5.2 - 4(18/7) = -5.2 - 72/7 = -36.4/7 - 72/7 = -108.4/7
+Q4: Minimum of the fitted curve
 
-Let me use decimals: c = 36/14 ≈ 2.5714
-b = -5.2 - 4(2.5714) = -5.2 - 10.286 = -15.486
+Since c is positive, the fitted parabola opens upward. Set h'(t) = b + 2ct = 0.
+The minimum occurs at t = 271/90 ≈ 3.01 hours, at about 377.03 km.
+Those values describe the fitted curve on the measurement interval.
 
-a = 384.8 - 2b - 6c = 384.8 - 2(-15.486) - 6(2.5714)
-  = 384.8 + 30.971 - 15.429
-  = 400.343
+Q5: Residuals and model degree
 
-So approximately: a ≈ 400.3, b ≈ -15.5, c ≈ 2.57
+The quadratic residual vector is (-12, 20, 12, -36, 16)/35,
+so its squared length is 64/35 km².
 
-Best-fit quadratic: h(t) ≈ 400.3 - 15.5t + 2.57t²
+The cubic residual vector is (2, -8, 12, -8, 2)/35,
+so its squared length is 8/35 km². Adding the cubic term improves the fit
+on these measurements and still leaves nonzero residuals.
 
-────────────────────────────────────────────
+A quartic interpolates the five measurements because the times are distinct.
+To see why its five coefficients are unique, subtract any two interpolants.
+The difference has degree at most four and has five distinct roots, so the
+difference is identically zero. The interpolation matrix is square with zero
+kernel, so it is invertible and the interpolant exists.
 
-Q4: Interpretation and minimum
-
-c ≈ 2.57 > 0 → the parabola opens UPWARD. This means the satellite's altitude
-decreases initially (b ≈ -15.5 < 0 dominates early), reaches a minimum, then
-increases again. This is consistent with an orbital mechanics model where the
-satellite is in an elliptical orbit and the altitude oscillates.
-
-Minimum altitude: dh/dt = b + 2ct = 0
-  t* = -b/(2c) = 15.5/(2 · 2.57) ≈ 15.5/5.14 ≈ 3.0 hours
-
-The satellite is closest to Earth at approximately t = 3 hours.
-Minimum altitude: h(3) ≈ 400.3 - 15.5(3) + 2.57(9) ≈ 400.3 - 46.5 + 23.1 ≈ 376.9 km
-
-(Compare with actual measurement h(3) = 376 km — close! The small residual
-confirms a good fit.)
-
-────────────────────────────────────────────
-
-Q5: 4th coefficient and zero residuals
-
-With 5 data points and a cubic h(t) = a + bt + ct² + dt³, we have 4 unknowns
-and 5 equations. Still overdetermined.
-
-With 5 data points and a QUARTIC h(t) = a + bt + ct² + dt³ + et⁴, we have
-5 unknowns and 5 equations — a SQUARE system. A unique exact solution exists,
-and the residual is exactly 0.
-
-But this is OVERFITTING:
-- The quartic is forced to pass through all 5 points, including noise.
-- If you measure the satellite again at t=4.5, the quartic's prediction is
-  likely terrible (it may wildly oscillate between data points).
-- The quadratic with small residual is a BETTER MODEL because it captures
-  the real physics (orbital mechanics → parabolic approximation) and is
-  robust to measurement noise.
-
-Zero residual ≠ good model. 
-
-Principle: choose model complexity (degree) by cross-validation or
-information criteria (AIC/BIC), not by forcing residual to zero.
+An exact fit to these measurements leaves predictive accuracy open. To
+compare models, check predictions against measurements outside this fit.
 ```
 
 </details>

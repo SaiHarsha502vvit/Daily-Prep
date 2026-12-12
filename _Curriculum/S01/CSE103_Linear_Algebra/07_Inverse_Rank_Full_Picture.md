@@ -256,7 +256,7 @@ For an n×n matrix A, these 11 conditions are ALL equivalent:
 
 ## Connecting Rank, Null Space, and Invertibility
 
-From Chapter 03: **rank(A) + nullity(A) = n** (Rank-Nullity Theorem).
+From Chapter 03, **rank(A) + nullity(A) = n**. A map is injective when equal outputs imply equal inputs. Since A(u − v) = 0 whenever Au = Av, injectivity is equivalent to a zero kernel. A map is surjective when its image is the entire target space. For a map from ℝⁿ to ℝᵐ, these conditions are rank n and rank m, respectively. A square matrix is invertible exactly when both hold.
 
 Plugging in: if rank(A) = n, then nullity(A) = 0, meaning N(A) = {0}. That's condition #4.
 If rank(A) < n, then nullity(A) ≥ 1, meaning a non-trivial kernel exists — no inverse.

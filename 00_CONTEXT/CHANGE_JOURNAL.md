@@ -4,6 +4,31 @@
 
 Add short entries when context, structure, or domain boundaries change.
 
+## 2026-12-12 — Finished the B2-LA assessed path
+
+- Completed Sheet 2, the low-rank image project and checker, and the marked 90-minute exam. All three lab references and the seven project test groups passed. Independent calculations reproduced the new marking guides.
+- Consolidated the three guided lecture copies into the existing teaching route and archived the copies under `_archive/CSE103_Linear_Algebra/lectures/`. Lab and exercise links now go to the original chapters. Ran 19 Python blocks and two TypeScript examples from the active chapters.
+
+## 2026-12-12 — B2-LA spectral reading and practice
+
+- Organized the existing Chapters 10–14 and their exercises into one sequence. Corrected the population recurrence, repeated PCA eigenvalues, rectangular SVD shapes, and the ratings projection.
+- Ran nine standalone Python blocks with NumPy 2.3.1 and separately checked the eigenpairs, population evolution, PCA scores, SVD reconstruction, and rating prediction. The repository-wide link check found zero broken links.
+
+## 2026-12-12 — B2-LA chapter-first study route
+
+- Organized existing Chapters 01–14 as primary reading. Unit 4 uses the existing Gram–Schmidt and least-squares chapters and their challenges. Corrected the distinction between orthogonal projection and general projection, and verified the quadratic, cubic, and quartic residuals in Chapter 09.
+- Addressed Claude's Unit 3 review by clarifying the proofs and extending the existing lab checker for exact arithmetic, return types, and late pivots in rectangular matrices.
+
+## 2026-12-12 — B2-LA linear maps and grader review
+
+- Added the lesson, checked lab, and worked sheet for linear maps, rank, and determinants. Lab 3 compares exact elimination with 128 seeded cases using square submatrices. The legacy rank example now identifies the equation that reduces to a zero row and derives the complete solution set.
+- Addressed Claude's findings on basis coordinates and elimination. The reviewed checkers expose rounding, missed contradictions, and caller mutation. All three checkers reject candidates that exit at import.
+
+## 2026-12-12 — Started the B2-LA assessed path
+
+- Added two lessons and Python labs for ordered basis coordinates and exact Gaussian elimination. The checkers accepted the references and rejected the starters and targeted faults. The syllabus maps the remaining sequence to TUM MA0901 and specifies a 90-minute written exam.
+- Corrected zero-vector and coplanarity cases, row-operation and determinant rules, the condition number of the normal equations, covariance eigenvalues, and the condition number of a singular square matrix.
+
 ## 2026-12-12 — Independent B2-FPV review
 
 - Made the lower-bound midpoint and width argument explicit. Clarified the decoder contract, arithmetic guards, and batch composition proof in the lessons and marking guides.

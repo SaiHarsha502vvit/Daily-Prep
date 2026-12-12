@@ -4,6 +4,8 @@
 
 ---
 
+**Unit 5, step 2.** Use the eigenpair checks from [Chapter 10](10_Eigenvalues_Eigenvectors.md) to verify AP = PD. Then predict what happens to each mode in the [population challenge](#section-challenge).
+
 ## Why Diagonal Matrices Are Easy
 
 A diagonal matrix D acts like a bunch of independent scaling operations:
@@ -71,13 +73,13 @@ When eigenvalues repeat (algebraic multiplicity > 1), it MAY still be diagonaliz
 
 ```
 Case 1: n distinct eigenvalues → ALWAYS diagonalizable
-A = | 4  1 |    λ₁ = 2, λ₂ = 3 (distinct)
+A = | 4  1 |    λ₁ = 2, λ₂ = 5 (distinct)
     | 2  3 |    → Diagonalizable. ✓
 
 Case 2: Repeated eigenvalue, but enough eigenvectors → STILL diagonalizable
 A = | 2  0 |    λ₁ = λ₂ = 2 (repeated)
     | 0  2 |    
-    A = 2I, every vector is an eigenvector. E₂ = ℝ² (2D eigenspace).
+    A = 2I, every nonzero vector is an eigenvector. E₂ = ℝ² (2D eigenspace).
     → Diagonalizable (A = PDP⁻¹ = P(2I)P⁻¹ = 2I = A). ✓
 
 Case 3: Repeated eigenvalue, too few eigenvectors → NOT diagonalizable (defective)
@@ -173,8 +175,7 @@ A¹⁰⁰ = | 2  1 || 1     0   ||  1  -1 |
      = | 2-3¹⁰⁰     -2+2·3¹⁰⁰ |
        | 1-3¹⁰⁰     -1+2·3¹⁰⁰ |
 
-Direct computation of A¹⁰⁰ would require 99 matrix multiplications.
-Diagonalization reduces it to 2 multiplications + evaluating 3¹⁰⁰.
+Multiplying by A repeatedly would take 99 matrix multiplications. Repeated squaring also computes a single power efficiently. Once P and P⁻¹ are known, diagonalization gives a formula for every power.
 ```
 
 ---
@@ -249,8 +250,8 @@ After ~10 steps, Tᵏπ₀ ≈ π* regardless of starting distribution.
 > A biologist models a rabbit population split between two habitats (forest and field). Each year:
 >
 > ```
-> A = | 0.6   0.3 |    (row i, col j) = fraction that moves from habitat j to habitat i
->     | 0.4   0.7 |    + births included in the fractions
+> A = | 0.6   0.3 |    (row i, col j) = fraction of habitat j present in habitat i the next year
+>     | 0.4   0.7 |    Each column sums to one, so A alone preserves population.
 > ```
 >
 > **Q1:** Find eigenvalues of A. Verify using trace and det.
@@ -261,7 +262,7 @@ After ~10 steps, Tᵏπ₀ ≈ π* regardless of starting distribution.
 >
 > **Q4:** Does the population stabilize? If so, what is the long-run proportion in each habitat?
 >
-> **Q5 (Stretch):** Suppose we add 10 rabbits to the field each year: pₙ₊₁ = Apₙ + c where c = (0, 10)ᵀ. This is not a pure eigenvalue problem. Express pₙ as p₀ + (Iₙ + A + A² + ... + Aⁿ⁻¹)c using diagonalization to compute the geometric series.
+> **Q5 (Stretch):** Suppose we add 10 rabbits to the field each year: pₙ₊₁ = Apₙ + c where c = (0, 10)ᵀ. This is not a pure eigenvalue problem. Express pₙ as Aⁿp₀ plus the contributions from each year's addition. Use the eigenbasis to sum each contribution, including the eigenvalue 1.
 
 <details>
 <summary>Full answers</summary>
@@ -348,37 +349,23 @@ rate (0.3)ⁿ — after n=3 steps, error is < 3% of original perturbation.
 
 Q5: Series pₙ with immigration
 
-pₙ₊₁ = Apₙ + c
-Solution: pₙ = Aⁿp₀ + (I + A + A² + ... + Aⁿ⁻¹)c
+After n updates,
+  pₙ = Aⁿp₀ + (I + A + A² + ... + Aⁿ⁻¹)c.
 
-The geometric series S = I + A + ... + Aⁿ⁻¹ = (Aⁿ - I)(A - I)⁻¹
+In the basis P = [v₁ v₂], the sum has diagonal entries
+  n, since λ₁ = 1;
+  (1 - (0.3)ⁿ)/(1 - 0.3), since λ₂ = 0.3.
+This calculation works even though A - I is singular.
 
-Using diagonalization: Aⁿ = PDⁿP⁻¹, so:
-Aⁿ - I = P(Dⁿ - I)P⁻¹
+The initial population has coordinates (100/7, 400/7).
+The yearly addition c = (0,10) has coordinates (10/7, -30/7).
+Therefore
+  pₙ = ((100 + 10n)/7) v₁
+     + ((400/7)(0.3)ⁿ - (30/7)(1 - (0.3)ⁿ)/0.7) v₂.
 
-(Dⁿ - I) = | 1-1      0       | = | 0        0       |
-            |   0   0.3ⁿ-1    |   | 0   0.3ⁿ-1       |
-
-Similarly, A - I = P(D - I)P⁻¹
-(D - I) = | 0      0    |     (A - I) is singular since λ₁ = 1!
-          | 0   -0.7    |
-
-The issue: when λ₁ = 1 is an eigenvalue, (A - I) is singular (not invertible).
-The geometric series sum I + A + ... + Aⁿ⁻¹ diverges in the λ₁=1 direction.
-
-Physically: if immigration adds rabbits and the population naturally stabilizes
-(λ₁ = 1), the total population grows without bound. The field population
-accumulates immigrants indefinitely.
-
-Quantitatively for the λ₂ component:
-Series acting on v₂: I + A + ... + Aⁿ⁻¹ applied to v₂-direction
-= (1 + 0.3 + 0.3² + ... + 0.3ⁿ⁻¹)v₂ = (1-0.3ⁿ)/(1-0.3) · v₂ → 1/0.7 · v₂ (convergent!)
-
-For the λ₁ component: (1 + 1 + ... + 1) = n → grows linearly with n.
-
-Total population grows linearly: each year's immigration adds to a stable
-"native" population. This is the fundamental difference between λ < 1
-(immigration absorbed) and λ = 1 (immigration accumulates).
+At n = 1 this gives (60, 50), as does one direct update.
+The additive term in the v₂ direction stays bounded. The total population
+grows by 10 each year because A preserves the sum and c adds 10.
 ```
 
 </details>

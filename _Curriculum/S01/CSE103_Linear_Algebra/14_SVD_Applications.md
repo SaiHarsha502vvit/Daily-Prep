@@ -4,6 +4,8 @@
 
 ---
 
+**Unit 5, step 5.** Reuse the factors from [Chapter 13](13_SVD_Definition.md) to compare approximation errors, connect SVD to PCA, and work through the [ratings challenge](#section-challenge).
+
 ## SVD as a Universal Tool
 
 The SVD A = UΣVᵀ is not just a mathematical curiosity — it is the engine powering image compression, recommendation systems, NLP, search engines, and numerical solvers. This chapter applies SVD to four major domains:
@@ -23,7 +25,7 @@ The SVD A = UΣVᵀ is not just a mathematical curiosity — it is the engine po
 
 Each term σᵢuᵢvᵢᵀ is a **rank-1 matrix** (outer product of two vectors).
 
-**Question:** What is the closest rank-k matrix to A (in the Frobenius norm ||A-B||_F² = Σᵢⱼ(Aᵢⱼ-Bᵢⱼ)²)?
+**Question.** What is the closest matrix of rank at most k to A in the Frobenius norm? The squared norm of A − B is the sum of its squared entries.
 
 **Eckart–Young Theorem:** The best rank-k approximation to A is:
 
@@ -33,7 +35,7 @@ The approximation error is:
 
 **||A - Aₖ||_F² = σₖ₊₁² + σₖ₊₂² + ... + σᵣ²**
 
-**Why this works:** Among all rank-k matrices B, the one minimizing ||A-B||_F is obtained by keeping only the top-k terms of the SVD expansion. The "information" in A is ranked by singular values — σ₁ captures the most, σ₂ second-most, etc. Truncating at k keeps the most important structure.
+Each retained term accounts for σᵢ² of the squared Frobenius norm. The theorem gives the smallest reconstruction error under that norm. A feature important to another task can still lie in a discarded direction.
 
 ---
 
@@ -49,15 +51,11 @@ An image is a matrix M ∈ ℝᵐˣⁿ (grayscale: pixel intensities). SVD gives
 
 ```python
 import numpy as np
-import matplotlib.pyplot as plt
 
-# Simulate a grayscale image
-np.random.seed(42)
-M = np.zeros((100, 100))
-# Create simple pattern: rank-2 structure
-for i in range(100):
-    for j in range(100):
-        M[i,j] = np.sin(i*0.1) * np.cos(j*0.1)
+# Combine two independent separable patterns into a rank-two image.
+grid = np.arange(100) * 0.1
+M = np.outer(np.sin(grid), np.cos(grid))
+M += 0.4 * np.outer(np.cos(2 * grid), np.sin(2 * grid))
 
 # SVD
 U, s, Vt = np.linalg.svd(M, full_matrices=False)
@@ -83,18 +81,17 @@ for k in [1, 2, 5, 20]:
 ### Concrete Numerical Example
 
 ```
-A = | 3  6 |    (a rank-1 matrix of size 2×2 + noise)
+A = | 3  6 |    (a rank-1 matrix of size 3×2 with a perturbation)
     | 4  8 |
     | 0  0.5|
 
-True structure: first two rows = [1,2] · (3,4)... let's examine SVD:
+Without the final 0.5 entry, the second column is twice the first.
 
 This matrix is approximately rank-1 (columns proportional).
 col1 ≈ (3,4,0), col2 ≈ (6,8,0.5)
 
 SVD gives:
-σ₁ ≈ 10.7 (dominant — captures the rank-1 structure)
-σ₂ ≈ 0.25 (small — captures the noise/deviation in col3)
+σ₁ ≈ 11.189 and σ₂ ≈ 0.223. The rank-1 approximation discards the second term, with Frobenius reconstruction error σ₂.
 
 Best rank-1 approximation:
 A₁ = σ₁ · u₁ · v₁ᵀ
@@ -212,7 +209,7 @@ print(x_lstsq)  # [1., 2.]
 
 ---
 
-## 3. PCA via SVD (The Production Method)
+## 3. PCA via SVD
 
 In Chapter 12, we computed PCA by:
 1. Form covariance matrix C = X̃ᵀX̃/n
@@ -227,9 +224,9 @@ Apply SVD directly to the centered data matrix X̃:
 
 **X̃ = UΣVᵀ**
 
-Then: X̃ᵀX̃ = VΣUᵀUΣVᵀ = VΣ²Vᵀ
+Then X̃ᵀX̃ = VΣᵀUᵀUΣVᵀ = V(ΣᵀΣ)Vᵀ. The factor Σ can be rectangular.
 
-So the columns of V ARE the eigenvectors of X̃ᵀX̃ (= principal components), and the eigenvalues of the covariance matrix are Σ²/n.
+So the columns of V ARE the eigenvectors of X̃ᵀX̃ (= principal components), and the covariance eigenvalues are the squared singular values divided by n, with zeros for any additional null directions.
 
 ```python
 import numpy as np
@@ -263,9 +260,7 @@ components, scores, ratios = pca_svd(X, k=2)
 print(f"PC1: {ratios[0]:.1%} variance, PC2: {ratios[1]:.1%} variance")
 ```
 
-**Why this is better:** The condition number of X̃ is κ, so condition number of X̃ᵀX̃ is κ². For data with condition number 1000 (common in sensor data), computing X̃ᵀX̃ has condition number 10⁶ — losing 6 significant digits. SVD directly on X̃ avoids this.
-
-**scikit-learn** uses SVD internally for `sklearn.decomposition.PCA`. Never use `np.linalg.eigh(X.T @ X)` for PCA in production.
+For centered data of full column rank, κ₂(X̃ᵀX̃) = κ₂(X̃)². For example, κ₂(X̃) = 1000 gives κ₂(X̃ᵀX̃) = 10⁶. Forming the covariance can make small directions harder to resolve in floating point. Applying SVD directly to centered data avoids forming the squared matrix.
 
 ---
 
@@ -318,7 +313,7 @@ with high weights for engine, fuel.
 To find documents relevant to query q (a new word vector):
 
 1. Project q into topic space: q_topics = Σₖ⁻¹ Uₖᵀ q
-2. Find documents closest in topic space: cosine similarity with rows of Vₖ
+2. Compare the query against rows of Vₖ. The example uses dot-product scores. Divide each score by the product of the query and document norms if using cosine similarity.
 3. Return top-k documents.
 
 ```python
@@ -347,7 +342,7 @@ q = np.array([1, 1, 0, 0, 0, 0], dtype=float)
 # Project query to topic space
 q_topics = np.linalg.solve(np.diag(sk), Uk.T @ q)  # shape (k,)
 
-# Document topic vectors (rows of Vtk, each shape (k,))
+# Document topic vectors (rows of Vtk.T, each of length k)
 doc_scores = Vtk.T @ q_topics  # shape (4,) — similarity scores
 
 print("Document relevance scores:", doc_scores)
@@ -360,11 +355,14 @@ print("Document relevance scores:", doc_scores)
 
 ## 5. Numerical Rank and Thresholding
 
-**Problem:** Every computed SVD has small but non-zero "singular values" due to floating-point errors. How do you know the true rank?
+**Problem.** Rounding or noise can turn exact zeros into small computed singular values. Numerical rank depends on the tolerance and matrix scale.
 
 **Answer:** Choose a threshold ε and count singular values above it.
 
 ```python
+import numpy as np
+
+
 def numerical_rank(A, threshold=1e-10):
     """Compute numerical rank via SVD thresholding."""
     _, s, _ = np.linalg.svd(A)
@@ -373,16 +371,17 @@ def numerical_rank(A, threshold=1e-10):
     return np.sum(s > tol)
 
 # Example: rank-2 matrix corrupted by floating-point noise
-U_true = np.random.randn(100, 2)
-V_true = np.random.randn(50, 2)
+rng = np.random.default_rng(42)
+U_true = rng.standard_normal((100, 2))
+V_true = rng.standard_normal((50, 2))
 A_rank2 = U_true @ V_true.T
-A_noisy = A_rank2 + 1e-12 * np.random.randn(100, 50)
+A_noisy = A_rank2 + 1e-12 * rng.standard_normal((100, 50))
 
 print(numerical_rank(A_noisy))  # Should print 2 (ignores the 1e-12 noise)
 print(numerical_rank(A_noisy, threshold=1e-14))  # Might print higher — too tight
 ```
 
-NumPy's `np.linalg.matrix_rank` does exactly this internally.
+A library rank routine may choose a default tolerance based on dimensions and machine precision. The example deliberately uses an explicit relative threshold.
 
 ---
 
@@ -402,11 +401,11 @@ NumPy's `np.linalg.matrix_rank` does exactly this internally.
 >
 > **Q1:** Replace the missing entries with the column means (a common preprocessing step). Call this matrix R̃.
 >
-> **Q2:** Center each row of R̃ by subtracting the row mean. This adjusts for different user rating scales.
+> **Q2:** Center each row of R̃ by subtracting the row mean. This removes differences in users' average rating levels. It leaves differences in the spread of their ratings.
 >
 > **Q3:** Compute the rank-1 approximation R̃₁ (by hand or describe the computation).
 >
-> **Q4:** The two large singular values suggest two latent factors. Looking at the rating patterns, what might the two latent "taste dimensions" represent?
+> **Q4:** Compute the singular values of the centered matrix and report the fraction of its squared Frobenius norm captured by the first two. Inspect the loadings before interpreting the directions.
 >
 > **Q5 (Stretch):** A new user rates: Song 1 = 5, Song 2 = 4 (and the rest unknown). How would you predict their rating for Song 4 using the SVD latent space?
 
@@ -451,69 +450,22 @@ U5: [-1.80  -0.80  1.20  0.20  1.20]  (mild rock preference)
 
 ────────────────────────────────────────────
 
-Q3: Rank-1 approximation
+Q3. Let Z be the centered matrix above. Compute its singular values and vectors.
+The rank-one approximation of Z is Z₁ = σ₁u₁v₁ᵀ.
+Add the row means to obtain the corresponding approximation to ratings.
 
-Rank-1 SVD: A₁ = σ₁u₁v₁ᵀ
+Q4. The singular values are approximately 5.967, 3.472, 1.177, 1.110, 0.
+The first two components capture about 70.8% and 24.0% of the centered
+matrix's squared Frobenius norm, or 94.8% together. The first direction
+contrasts Songs 1–2 with Songs 4–5. Inspect the loadings before naming
+the second direction. The ratings alone do not identify musical genres.
 
-The dominant singular vector captures the main variance direction.
-Looking at the data: users split into "pop" (high S1,S2) and "rock" (high S3,S4,S5).
-
-σ₁ captures this pop/rock split.
-u₁: reflects user preferences (+big for pop lovers, -big for rock lovers)
-v₁: reflects song genre (+big for pop songs, -big for rock songs)
-
-The rank-1 approximation would reconstruct a matrix where
-pop lovers × pop songs = high predicted rating,
-rock lovers × rock songs = high predicted rating,
-and cross-genre predictions are low.
-
-────────────────────────────────────────────
-
-Q4: Two latent taste dimensions
-
-Given two significant singular values σ₁ >> σ₂ > 0:
-
-DIMENSION 1 (σ₁, dominant):
-  Users U1, U2 have positive scores (high ratings for S1, S2 = "pop")
-  Users U3, U4, U5 have negative scores (high ratings for S3, S4, S5 = "rock/alternative")
-  
-  This is a "pop vs. rock" dimension.
-
-DIMENSION 2 (σ₂):
-  U4 rates S3 extremely high (5) but S5 only 2.75 (gap within "rock")
-  U3 rates S4 AND S5 high equally (5, 5)
-  
-  This might be "metal/hard rock vs. indie/soft rock" within the rock dimension.
-  Or it could capture another nuance: "electronic vs. acoustic."
-
-The first factor captures 80-90% of variance; the second captures another 5-10%.
-Two dimensions suffice to model most of the user preferences.
-
-────────────────────────────────────────────
-
-Q5: New user song prediction
-
-New user: q = (5, 4, ?, ?, ?) → fill with col means → center
-
-We only know S1=5, S2=4. Fill S3, S4, S5 with their column means: 4.33, 3.0, 2.75.
-Row mean of new user ≈ (5+4+4.33+3.0+2.75)/5 = 3.82.
-Centered new user: x_new = (1.18, 0.18, 0.51, -0.82, -1.07)
-
-Project to SVD latent space:
-x_topics = Σₖ⁻¹ Uₖᵀ x_new
-
-Predicted ratings for all songs:
-r_pred = x_topics · Vₖᵀ  (+ add back row mean and column means)
-
-For Song 4 (S4): the new user resembles U1 and U2 (pop fans) based on their
-high S1/S2 ratings. Pop fans gave S4 low ratings (1-2 stars).
-Predicted rating for S4: likely LOW (≈ 1-2).
-
-For Song 3 (S3): rock song, pop fan would likely rate ≈ 3-4 (lower than rock fans).
-
-This is exactly how collaborative filtering in recommendation systems works:
-find where a user sits in latent taste space → predict unseen ratings from
-similar users' behavior → recommend highest-predicted songs.
+Q5. Apply the same preprocessing to the new user's song vector. Let x be
+the resulting centered row, and let V₂ contain the two retained right
+singular vectors. The score row is xV₂. Reconstruct it as (xV₂)V₂ᵀ, then
+restore the new user's row mean. This gives about 2.99 for Song 4.
+The example uses mean imputation and gives a model estimate. Test the
+model on held-out ratings before trusting its predictions.
 ```
 
 </details>
@@ -591,4 +543,4 @@ Master the SVD and you understand the engine that powers most of modern data sci
 
 > [< Previous: 13 SVD Definition](13_SVD_Definition.md) | [Course Index](README.md)
 >
-> **CSE103 Linear Algebra — COMPLETE** ✓
+> [Course practice and assessment status](README.md#b2-la--linear-algebra)

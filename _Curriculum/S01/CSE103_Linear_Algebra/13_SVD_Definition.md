@@ -4,6 +4,8 @@
 
 ---
 
+**Unit 5, step 4.** Follow the existing rectangular example before doing the [SVD challenge](#section-challenge). Check both the factor shapes and the reconstructed matrix.
+
 ## The Limitation of Eigendecomposition
 
 We've studied A = PDP⁻¹ and the special case A = QΛQᵀ for symmetric matrices. Both require:
@@ -50,7 +52,7 @@ The vectors {u₁, ..., u_r} (r = rank(A)) are an orthonormal set in ℝᵐ. Ext
 
 **Step 4:** Verify A = UΣVᵀ.
 
-For each vⱼ: A vⱼ = σⱼ uⱼ (by definition of uⱼ). So AV = UΣ. Since V is orthogonal: **A = UΣVᵀ**.
+For each positive singular value, Avⱼ = σⱼuⱼ by construction. Right singular vectors for zero eigenvalues of AᵀA satisfy Avⱼ = 0 because their squared image norms are zero. These equations give AV = UΣ. Since V is orthogonal: **A = UΣVᵀ**.
 
 ---
 
@@ -70,7 +72,7 @@ A    =   U    ·   Σ   ·  Vᵀ
 (m×n)  (m×m)  (m×n)  (n×n)
 ```
 
-The singular values σ₁ ≥ σ₂ ≥ ... ≥ σₙ ≥ 0 are unique (though U and V may not be).
+The singular values are unique. The diagonal of the m×n factor has min(m,n) entries, including zeros when the rank is smaller. The vectors in U and V may vary in sign or within a repeated singular subspace.
 
 ---
 
@@ -89,7 +91,7 @@ AAᵀ has m eigenvalues: σ₁² ≥ σ₂² ≥ ... ≥ σᵣ² > 0 = 0 = ... =
 
 The non-zero eigenvalues match! The zero eigenvalues differ in count (n-r vs m-r).
 
-For SYMMETRIC A (m=n, A=Aᵀ): AᵀA = A². Singular values = |eigenvalues|. Left and right singular vectors are the same (up to sign) as eigenvectors. SVD reduces to the spectral theorem.
+For real symmetric A, AᵀA = A², so singular values are the magnitudes of the eigenvalues. You can choose an SVD using an orthonormal eigenbasis for V. For a negative eigenvalue, the corresponding left singular vector has the opposite sign. If eigenvalues of opposite sign have equal magnitude, a different valid singular basis can mix their directions.
 
 ---
 
@@ -131,7 +133,7 @@ Expand along row 1:
 
 Eigenvalues: λ₁ = 3, λ₂ = 1, λ₃ = 0
 
-Singular values: σ₁ = √3, σ₂ = 1, σ₃ = 0
+The 2×3 factor has two diagonal singular values, √3 and 1. The zero eigenvalue of AᵀA identifies the extra right null-space direction.
 
 STEP 3: Right singular vectors V (eigenvectors of AᵀA)
 
@@ -147,26 +149,9 @@ For λ₂ = 1: (AᵀA - I)v = 0
 |  0   1   0 |
 v₂ = (1, 0, -1)/√2   (normalized)
 
-For λ₃ = 0: (AᵀA)v = 0
-|  1  1   0 |   RREF: |1  0  1| → v₁=-v₃
-|  1  2   1 |         |0  1 -1| → v₂=v₃
-|  0  1   1 |         |0  0  0|
-v₃ = (-1, 1, -1)/√3... wait: (-1)²+1²+(-1)²=3. Hmm, let's use (1,-1,1)/√3.
-Actually need v₁+v₃=0, v₂=v₃: if v₃=1: v₁=-1, v₂=1
-v₃ = (-1, 1, 1)/√3... let me verify: [1 1 0]·(-1,1,1) = -1+1+0=0 ✓
-[1 2 1]·(-1,1,1) = -1+2+1=2 ≠ 0. Recompute.
-
-RREF of AᵀA:
-| 1  1  0 |    R2←R2-R1:  | 1  1  0 |    R2←R2/1: | 1  1  0 |
-| 1  2  1 |               | 0  1  1 |              | 0  1  1 |
-| 0  1  1 |    R3←R3-R2:  | 0  0  0 |              | 0  0  0 |
-
-R1←R1-R2: | 1  0  -1 |
-           | 0  1   1 |
-           | 0  0   0 |
-
-Free variable v₃: v₁ = v₃, v₂ = -v₃. Set v₃=1: v = (1,-1,1).
-||v|| = √3. v₃ = (1,-1,1)/√3.
+For λ₃ = 0, solve Av = 0. This is equivalent to AᵀAv = 0,
+since vᵀAᵀAv = ||Av||². The rows of A give x + y = 0 and y + z = 0.
+Taking z = 1 gives (1,-1,1). Normalize to obtain v₃ = (1,-1,1)/√3.
 
 STEP 4: Left singular vectors U
 
@@ -179,8 +164,7 @@ u₁ = (3,3)ᵀ / (√6 · √3) = (3,3) / (3√2) = (1,1)/√2
 u₂ = Av₂/σ₂ = | 1  1  0 | (1/√2)(1,0,-1)ᵀ / 1
                | 0  1  1 |
 A·(1,0,-1)ᵀ = (1+0+0, 0+0-1) = (1,-1)
-u₂ = (1,-1)/√2 / (√2 · 1) = (1,-1)/√2 ... wait
-Actually u₂ = A·v₂/σ₂ = (1/√2)A(1,0,-1)ᵀ / 1 = (1,-1)/√2
+u₂ = A·v₂/σ₂ = (1,-1)/√2
 ||u₂|| = ||((1,-1)/√2)|| = √(1/2+1/2) = 1 ✓
 
 STEP 5: Assemble SVD
@@ -218,11 +202,9 @@ SVD directly reveals the four fundamental subspaces of A (Chapter 03):
 
 ---
 
-## Thin SVD (Compact SVD)
+## Reduced and compact SVD
 
-For computation, the **thin SVD** (also called economy or compact SVD) is often used:
-
-If rank(A) = r, only the first r singular vectors matter:
+A reduced SVD retains p = min(m,n) vector pairs, including any pairs with zero singular value. A rank-compact SVD retains the r pairs with positive singular values:
 
 ```
 A = U_r · Σ_r · V_rᵀ
@@ -232,7 +214,7 @@ U_r: m×r (first r columns of U)
 V_r: n×r (first r columns of V)
 ```
 
-The rest (columns r+1 to min(m,n)) are in the null spaces and contribute nothing to A.
+The omitted zero modes contribute nothing to A. Use the full factors when you need complete bases for both null spaces.
 
 ```python
 import numpy as np
@@ -242,7 +224,7 @@ A = np.array([[1, 1, 0], [0, 1, 1]], dtype=float)
 # Full SVD
 U, s, Vt = np.linalg.svd(A, full_matrices=True)
 print("U:", U.shape)    # (2, 2)
-print("s:", s)          # [√3, 1] (non-zero singulars; svd drops the 0)
+print("s:", s)          # [√3, 1] (min(m,n) entries here)
 print("Vt:", Vt.shape)  # (3, 3)
 
 # Thin SVD (more efficient for tall matrices)
@@ -256,7 +238,7 @@ A_reconstructed = U_thin @ np.diag(s_thin) @ Vt_thin
 print(np.allclose(A, A_reconstructed))  # True
 ```
 
-Note: `np.linalg.svd` returns Vᵀ, not V. Also, it only returns non-zero singular values in `s`.
+The returned factor is Vᵀ. The array `s` has min(m,n) entries in both modes. If some diagonal singular values are zero in exact arithmetic, the returned array can include zeros or small computed values.
 
 ---
 
@@ -370,29 +352,14 @@ N(A) = last 0 columns of V = {} = {0}
 
 Q5: Reconstruct A
 
-Σ = | 5  0 |    (2×2 thin version... but Σ should be m×n = 3×2)
-    | 0  2 |
-    | 0  0 |
+In the full factorization, Σ has three rows and two columns:
+  Σ = | 5  0 |
+      | 0  2 |
+      | 0  0 |
 
-A = U · Σ · Vᵀ
-
-= | 4/5   0   3/5 | | 5  0 | | 1  0 |
-  | 3/5   0  -4/5 | | 0  2 | | 0  1 |
-  |  0    1    0  | | 0  0 |
-
-UΣ = | 4/5·5 + 0 + 0   4/5·0 + 0·2 + 3/5·0 |   | 4   0 |
-     | 3/5·5 + 0 + 0   3/5·0 + 0·2 - 4/5·0 | = | 3   0 |
-     |  0 + 1·0 + 0     0 + 1·2 + 0        |   | 0   2 |
-
-Wait, UΣ = U · Σ where U is 3×3 and Σ is 3×2:
-
-UΣ = | 4/5   0   3/5 | | 5  0 |   | 4/5·5+0+0    4/5·0+0·2+3/5·0 |   | 4  0 |
-     | 3/5   0  -4/5 | | 0  2 | = | 3/5·5+0+0    3/5·0+0·2-4/5·0 | = | 3  0 |
-     |  0    1    0  | | 0  0 |   | 0+1·0+0      0+1·2+0          |   | 0  2 |
-
-(UΣ)Vᵀ = | 4  0 | | 1  0 | = | 4  0 |
-          | 3  0 | | 0  1 |   | 3  0 | = A ✓
-          | 0  2 |             | 0  2 |
+The first column of UΣ is 5u₁ = (4,3,0).
+The second column is 2u₂ = (0,0,2).
+Vᵀ is the 2×2 identity, so UΣVᵀ reconstructs A.
 ```
 
 </details>
@@ -409,7 +376,7 @@ Input (ℝⁿ) →[Vᵀ: rotate]→ Intermediate (ℝⁿ) →[Σ: scale/embed]�
 
 The singular values σᵢ tell you how much stretching happens in each of the r principal directions. Small singular values = near-degenerate directions. Zero singular values = directions in the null space.
 
-The **condition number** of A = σ₁/σᵣ (ratio of largest to smallest non-zero singular value) measures numerical sensitivity. Large condition number → ill-conditioned system → small errors in b cause large errors in x = A⁻¹b.
+For an invertible square matrix, $\kappa_2(A)=\sigma_{\max}/\sigma_{\min}$ bounds the worst-case relative amplification when solving $Ax=b$ for perturbations in a nonzero $b$. A singular square matrix has infinite inverse condition number in this convention. With positive rank $r$, $\sigma_1/\sigma_r$ measures conditioning only on the subspace orthogonal to the null space, where $A$ maps invertibly onto its range.
 
 ---
 
@@ -428,7 +395,7 @@ The **condition number** of A = σ₁/σᵣ (ratio of largest to smallest non-ze
 - Right singular vectors (columns of V) span the INPUT space (ℝⁿ)
 
 **Mistake 4: SVD not unique**
-- If σᵢ = σⱼ (repeated singular values), the corresponding singular vectors can be any orthonormal basis for the repeated eigenspace. The singular values themselves are unique.
+- For a repeated positive singular value σ, choose an orthonormal basis for its right singular subspace. The paired left vectors are Av/σ. A change of basis in that block must be applied to both factors to preserve A.
 
 ---
 

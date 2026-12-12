@@ -1,10 +1,41 @@
 # CSE103 — Linear Algebra
 
-## Semester 1 · Foundations
+## B2-LA · Linear Algebra
+
+The [programme](../../PROGRAMME.md) places this course in term B2. Use the existing chapters as the primary reading. The labs below give you checkpoints for proofs and runnable work. Start with [B1-DISC, Discrete Mathematics](../CSE101_Discrete_Mathematics/README.md) for proof and notation. Labs use exact rational arithmetic with the Python standard library. The assessed image project uses NumPy. The verification environment was Python 3.13 and NumPy 2.3.1.
+
+The course follows the topic scope of TUM's MA0901, an 8-credit module with a 90-minute written examination. The local assessment will use the same exam duration. [TUM module handbook, p. 538](https://www.ed.tum.de/fileadmin/w00byg/ed/03_Studium/Ingenieurwissenschaften_B._Sc/Dokumente/Modulhandbuch/Modulhandbuch_BSCES_2019_FPSO.pdf#page=538) · [TUM linear algebra lecture notes](https://www.math.cit.tum.de/fileadmin/w00ccg/algebra/people/kemper/lectureNotes/LA_Inf.pdf#page=3)
+
+| Unit | Read in order | Then practice |
+| --- | --- | --- |
+| 1 · Vectors and bases | [01 Vectors](01_Vectors.md), then [02 Linear independence and basis](02_Linear_Independence_Basis.md). | Use the [coordinate uniqueness proof](02_Linear_Independence_Basis.md#coordinates-in-a-basis). Run [Lab 1](labs/LAB1_Coordinates_In_An_Ordered_Basis.md). |
+| 2 · Elimination | [05 Gaussian elimination](05_Linear_Systems_Gaussian_Elimination.md). | Trace a [full augmented reduction](05_Linear_Systems_Gaussian_Elimination.md#reduced-row-echelon-form-rref). Run [Lab 2](labs/LAB2_Classify_Linear_Systems.md). |
+| 3 · Linear maps, rank, and determinants | [04 Matrices as transformations](04_Matrices_as_Transformations.md), [03 Rank and null space](03_Subspaces_Rank_Null_Space.md), [06 Determinants](06_Determinants.md), then [07 Inverse and rank](07_Inverse_Rank_Full_Picture.md). | Apply the [rank and solvability checks](03_Subspaces_Rank_Null_Space.md#how-rank-determines-solvability-of-ax--b). Run [Lab 3](labs/LAB3_Check_Rank_And_Determinant.md) and complete [Sheet 1](exercises/SHEET1_Coordinates_Elimination_And_Maps.md). |
+| 4 · Orthogonality, projection, and least squares | Review the [dot product](01_Vectors.md#the-dot-product-measuring-alignment), then read [08 Orthogonality and Gram–Schmidt](08_Orthogonality_Gram_Schmidt.md) and [09 Projections and least squares](09_Projections_Least_Squares.md). | Do the [orthonormal-basis challenge](08_Orthogonality_Gram_Schmidt.md#section-challenge), then the [least-squares fitting challenge](09_Projections_Least_Squares.md#section-challenge). Check the squared residuals before comparing model degrees. |
+| 5 · Eigenvalues and spectral methods | [10 Eigenvalues](10_Eigenvalues_Eigenvectors.md), [11 Diagonalization](11_Diagonalization.md), [12 Spectral theorem and PCA](12_Spectral_Theorem_PCA.md), then [13 SVD](13_SVD_Definition.md) and [14 SVD applications](14_SVD_Applications.md). | Verify [eigenpairs](10_Eigenvalues_Eigenvectors.md#section-challenge), trace a [population recurrence](11_Diagonalization.md#section-challenge), then compare the [PCA subspace](12_Spectral_Theorem_PCA.md#section-challenge), [SVD reconstruction](13_SVD_Definition.md#section-challenge), and [rank-two ratings fit](14_SVD_Applications.md#section-challenge). Finish with [Sheet 2](exercises/SHEET2_Projections_And_Spectral_Methods.md). |
+
+## Assessment
+
+| Work | Weight |
+| --- | ---: |
+| Three graded labs in Units 1–3 | 20% |
+| [Sheet 1](exercises/SHEET1_Coordinates_Elimination_And_Maps.md) and [Sheet 2](exercises/SHEET2_Projections_And_Spectral_Methods.md) | 20% (10% each) |
+| [Low-rank image toolkit project](project/PROJECT_Low_Rank_Image_Toolkit.md) | 25% |
+| [90-minute final exam](exam/EXAM.md) | 35% |
+
+Average the three lab scores equally. Use the chapter challenges to practice before attempting the graded sheets and exam.
+
+## Verification
+
+All 19 chapter Python blocks ran in chapter order. Both TypeScript examples compiled in strict mode and passed numerical checks. All three lab references passed and their starters failed. The project reference passed seven test groups. The checker rejected wrong truncation, transposed factors, input mutation, invalid ranks, and an early exit. An independent calculation reproduced the Sheet 2 and exam answers and confirmed the marking totals.
+
+## Chapter reference
+
+The superseded guided copies are in [the repository archive](../../../_archive/CSE103_Linear_Algebra/lectures/). Their active material is in Chapters 02 (basis coordinates), 05 (elimination), and 03, 04, 06, and 07 (linear maps, rank, and determinants).
 
 > **Total estimated time:** ~130 hours (16 weeks, ~8h/week)
-> **Outcome:** You can REASON in vector and matrix space — "where is this image after rotation," "what's the principal direction of variance in this dataset," "is this system of equations over- or under-determined" — without translating into scalar component-wise math. Geometric intuition first; manipulation second.
-> **Capstone:** Build an image processing toolkit from scratch (rotation, scaling, edge detection via convolution, JPEG-style compression via SVD). Every operation is a matrix transformation. You'll see WHY linear algebra rules the visual world.
+> **Outcome.** Explain how a linear map changes vectors, classify a system by its rank and solve it, and use orthogonality and spectral decompositions to interpret or compress data.
+> **Chapter collection project.** Build a small image toolkit with matrix transformations and compare image reconstructions at different SVD ranks.
 
 ---
 
@@ -12,11 +43,11 @@
 
 Three reasons it matters more than students realize:
 
-1. **Machine learning is matrix multiplication.** Neural networks, attention mechanisms, PCA, recommender systems — all are matrix operations at scale. Without geometric intuition, you'll memorize formulas and never see the structure.
+1. **Machine learning uses linear maps and nonlinear functions.** Matrix operations appear in neural-network layers, attention, PCA and recommenders. Geometry explains what those operations preserve, project or discard.
 2. **Computer graphics is matrix transformations.** Rotating a character in a video game, projecting 3D to 2D, applying a camera filter — every pixel pipeline runs through matrices.
-3. **Numerical stability matters more than algebra.** A 100-line proof can collapse in floating-point because two nearly-parallel vectors cancel. Knowing the geometry tells you WHEN to expect numerical disaster (condition number) — and how to avoid it.
+3. **Exact results and floating-point results can differ.** Nearly dependent columns can make estimated coefficients sensitive to small errors in the data. Condition numbers help describe that sensitivity.
 
-The students who succeed in S07 ML are the ones who took THIS course seriously in S01.
+The same concepts appear again in [Numerical Methods](../../S03/CSE304_Numerical_Methods/README.md) and the later machine learning chapters.
 
 ---
 
@@ -301,10 +332,7 @@ Read [Ch07](07_Inverse_Rank_Full_Picture.md).
 
 ### UNIT 3 — Orthogonality (Weeks 8–9)
 
-**Real-world analogy: GPS triangulation**
-- Three satellites give you three distance measurements (a vector in distance-space).
-- Solving for your position is "project onto the satellite basis."
-- If satellite signals are nearly parallel (same direction), small errors blow up — this is the **condition number** appearing geometrically.
+Follow Unit 4 in the course sequence above. First construct an orthonormal basis. Then use the column space of a design matrix to describe the fitted values and check that its residual is orthogonal to the columns.
 
 | Week | Topic                                                                                              |
 | ---- | -------------------------------------------------------------------------------------------------- |
@@ -367,8 +395,9 @@ WHEN DO REAL EIGENVECTORS EXIST?
     the perpendicular direction has eigenvalue -1
 
 WHY THIS MATTERS:
-  - PCA on real data ALWAYS WORKS because the covariance matrix is
-    symmetric, so real eigenvectors are guaranteed.
+  - The real symmetric covariance matrix of centered data admits an
+    orthonormal eigenbasis. If eigenvalues coincide, an individual
+    principal direction in that eigenspace need not be unique.
   - In physics: a system with complex eigenvalues has OSCILLATION,
     not pure decay/growth. The imaginary part IS the oscillation frequency.
   - In graphics: pure rotations have no fixed direction (no real eigenvector)
@@ -408,7 +437,7 @@ Read [Ch13](13_SVD_Definition.md) and [Ch14](14_SVD_Applications.md): SVD defini
 
 ### Week 16 — Capstone
 
-**Image processing toolkit from scratch:**
+Build the [SVD image reconstruction feature](project/PROJECT_Low_Rank_Image_Toolkit.md) for the assessed capstone. The original toolkit outline gives additional applications:
 1. Rotate/scale/shear an image using matrix transformations
 2. Edge detection via convolution (Sobel kernel)
 3. JPEG-style compression via SVD (low-rank approximation)
@@ -420,7 +449,7 @@ Every operation links back to a specific week's concept. The capstone makes the 
 
 ## Problem Sets
 
-Each chapter's Section Challenge (see the Chapter Index above).
+Complete the two worked sheets in [Assessment](#assessment). Each chapter also has a Section Challenge.
 
 ## Where The Math Is Used Elsewhere
 

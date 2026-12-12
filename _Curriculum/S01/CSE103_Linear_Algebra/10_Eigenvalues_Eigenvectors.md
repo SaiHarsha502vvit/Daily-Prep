@@ -4,6 +4,8 @@
 
 ---
 
+**Unit 5, step 1.** Find and verify individual eigenpairs before using them as a basis in [Chapter 11](11_Diagonalization.md). Do the [eigenpair challenge](#section-challenge) by substituting each candidate into Av = λv.
+
 ## The Special Directions of a Transformation
 
 Every linear transformation A scrambles vectors: direction changes, magnitude changes. But some special vectors survive unchanged in direction — A just stretches or shrinks them.
@@ -130,7 +132,7 @@ Expanding along column 1 (most zeros there):
 Eigenvalues: λ₁ = 3, λ₂ = 5, λ₃ = 2 (the diagonal entries!)
 ```
 
-**For a 3×3 non-triangular matrix**, the characteristic polynomial is cubic: λ³ + (trace)λ² + (...)λ + det = 0. In practice, cubic formulas are unwieldy — numerical methods (like the QR algorithm) are used for n ≥ 3.
+**For a 3×3 non-triangular matrix**, the monic characteristic polynomial det(λI - A) has the form λ³ - trace(A)λ² + cλ - det(A), where c is the sum of the three principal 2×2 minors. In practice, cubic formulas are unwieldy — numerical methods (like the QR algorithm) are used for n ≥ 3.
 
 ---
 
@@ -192,7 +194,7 @@ For θ = 90°: λ = ±i.
 
 ## Symmetric Matrices: Real Eigenvalues Always
 
-**Theorem (Spectral Theorem, preview):** If A is symmetric (A = Aᵀ), then:
+**Theorem (Spectral Theorem, preview):** If A is real and symmetric (A = Aᵀ), then:
 1. All eigenvalues are REAL.
 2. Eigenvectors for different eigenvalues are ORTHOGONAL.
 
@@ -248,16 +250,16 @@ Check: sum = 8 = trace ✓,  product = 16 - 5 = 11 = det ✓
 
 ## Numerical Eigenvalue Computation: Power Iteration
 
-For large matrices (Google's link matrix has millions of rows), exact computation of det(A - λI) = 0 is impossible. The **power iteration** finds the dominant eigenvalue:
+For large matrices, explicitly forming the characteristic polynomial is often impractical. Power iteration can estimate the eigenvalue of largest magnitude from repeated matrix-vector products.
 
 **Algorithm:**
 ```
-Start with any random vector v₀.
+Start with a nonzero vector v₀.
 Repeat:
   w = Av
   v = w / ||w||    (normalize to avoid overflow)
 
-As k → ∞, v → dominant eigenvector (λ of largest |λ|).
+Estimate the eigenvalue using (vᵀAv)/(vᵀv) for a real iterate v.
 ```
 
 **Why it works:** Expand v₀ in the eigenbasis: v₀ = c₁v₁ + c₂v₂ + ... + cₙvₙ. Then:
@@ -267,9 +269,9 @@ Aᵏv₀ = c₁λ₁ᵏv₁ + c₂λ₂ᵏv₂ + ... + cₙλₙᵏvₙ
       = λ₁ᵏ[c₁v₁ + c₂(λ₂/λ₁)ᵏv₂ + ... ]
 ```
 
-If |λ₁| > |λ₂| ≥ ..., then (λᵢ/λ₁)ᵏ → 0 for i > 1. Only the λ₁ term survives.
+For this derivation, assume A has an eigenbasis, |λ₁| > |λ₂| ≥ ..., and c₁ ≠ 0. Then the other terms shrink relative to λ₁ᵏ, so the iterates approach the dominant eigendirection. If λ₁ is negative, their signs can alternate. If c₁ is zero or the leading magnitudes tie, this argument gives no convergence guarantee.
 
-**PageRank:** Google's matrix T has dominant eigenvalue λ₁ = 1 (it's a stochastic matrix). Power iteration gives the stationary distribution — the ranking of web pages. With ~10⁹ pages, direct eigenvalue computation is impossible; power iteration converges in O(100) steps.
+A damped PageRank iteration applies this idea to a stochastic matrix with a stationary distribution. The iteration count depends on the spectral gap, the initial vector, and the requested tolerance.
 
 ---
 

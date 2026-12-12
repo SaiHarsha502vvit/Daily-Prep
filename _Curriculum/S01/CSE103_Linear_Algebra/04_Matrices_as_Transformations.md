@@ -23,12 +23,12 @@ A function T : ℝⁿ → ℝᵐ is a **linear transformation** if it satisfies 
 1. **Additivity:** T(u + v) = T(u) + T(v) for all u, v
 2. **Homogeneity:** T(cu) = cT(u) for all scalar c
 
-Together: **T(αu + βv) = αT(u) + βT(v)** — "linear combinations map to linear combinations."
+Together, **T(αu + βv) = αT(u) + βT(v)**. The test uses scalars from the chosen field. For example, complex conjugation is real-linear on the plane, but it fails complex linearity because conjugating i gives −i, while i times the conjugate of 1 gives i.
 
 **What this means geometrically:**
-- Straight lines stay straight (don't curve).
+- The image of a line is a line when its direction has a nonzero image. When the direction lies in the kernel, the whole line maps to a point.
 - The origin stays fixed (T(0) = 0, since T(0) = T(0·u) = 0·T(u) = 0).
-- Parallel lines stay parallel.
+- If parallel lines retain a nonzero direction, their images have that same direction and may coincide.
 
 **What linear transformations CANNOT do:**
 - Translate (shift) the origin — that's an "affine" transformation, not linear.
@@ -45,7 +45,7 @@ Not linear: translation (moving the origin), f(x) = x + 5, neural network activa
 
 ## Every Linear Transformation IS a Matrix
 
-**Key theorem:** Every linear transformation T : ℝⁿ → ℝᵐ is represented by a unique m×n matrix.
+**Key theorem:** Every linear transformation T : ℝⁿ → ℝᵐ has a unique m×n matrix once the input and output bases are fixed. This chapter uses the standard bases.
 
 **Why?** Because T is completely determined by what it does to the n standard basis vectors.
 
@@ -275,7 +275,7 @@ S = np.array([[1, 0.5], [0, 1]])
 A 3D game engine applies matrix transformations to every vertex:
 
 ```typescript
-// Three.js style: M = P * V * M_model (projection * view * model)
+// Use row-major storage and column vectors, with M = P * V * M_model.
 // Each frame:
 // 1. Model matrix M_model: object's position/rotation/scale in world space
 // 2. View matrix V: move world relative to camera
@@ -285,7 +285,7 @@ type Mat4 = number[];   // 4×4 matrix
 
 function transformVertex(vertex: [number,number,number], MVP: Mat4): [number,number] {
     // Apply MVP (model-view-projection) matrix
-    // Result: 2D screen coordinates
+    // Result: normalized device x and y for a vertex with nonzero clip-space w.
     const [x, y, z] = vertex;
     const w = MVP[12]*x + MVP[13]*y + MVP[14]*z + MVP[15];
     return [
@@ -295,7 +295,7 @@ function transformVertex(vertex: [number,number,number], MVP: Mat4): [number,num
 }
 ```
 
-The entire 3D rendering pipeline is matrix multiplication. GLSL shaders running on GPU are just parallel matrix operations.
+Matrix products take a vertex to clip space. Perspective division produces normalized device coordinates, and the viewport transform maps those coordinates to pixels. The snippet assumes a vertex with nonzero w and omits clipping and the viewport transform.
 
 ---
 

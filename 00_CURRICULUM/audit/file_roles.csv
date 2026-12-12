@@ -1393,6 +1393,13 @@ _Curriculum/S01/CSE103_Linear_Algebra/12_Spectral_Theorem_PCA.md,B2-LA,lecture,h
 _Curriculum/S01/CSE103_Linear_Algebra/13_SVD_Definition.md,B2-LA,lecture,high,course folder CSE103
 _Curriculum/S01/CSE103_Linear_Algebra/14_SVD_Applications.md,B2-LA,lecture,high,course folder CSE103
 _Curriculum/S01/CSE103_Linear_Algebra/README.md,B2-LA,index,high,folder index
+_Curriculum/S01/CSE103_Linear_Algebra/exam/EXAM.md,B2-LA,exercise,high,course folder CSE103
+_Curriculum/S01/CSE103_Linear_Algebra/exercises/SHEET1_Coordinates_Elimination_And_Maps.md,B2-LA,exercise,high,course folder CSE103
+_Curriculum/S01/CSE103_Linear_Algebra/exercises/SHEET2_Projections_And_Spectral_Methods.md,B2-LA,exercise,high,course folder CSE103
+_Curriculum/S01/CSE103_Linear_Algebra/labs/LAB1_Coordinates_In_An_Ordered_Basis.md,B2-LA,lab,high,course folder CSE103
+_Curriculum/S01/CSE103_Linear_Algebra/labs/LAB2_Classify_Linear_Systems.md,B2-LA,lab,high,course folder CSE103
+_Curriculum/S01/CSE103_Linear_Algebra/labs/LAB3_Check_Rank_And_Determinant.md,B2-LA,lab,high,course folder CSE103
+_Curriculum/S01/CSE103_Linear_Algebra/project/PROJECT_Low_Rank_Image_Toolkit.md,B2-LA,project,high,course folder CSE103
 _Curriculum/S01/CSE104_Computer_Systems/01_Bits_Bytes_Data_Representation.md,B1-ARCH,lecture,high,course folder CSE104
 _Curriculum/S01/CSE104_Computer_Systems/02_Integer_Arithmetic_Twos_Complement.md,B1-ARCH,lecture,high,course folder CSE104
 _Curriculum/S01/CSE104_Computer_Systems/03_Floating_Point_IEEE754.md,B1-ARCH,lecture,high,course folder CSE104
@@ -1771,6 +1778,9 @@ _archive/23_Daily_Checklist_Habits.md,ARCHIVE,archive,high,
 _archive/23_Feature_Creation_Complete_Framework.md,ARCHIVE,archive,high,
 _archive/23_Spring_Boot_Part21_Cloud_Deployment.md,ARCHIVE,archive,high,
 _archive/24_Spring_Boot_Part22_Annotations_Complete_Reference.md,ARCHIVE,archive,high,
+_archive/CSE103_Linear_Algebra/lectures/L01_Vectors_Bases_And_Coordinates.md,ARCHIVE,archive,high,
+_archive/CSE103_Linear_Algebra/lectures/L02_Elimination_And_Solution_Sets.md,ARCHIVE,archive,high,
+_archive/CSE103_Linear_Algebra/lectures/L03_Linear_Maps_Rank_And_Determinants.md,ARCHIVE,archive,high,
 _archive/CSE104_Introduction_shell/README.md,ARCHIVE,index,high,folder index
 _archive/REORGANIZATION_PLAN.md,ARCHIVE,archive,high,
 _archive/audits/03_ALGORITHMS_AUDIT_P2_UPGRADE_LIST.md,ARCHIVE,archive,high,

@@ -29,7 +29,7 @@ The unit square (area = 1) becomes a parallelogram. Its area is:
 |  0  2 |  = 3·2 - 1·0 = 6
 ```
 
-The area MULTIPLIED by 6. That number — 6 — is the **determinant** of A.
+The area scales by 6. The determinant is +6 in this example because the ordered output edges preserve the orientation of the input edges.
 
 The determinant tells you: **when you apply this transformation, areas scale by |det(A)|**.
 
@@ -124,15 +124,15 @@ det | 2  -1  3 |
 
 These properties give shortcuts and deeper insight. They can all be proven from the geometric definition:
 
-**P1: det(Iₙ) = 1** — identity doesn't change area.
+**P1: det(Iₙ) = 1.** The identity preserves orientation and volume.
 
 **P2: Row swap negates det** — det(A with rows i, j swapped) = -det(A).
 
 **P3: Scalar row multiply scales det** — det(A with row i scaled by c) = c · det(A).
 
-**P4: Linearity in each row** — adding a scalar multiple of one row to another doesn't change the determinant.
+**P4: Row replacement preserves the determinant.** By linearity in the changed row, adding a multiple of a different row adds a determinant with two equal rows. That additional determinant is zero.
 
-This last property is key: **row operations used in Gaussian elimination DON'T change det** (except row swaps, which negate it). So:
+If elimination uses row replacements and swaps, and does not rescale any rows, the determinant of the triangular result changes only by the sign of the swaps. If you rescale a row by a nonzero factor, divide out that factor when recovering the original determinant. With no row rescaling:
 
 det(A) = (-1)^(number of swaps) × product of diagonal of U
 
@@ -140,7 +140,7 @@ Where U is the upper triangular matrix from A's LU decomposition.
 
 **P5: det(AB) = det(A) · det(B)**
 
-"The area scaling of applying B then A = area scaling of B times area scaling of A."
+The signed volume factor of applying B and then A equals the product of their signed volume factors.
 
 Consequence: det(A⁻¹) = 1/det(A).
 

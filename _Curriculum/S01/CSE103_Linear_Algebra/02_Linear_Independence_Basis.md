@@ -94,15 +94,15 @@ Vectors {v₁, ..., vₖ} are **linearly independent** if the ONLY way to write 
   → (2,0) is just (1,0) scaled by 2 → REDUNDANT
 ```
 
-**Quick visual test in ℝ²:** Two vectors are linearly dependent iff they point in the same or opposite direction (one is a scalar multiple of the other). Three or more vectors in ℝ² are always dependent (can't have 3 independent directions in 2D space).
+**Quick visual test in ℝ²:** Two nonzero vectors are linearly dependent exactly when they point in the same or opposite direction. A pair containing the zero vector is also dependent. Three or more vectors in ℝ² are dependent because the space has dimension two.
 
 ### The Geometry of Dependence
 
-**2 vectors:** dependent iff they're parallel (collinear).
+**2 vectors:** dependent exactly when one is a scalar multiple of the other. The zero vector is zero times any vector.
 
 **3 vectors in ℝ²:** always dependent — you can't have 3 independent directions in a 2D plane.
 
-**3 vectors in ℝ³:** dependent iff they all lie in the same plane (coplanar).
+**3 vectors in ℝ³:** dependent exactly when all three lie in a plane through the origin.
 
 **k vectors in ℝⁿ:** if k > n, they MUST be dependent (more directions than the space has dimensions).
 
@@ -179,7 +179,7 @@ Once you choose a basis {b₁, ..., bₙ}, every vector v has a **unique** coord
 
 v = c₁b₁ + c₂b₂ + ... + cₙbₙ → **[v]_B = (c₁, c₂, ..., cₙ)**
 
-The coordinate vector [v]_B expresses v in terms of the chosen basis B.
+The coordinate vector [v]_B expresses v in the order of the chosen basis B. Spanning guarantees that a representation exists. If two coefficient lists produce the same vector, subtract them to get a linear combination equal to zero. Independence forces every coefficient difference to be zero, so the representation is unique.
 
 **Critical:** The SAME vector v has DIFFERENT coordinates in different bases.
 
@@ -194,7 +194,7 @@ In basis {(1,1), (1,-1)}:
   2·(1,1) + 1·(1,-1) = (3, 1) ✓
 ```
 
-**Changing basis** (covered more in Chapter 04) is just converting between coordinate representations. A rotation matrix, for example, changes the basis — the vectors in your space stay the same; only how you describe their coordinates changes.
+**Changing coordinates.** Put the new basis vectors in the columns of a matrix B using standard coordinates. Solve Bc = v to find the new coordinates c of the same geometric vector. For example, if you rotate an orthonormal basis, then B⁻¹ = Bᵀ takes standard coordinates to those rotated-basis coordinates.
 
 ---
 
@@ -364,7 +364,7 @@ KEY TAKEAWAY:
 
 **Mistake 2: Thinking "independent" means "perpendicular"**
 - Linear independence does NOT require orthogonality. {(1,0), (1,1)} are independent (neither is a scalar multiple of the other) even though they're not perpendicular.
-- Perpendicular (orthogonal) vectors are ALWAYS independent, but independent vectors need not be perpendicular.
+- Pairwise orthogonal nonzero vectors are linearly independent. Dot a linear combination equal to zero with any vector $v_j$ in the set. All other terms disappear, leaving $c_j\lVert v_j\rVert^2=0$. Since $v_j$ is nonzero, $c_j=0$.
 
 **Mistake 3: Claiming a span is larger than it is**
 - span{(1,0), (2,0)} is NOT ℝ². It's only the x-axis. The span is never larger than what the basis directions can reach.
