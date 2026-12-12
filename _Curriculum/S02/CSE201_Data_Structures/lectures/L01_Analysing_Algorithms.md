@@ -965,7 +965,7 @@ T(n) = 3T(n/2) + n has a = 3, bᵈ = 2, so it is Θ(n^1.585), asymptotically bet
 
 ## Self-test
 
-Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
 
 1. Why can a stopwatch not tell you which of two algorithms is better? (1)
 2. Trace the pairs loop for n = 5. How often does `work()` run, and what does the formula say? (4)

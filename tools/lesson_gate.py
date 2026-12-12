@@ -30,6 +30,46 @@ FORBIDDEN = [(r"\b(TODO|FIXME|TBD|XXX)\b", "drafting note"), (r"<<[A-Z]+>>|@@\w+
              (r"\b(obviously|simply|trivially|as everyone knows)\b", "filler word"), (r"\b(I ran|in my sandbox)\b", "diary voice")]
 
 
+FRAME = [r"\*\*The whole lecture in a few sentences\.\*\*.*?\n\n", r"^#+ [^\n]*big picture.*?(?=^## )", r"^#+ [^\n]*Before you start.*?(?=^## )",
+         r"^#+ [^\n]*misconception.*?(?=^## )", r"^#+ [^\n]*Key terms.*?(?=^## )", r"^#+ [^\n]*on one page.*?(?=^## |\*\*Next|\Z)", r"^#+ [^\n]*Self-test.*?(?=^## |\*\*Next|\Z)"]
+LIMITS = {"selftest": 10, "misconceptions": 8, "terms": 12}       # section 6 and 7 of the standard: "a few", "avoid repeating the whole lesson"
+
+
+def section(s, pat):
+    m = re.search(pat, s, re.M | re.S | re.I)
+    return m.group(0) if m else ""
+
+
+def words(text):
+    return set(w for w in re.findall(r"[a-zα-ω0-9]{4,}", text.lower()))
+
+
+def size(s):
+    """The orientation and revision layer may not outgrow the lesson, and the self-test may not repeat the challenges."""
+    out, total = [], len(s.split())
+    frame = sum(len(section(s, p).split()) for p in FRAME)
+    limit = max(900, min(2100, total // 4))          # from the reviewed ADS lectures L01-L07: 1,431 to 2,045 words
+    if frame > limit:
+        out.append(("size", "orientation and revision parts are %d words (limit %d: a quarter of the lesson, at most 2,100)" % (frame, limit)))
+    read = re.search(r"^\*\*How to read this diagram\.\*\*.*", section(s, FRAME[1]), re.M)
+    if read and len(read.group(0).split()) > 70:          # it should say how to read the map, not retell the lesson
+        out.append(("size", "the big picture's reading paragraph has %d words (limit 70): say where to start and which part is where" % len(read.group(0).split())))
+    test = section(s, FRAME[6]).split("<details>")[0]
+    tasks = re.findall(r"^\d+\. (.*)", test, re.M)
+    rows = {"misconceptions": section(s, FRAME[3]).count("\n|") - 2, "terms": section(s, FRAME[4]).count("\n|") - 2, "selftest": len(tasks)}
+    for k, n in rows.items():
+        if n > LIMITS[k]:
+            out.append(("size", "%s has %d entries (limit %d): keep the ones a learner most needs" % (k, n, LIMITS[k])))
+    challenges = re.findall(r"\*\*(?:Section )?Challenge[^*]*\*\*:?(.*?)(?=<details>|\n\n)", s, re.S)
+    for task in tasks:
+        w = words(task)
+        for c in challenges:
+            if len(w) >= 5 and len(w & words(c)) >= 0.8 * len(w):      # near-copies only; same skill with new numbers needs a reader
+                out.append(("size", "self-test task repeats a challenge: %s" % task[:70]))
+                break
+    return out
+
+
 def gate(path):
     s = open(path, encoding="utf-8").read()
     prose = re.sub(r"```.*?```|`[^`\n]*`", "", s, flags=re.S)
@@ -37,6 +77,7 @@ def gate(path):
     for pat, what in FORBIDDEN:
         for m in re.finditer(pat, prose, re.I if what == "filler word" else 0):
             missing.append(("text", "%s: ...%s..." % (what, " ".join(prose[max(0, m.start() - 25):m.end() + 15].split()))))
+    missing += size(s)
     if s.count("```") % 2 or s.count("<details>") != s.count("</details>"):
         missing.append(("format", "code fences or <details> not balanced"))
     if not re.search(r"[.!?)|`*:]\s*$", s.rstrip() + "\n"):
@@ -55,7 +96,7 @@ def main():
         name = re.split(r"[\\/]", p)[-1]
         if table:
             keys = [k for k, _ in m]
-            print("| %s | %s | %d |" % (name[:44], " | ".join("-" if k in keys else "ok" for k, _, _ in ITEMS), sum(k in ("text", "format") for k in keys)))
+            print("| %s | %s | %d |" % (name[:44], " | ".join("-" if k in keys else "ok" for k, _, _ in ITEMS), sum(k in ("text", "format", "size") for k in keys)))
         else:
             print("%s: %s" % (name, "ok" if not m else ""))
             for _, t in m:

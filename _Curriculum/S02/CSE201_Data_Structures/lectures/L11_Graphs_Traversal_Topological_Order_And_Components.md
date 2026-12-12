@@ -1,14 +1,48 @@
-> **Navigation**: [← B2-ADS syllabus](../README.md) · Week 11 · Lab: [Lab 6](../labs/LAB6_Graph_Traversal.md) · Exercises: [Sheet 5](../exercises/SHEET5_Balanced_Trees_And_Graph_Traversal.md) (Part B)
+> **Navigation**: [← B2-ADS syllabus](../README.md) · Week 11 · Previous: [L10 Search trees II](L10_AB_Trees_B_Trees_And_Red_Black_Trees.md) · Lab: [Lab 6](../labs/LAB6_Graph_Traversal.md) · Exercises: [Sheet 5](../exercises/SHEET5_Balanced_Trees_And_Graph_Traversal.md) (Part B) · Next: [L12 Graphs II](L12_Shortest_Paths_And_Minimum_Spanning_Trees.md)
 
 # L11 — Graphs I: Representations, BFS, DFS, Topological Order and Components
 
 | | |
 | --- | --- |
+| **Why this matters** | A build tool that compiles modules in the wrong order, a package manager that cannot see a circular dependency, a network with one cable whose loss cuts it in two: all are graph problems, and all have linear-time answers. This lecture shows how to choose the representation (section 2: a matrix for 100,000 vertices needs 10,000 MB, offset arrays for their million edges 4.4 MB), why a recursive search on a path of 100,000 vertices crashes the program (section 4), and how one depth-first search yields cycles, an order of tasks and the single points of failure (sections 5 to 7). |
 | **Learning outcomes** | After this lecture you can (1) choose a graph representation from n, m and the operations needed, and compute its memory; (2) prove that BFS computes fewest-edge distances in O(n + m); (3) classify DFS edges and prove that a directed graph has a cycle exactly when DFS finds a back edge; (4) compute a topological order with Kahn's algorithm or with DFS finishing times, and detect when none exists; (5) compute strongly connected components with Kosaraju's two passes and explain why the second pass runs on the reversed graph; (6) find articulation points and bridges with low-links. |
 | **Prerequisites** | L03 (queues and stacks), L02 (dynamic arrays); B1-DISC (graphs as sets, proof by induction) |
 | **Reading** | algs4 §4.1 *Undirected Graphs*, §4.2 *Directed Graphs*; Erickson Ch 5 *Basic Graph Algorithms*, Ch 6 *Depth-First Search* |
-| **Time** | 2 hours lecture, 4 hours reading |
-| **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The program is [`../labs/lab6/DemoL11.java`](../labs/lab6/DemoL11.java); run it with `javac DemoL11.java` and `java DemoL11 <command>`, where the command is named above each output. |
+| **Time and route** | 2 hours of lecture and 4 hours of reading, in two sittings: sections 1 to 4 (representations, BFS, DFS), then sections 5 to 9 (orders, components, failure points, practice). Core path: sections 1 to 6. Deep dives: the iterative DFS in section 4 and the low-links of section 7. Practice: eight section challenges, the self-test at the end, then [Lab 6](../labs/LAB6_Graph_Traversal.md) and [Sheet 5](../exercises/SHEET5_Balanced_Trees_And_Graph_Traversal.md) (Part B). |
+| **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The program is [`../labs/lab6/DemoL11.java`](../labs/lab6/DemoL11.java); run it with `javac DemoL11.java` and `java DemoL11 <command>`, where the command is named above each output. The hand-worked examples of the self-test were computed by a separate program that does not share code with `DemoL11`. |
+
+---
+
+## Before you start
+
+Four things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **Queue and stack (L03).** Add 1, 2, 3 to a queue and the first one out is 1; push 1, 2, 3 on a stack and the first one out is 3.
+- **Graph words (B1-DISC, [graph theory foundations](../../../S01/CSE101_Discrete_Mathematics/11_Graph_Theory_Foundations.md)).** A triangle has 3 vertices, 3 edges and degrees 2, 2, 2; the degrees add up to 6 = 2 · 3.
+- **Recursion and the call stack (L01, L03).** If `dfs(0)` calls `dfs(1)` and that calls `dfs(2)`, three frames are on the stack, and they return in the order 2, 1, 0.
+- **Proof by induction (B1-DISC).** To show a claim for every distance d, show it for d = 0 and show that d implies d + 1. Example: 1 + 2 + … + n = n(n + 1)/2 holds for n = 1 and, if true for n, then adding n + 1 gives it for n + 1.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    Q["Three questions: fewest steps, a valid order, what holds together"] --> R["Representation: lists cost n + m, a matrix n squared"]
+    R --> B["BFS: a queue, layer by layer, fewest edges"]
+    R --> D["DFS: the call stack, discovery and finishing times"]
+    D --> E["Edge kinds: tree, back, forward, cross"]
+    E --> C{"A back edge in a directed graph?"}
+    C -->|"yes"| Y["a cycle: no topological order exists"]
+    C -->|"no"| T["a DAG: decreasing finishing time is a topological order"]
+    B --> K["Kahn: a queue of in-degree 0 vertices gives an order too"]
+    D --> S["SCCs of any directed graph: Kosaraju, finishing times, then the reversed graph"]
+    D --> L["Undirected graph: low-links find articulation points and bridges"]
+```
+
+**How to read this diagram.** Start at the three questions on the left (section 1) and the representation (section 2). The path then splits into the two searches: BFS (section 3) and DFS (section 4). The diamond leads to topological order (section 5) and the components (section 6); the last box is section 7.
+
+**Three questions lead through the lecture.** How does a graph's representation change what a traversal costs? What does DFS know that BFS does not, and why does it need an explicit stack on deep graphs? How do the finishing times of one DFS give an order of tasks and, with a second pass, the components?
+
+**The whole lecture in a few sentences.** A graph is vertices and edges, and almost every algorithm asks "what are the neighbours of v?" once per vertex; adjacency lists answer that in n + m steps in total, a matrix needs n². BFS visits vertices layer by layer with a queue and so finds fewest-edge distances. DFS always continues from the newest vertex, which nests the discovery and finishing times of the vertices and sorts the edges into four kinds; a back edge exists exactly when there is a cycle. Without cycles, sorting by decreasing finishing time lists every task after the tasks it needs, and Kahn's algorithm reaches the same goal with a queue. With cycles allowed, the strongly connected components are found by two DFS passes, the second on the reversed graph. On undirected graphs, the low-link value of a vertex tells whether a subtree has a second route, which finds the articulation points and bridges.
 
 ---
 
@@ -104,7 +138,7 @@ static int[] bfs(List<List<Integer>> g, int s) {
 }
 ```
 
-Run it on an undirected graph with edges {0,1}, {0,2}, {1,3}, {2,3}, {3,4}, {5,6}:
+**Predict before you read on.** Run it on an undirected graph with edges {0,1}, {0,2}, {1,3}, {2,3}, {3,4}, {5,6}. Which distance will vertex 3 get, which will vertex 4 get, and what happens to vertices 5 and 6? The output:
 
 ```text
 $ java DemoL11 bfs
@@ -170,7 +204,7 @@ static void dfs(int v) {
 
 Run from every not-yet-seen vertex in turn, this visits every vertex once and scans every list once: O(n + m), by the same counting as BFS.
 
-**Timestamps and nesting.** Give each vertex a discovery time d[v] when the call starts and a finishing time f[v] when it returns. Because calls are nested on the call stack, the intervals [d[v], f[v]] of any two vertices are either **disjoint or nested** — never overlapping halfway. The interval of v contains the interval of w exactly when w is a descendant of v in the DFS tree.
+**Timestamps and nesting.** Give each vertex a discovery time d[v] when the call starts and a finishing time f[v] when it returns. Because calls are nested on the call stack, the intervals [d[v], f[v]] of any two vertices are either **disjoint or nested** — never overlapping halfway. The interval of v contains the interval of w exactly when w is a descendant of v in the DFS tree. (The **DFS tree** is made of the edges along which vertices were discovered; w is a **descendant** of v, and v an **ancestor** of w, when the tree path from the start to w passes through v.)
 
 **Three colours, four kinds of edge.** While DFS runs, a vertex is *white* (not discovered), *gray* (discovered, call still on the stack) or *black* (finished). When DFS at u examines an edge u → v of a directed graph, the colour of v classifies the edge:
 
@@ -183,13 +217,13 @@ Run from every not-yet-seen vertex in turn, this visits every vertex once and sc
 
 **Theorem (cycles).** A directed graph has a cycle if and only if DFS finds a back edge.
 
-*Proof.* If u → v is a back edge, v is gray, so v is an ancestor of u and the tree path v ⇝ u plus the edge u → v is a cycle. Conversely, suppose there is a cycle, and let v be the first vertex of the cycle that DFS discovers; let u be the vertex before v on the cycle. At time d[v] every other vertex of the cycle is white, so the cycle gives a white path from v to u. A DFS call explores everything reachable from it along white vertices before it returns, so u becomes a descendant of v and is examined while v is still gray. The edge u → v is then a back edge. ∎
+*Proof.* If u → v is a back edge, v is gray, so v is an ancestor of u and the tree path v ⇝ u plus the edge u → v is a cycle. Conversely, suppose there is a cycle, and let v be the first vertex of the cycle that DFS discovers; let u be the vertex before v on the cycle. At time d[v] every other vertex of the cycle is white, so the cycle gives a white path from v to u (a path whose vertices are all still undiscovered). A DFS call explores everything reachable from it along white vertices before it returns, so u becomes a descendant of v and is examined while v is still gray. The edge u → v is then a back edge. ∎
 
 In an undirected graph only tree and back edges occur (Challenge 5), which section 7 relies on.
 
 ### Depth is the problem, not size
 
-The recursive version uses one call frame per vertex on the current path. On a path graph 0 → 1 → 2 → … → n − 1, the path is the whole graph:
+The recursive version uses one call frame per vertex on the current path. On a path graph 0 → 1 → 2 → … → n − 1, the path is the whole graph. **Predict before you read on:** a path of 1,000 vertices, of 10,000, of 100,000 and of 1,000,000. Which of the four will make the recursive version fail? The measurement:
 
 ```text
 $ java DemoL11 deep
@@ -199,7 +233,7 @@ path of   100,000 vertices: recursive DFS StackOverflowError after 25122 frames;
 path of 1,000,000 vertices: recursive DFS StackOverflowError after 25096 frames; iterative DFS finished all 1,000,000
 ```
 
-With the default 1 MB thread stack this JVM ran out after about 25,100 frames. The limit is not a property of the algorithm, and it is not even a fixed number: the two failures in the same run differ by 26 frames, and with `java -Xss512k DemoL11 deep` the same program failed after 6,010 frames on the first deep graph and after 12,020 frames on the next, because by then the JIT compiler had compiled `dfsRec` into a version with smaller frames. **Never rely on recursion depth for input-sized graphs.** A star with a million leaves is harmless (depth 1); a long chain of dependencies, a linked list stored as a graph, or a grid explored in a snake pattern is not.
+With the default 1 MB thread stack this JVM ran out after about 25,100 frames. The limit is not a property of the algorithm, and it is not even a fixed number: the two failures in the same run differ by 26 frames, and with `java -Xss512k DemoL11 deep` the same program failed after 6,010 frames on the first deep graph and after 12,020 frames on the next, probably because by then the JIT compiler had compiled the recursive method into a version with smaller frames (not verified). **Never rely on recursion depth for input-sized graphs.** A star with a million leaves is harmless (depth 1); a long chain of dependencies, a linked list stored as a graph, or a grid explored in a snake pattern is not.
 
 **The iterative version must store what the call frame stored.** A frame of `dfs(v)` holds two things: the vertex v and *how far the loop over v's neighbours has got*. An explicit stack therefore holds pairs `{vertex, index of the next edge to try}`:
 
@@ -224,7 +258,7 @@ static int[] finishOrder(List<List<Integer>> g) {
 
 A vertex is finished exactly when its frame is popped, after all its edges were tried — the same moment the recursive call would return.
 
-A shorter loop is often written instead: pop a vertex, mark it, push *all* its unmarked neighbours. It does visit every reachable vertex in a depth-first-looking order, but it has **no finishing times**: a vertex is "done" with as soon as its neighbours are pushed, long before they are explored. Algorithms that need finishing order then break. Section 6's component algorithm, fed with the shortcut's reversed visiting order instead of true finishing order:
+A shorter loop is often written instead: pop a vertex, mark it, push *all* its unmarked neighbours. It does visit every reachable vertex in a depth-first-looking order, but it has **no finishing times**: a vertex is "done" with as soon as its neighbours are pushed, long before they are explored. Algorithms that need finishing order then break. Kosaraju's algorithm (section 6), which labels every vertex with the number of its component, fed with the shortcut's reversed visiting order instead of true finishing order:
 
 ```text
 $ java DemoL11 fake
@@ -262,7 +296,7 @@ a discovered at 1; a → b tree, b at 2; b → c tree, c at 3; c → a: a is gra
 
 ## 5. Topological order
 
-**The question.** Given a directed graph — modules and their imports, tasks and what they wait for, courses and their prerequisites — find an ordering of all vertices such that for every edge u → v, u comes before v. Such an ordering is a **topological order**.
+**The question.** Given a directed graph in which an edge u → v means "u must come before v" — a prerequisite and its course, a module and a module that imports it, a task and a task that waits for it — find an ordering of all vertices such that for every edge u → v, u comes before v. Such an ordering is a **topological order**.
 
 If the graph has a cycle, no such order exists: the first vertex of the cycle in the ordering would need its predecessor on the cycle to come earlier. A directed graph without cycles is a **DAG**. The converse also holds, and its proof is the algorithm.
 
@@ -309,7 +343,7 @@ flowchart LR
 
 **How to read this diagram.** Each arrow means "must come before". Kahn's algorithm starts with the two courses whose in-degree is 0, ProgI and Discrete, and puts them in the queue. Outputting ProgI lowers ADS to 1; outputting Discrete lowers it to 0, so ADS joins the queue. ADS then releases Databases and OS, and OS releases Networks. The thing to notice is that the order is **not unique**: Discrete could come before ProgI, and Databases could come after Networks. Any order that respects the arrows is correct, which is why a test must check the arrows rather than compare with one expected order.
 
-**The DFS alternative.** Run DFS over the whole graph and list the vertices in **decreasing finishing time**. For every edge u → v of a DAG, f[v] < f[u]: when u examines the edge, v is white (then v is a descendant and finishes first), or black (already finished), and it cannot be gray, because a gray v would make the edge a back edge and close a cycle. So sorting by decreasing f puts every u before its v. The same pass detects cycles: a back edge means "no order exists". Both methods are O(n + m). Kahn's needs no recursion; the DFS version is the building block for the next section. The repository's pattern page [28_Topological_Sort_Pattern](../../../../04_Patterns_Templates/28_Topological_Sort_Pattern.md) collects practice problems that reduce to this.
+**The DFS alternative.** Run DFS over the whole graph and list the vertices in **decreasing finishing time**. For every edge u → v of a DAG, f[v] < f[u]: when u examines the edge, v is white (then v is a descendant and finishes first), or black (already finished), and it cannot be gray, because a gray v would make the edge a back edge and close a cycle. So sorting by decreasing f puts every u before its v. The same pass detects cycles: a back edge means "no order exists". Both methods are O(n + m). Kahn's needs no DFS; the DFS version is the building block for the next section. The repository's pattern page [28_Topological_Sort_Pattern](../../../../04_Patterns_Templates/28_Topological_Sort_Pattern.md) collects practice problems that reduce to this.
 
 ## 6. Strongly connected components
 
@@ -423,7 +457,7 @@ flowchart TB
 
 **How to read this diagram.** Solid lines are DFS tree edges from 0 (thin) and the two bridges (thick); dotted lines are back edges. Each vertex shows its discovery time and low value. Read the tests at each tree edge, parent above child. At 1 – 3, low[3] = 4 is at least d[1] = 2, so 1 is an articulation point; it is also strictly greater, so the edge is a bridge. At 3 – 4, low[4] = 4 is at least d[3] = 4, so 3 is an articulation point, but it is not greater, so 3 – 4 is not a bridge: the back edge 5 – 3 offers a second route. At 4 – 6, low[6] = 7 > d[4] = 5, so 4 is an articulation point and 4 – 6 a bridge. The thing to notice is the root 0: its only DFS child is 1, so removing 0 leaves everything connected, and the root rule correctly leaves it out.
 
-Removing an articulation point splits the graph into pieces. The maximal pieces that have no articulation point of their own are the **biconnected components** (blocks). Here they are {0, 1, 2}, {1, 3}, {3, 4, 5} and {4, 6}; a vertex such as 1 belongs to several blocks. They are found in the same pass by pushing edges onto a stack and popping one block each time the test low[w] ≥ d[v] fires; Sheet 5 asks you to carry this out by hand.
+A **biconnected component** (block) is a maximal connected piece of the graph that has no articulation point of its own: removing any one of its vertices leaves the rest of the piece connected (a bridge with its two ends counts as a block). Neighbouring blocks share an articulation point. Here they are {0, 1, 2}, {1, 3}, {3, 4, 5} and {4, 6}; a vertex such as 1 belongs to several blocks. They are found in the same pass by pushing edges onto a stack and popping one block each time the test low[w] ≥ d[v] fires; Sheet 5 asks you to carry this out by hand.
 
 One trap in the code above: `w != parent` skips **every** edge back to the parent. With two parallel edges between v and its parent the second is a genuine second route, and skipping it reports a false bridge; such graphs must skip only the *edge* they arrived by (store edge ids).
 
@@ -450,7 +484,26 @@ Lists: 0: [1, 3]; 1: [0, 2]; 2: [1, 3, 4]; 3: [0, 2]; 4: [2]. DFS: 0 (d1) → 1 
 | A doubled cable reported as a bridge | Low-link skips the parent *vertex* instead of the arrival *edge* | Test with two parallel edges | Track edge ids |
 | Out of memory while building the graph | Matrix for a sparse graph, or millions of boxed `Integer`s | Compute n², or bytes per edge | Lists for sparse graphs; offset arrays for large static ones |
 
-## 9. Summary
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "Recursive DFS is O(n + m), so it is fine for big graphs." | The time is right, but the stack depth is the length of the current path. A path of 100,000 vertices overflowed after about 25,000 frames (section 4). |
+| "Pushing all unmarked neighbours on a stack is DFS." | It visits the same vertices, but it has no finishing times. Used for components it was wrong on 12,762 of 20,000 small random graphs (section 4). |
+| "A topological order is unique." | Usually it is not: Discrete may come before ProgI. Test the arrows, not one expected order (section 5). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Adjacency lists** | for each vertex, the list of its neighbours; Θ(n + m) memory |
+| **Tree, back, forward, cross edge** | the four kinds of directed edge, told apart by the colour of the far end (white, gray, black) and the discovery times |
+| **Topological order** | a listing of the vertices in which every edge goes from earlier to later |
+| **Strongly connected component (SCC)** | a maximal set of vertices that all reach each other |
+| **Condensation** | the graph of SCCs; it is always a DAG |
+| **Articulation point, bridge** | a vertex or an edge whose removal disconnects an undirected graph |
+
+## 9. The lecture on one page
 
 - A graph algorithm asks "what are the neighbours of v?" once per vertex; with **adjacency lists** that costs Θ(n + m) in total, with a matrix Θ(n²). Offset arrays hold lists in two `int` arrays: 4.4 bytes per edge measured, against 24.2 for boxed lists.
 - **BFS** with a FIFO queue labels vertices layer by layer; the queue invariant proves the labels are fewest-edge distances, and each vertex and edge is handled once.
@@ -459,12 +512,30 @@ Lists: 0: [1, 3]; 1: [0, 2]; 2: [1, 3, 4]; 3: [0, 2]; 4: [2]. DFS: 0 (d1) → 1 
 - **SCCs** form a DAG. Kosaraju's algorithm uses finishing times on G to find source components and searches the **reversed** graph, where they become sinks.
 - **Low-links** find articulation points (low[w] ≥ d[v], or a root with two children) and bridges (low[w] > d[v]) in one DFS.
 
-**Next:** L12 gives the edges weights. BFS's "nearest first" becomes Dijkstra's algorithm with a priority queue (L08), negative weights need Bellman–Ford, and connecting everything cheaply leads to minimum spanning trees and union–find.
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. Run BFS from 0 on the undirected graph with edges {0,1}, {0,2}, {1,3}, {2,4}, {3,4}, {4,5}, {6,7}, neighbours in the order of the edge list. Give the distance of every vertex. (3)
+2. Give the order that Kahn's algorithm outputs for the tasks A → C, B → C, C → D, B → E, E → D (queue filled in alphabetical order). Is A B E C D also a valid order? (5)
+3. Run Kosaraju on the directed graph 0 → 1, 1 → 0, 1 → 2, 2 → 3, 3 → 2. Give the finishing order of the first pass and the components. (6)
+
+<details><summary>Answers with reasons</summary>
+
+1. The lists are 0: [1, 2], 1: [0, 3], 2: [0, 4], 3: [1, 4], 4: [2, 3, 5], 5: [4], 6: [7], 7: [6]. Vertices 1 and 2 are found from 0 (distance 1). Vertex 1 finds 3 and vertex 2 finds 4 (distance 2). Vertex 4 finds 5 (distance 3). Vertices 6 and 7 are not reachable. Distances: [0, 1, 1, 2, 2, 3, −1, −1].
+2. A and B have in-degree 0 and enter the queue. A leaves and lowers C to 1; B leaves, lowers C to 0 and E to 0, so C and E enter. C leaves and lowers D to 1; E leaves and lowers D to 0. The order is A B C E D. A B E C D is valid too: a count of all orders of these five tasks finds 5 that respect the arrows, so the order is not unique.
+3. First pass from 0: 0 → 1, 1 → (0 is gray), 1 → 2, 2 → 3, 3 → (2 is gray). Finishing order: 3, 2, 1, 0. Second pass in decreasing finishing time on the reversed graph: start at 0, reach 1 (the reverse of 1 → 0 is an edge 0 → 1): component {0, 1}. Then 2, which reaches 3: component {2, 3}. Two components, numbered [0, 0, 1, 1].
+
+</details>
+
+If all three are right, do [Lab 6](../labs/LAB6_Graph_Traversal.md).
+
+**Next:** [L12](L12_Shortest_Paths_And_Minimum_Spanning_Trees.md) gives the edges weights. BFS's "nearest first" becomes Dijkstra's algorithm with a priority queue (L08), negative weights need Bellman–Ford, and connecting everything cheaply leads to minimum spanning trees and union–find.
 
 ## Reading
 
 - algs4 §4.1 *Undirected Graphs* and §4.2 *Directed Graphs* (read before Lab 6).
 - Erickson Ch 5 *Basic Graph Algorithms* and Ch 6 *Depth-First Search* (read before Sheet 5, Part B).
-- Repository material used above: [the BFS correctness proof](../../../../03_Algorithms/05c_Graphs_Fundamentals.md#bfs-shortest-path-correctness-induction-on-distance-d), [the handshaking lemma](../../../../03_Algorithms/05b_Graphs_Internals.md#handshaking-lemma-the-founding-theorem-of-graph-theory), [the graph pitfalls](../../../../03_Algorithms/05b_Graphs_Internals.md#when-it-breaks----graph-internals). Practice after Sheet 5: [graph problems](../../../../05_Problem_Solving/10_Graphs.md).
+- Repository material used above: [the BFS correctness proof](../../../../03_Algorithms/05c_Graphs_Fundamentals.md#bfs-shortest-path-correctness-induction-on-distance-d), [the handshaking lemma](../../../../03_Algorithms/05b_Graphs_Internals.md#handshaking-lemma-the-founding-theorem-of-graph-theory), [the graph pitfalls](../../../../03_Algorithms/05b_Graphs_Internals.md#when-it-breaks----graph-internals). Practice after Sheet 5: [graph problems](../../../../05_Problem_Solving/10_Graphs.md) and [topological sort problems](../../../../05_Problem_Solving/29_Topological_Sort_Problems.md). Also in the repository: [graph theory foundations](../../../S01/CSE101_Discrete_Mathematics/11_Graph_Theory_Foundations.md) (definitions, DAGs, representations), [adjacency list against matrix: memory internals](../../../../03_Algorithms/05b_Graphs_Internals.md#adjacency-list-vs-matrix-memory-internals), [Tarjan's one-pass SCC algorithm](../../../S07/CSE704_Advanced_Algorithms/01_SCC_Tarjan_Johnsons_Shortest_Paths.md), and [another articulation-point program](../../../../03_Algorithms/05d_Graphs_Advanced_Algos.md#articulation-points-and-bridges).
 
 Section and chapter titles were checked against each book's table of contents on 2026-11-30; the summaries in this lecture are this course's own, not the books'.

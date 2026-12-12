@@ -792,27 +792,25 @@ flowchart TD
 
 ## Self-test
 
-Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
 
 1. Partition `4 7 2 6 3` around its last element with the scheme of section 1. Write the array after every swap. (1)
 2. Why does a sorted array cost n(n−1)/2 with the last element as pivot, and what exactly does a random pivot change? (2, 3)
-3. List the pivot choices for three different keys and compute the expected number of comparisons. (4)
-4. Partition `2 2 1 2 3 2` three ways around 2. How many comparisons, and which parts must still be sorted? (6)
-5. Which passes of radix sort must be stable, and where does the proof use it? (14)
-6. You may not allocate a second array. Name one advantage of heap sort over randomised quicksort, and one the other way round. (5, 8, 9)
+3. Partition `2 2 1 2 3 2` three ways around 2. How many comparisons, and which parts must still be sorted? (6)
+4. Which passes of radix sort must be stable, and where does the proof use it? (14)
+5. You may not allocate a second array. Name one advantage of heap sort over randomised quicksort, and one the other way round. (5, 8, 9)
 
 <details><summary>Answers with reasons</summary>
 
 1. The pivot is 3. 4 < 3? no. 7 < 3? no. 2 < 3? yes, swap slots 0 and 2: `2 7 4 6 3`. 6 < 3? no. Last, swap the pivot into slot 1: `2 3 4 6 7`. Four comparisons for five elements.
 2. The last element of a sorted part is its maximum, so each partition of m elements costs m − 1 comparisons and removes only the pivot. A random pivot does not change the input, and bad pivots are still possible. But no input makes them likely any more.
-3. Smallest or largest first: 2 + 1 = 3 comparisons. Middle one first: 2. Expected (3 + 2 + 3)/3 = 8/3.
-4. The result is `1 | 2 2 2 2 | 3` after 6 comparisons, one per element. Nothing is left to do, because both outer parts have one element.
-5. All passes after the first. If two keys have the same digit in this pass, only their order from the earlier passes is right, and the pass must not change it (step 3 of the proof).
-6. Heap sort has a guarantee: never more than 2n lg n comparisons. Quicksort makes fewer comparisons on average: 10,981 against 16,827 at n = 1,000 on random input.
+3. The result is `1 | 2 2 2 2 | 3` after 6 comparisons, one per element. Nothing is left to do, because both outer parts have one element.
+4. All passes after the first. If two keys have the same digit in this pass, only their order from the earlier passes is right, and the pass must not change it (step 3 of the proof).
+5. Heap sort has a guarantee: never more than 2n lg n comparisons. Quicksort makes fewer comparisons on average: 10,981 against 16,827 at n = 1,000 on random input.
 
 </details>
 
-If all six are right, do [Lab 3](../labs/LAB3_Sorting_And_Selection.md).
+If all five are right, do [Lab 3](../labs/LAB3_Sorting_And_Selection.md).
 
 **Next:** [L08](L08_Priority_Queues_Binary_Heaps_And_Decrease_Key.md) builds the binary heap properly (insert, delete-min, decrease-key) and compares it with other priority queues; heap sort is its simplest application.
 

@@ -689,15 +689,14 @@ The same argument returns later: L04 uses it for hash tables that double when th
 
 ## Self-test
 
-Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
 
 1. An array starts with capacity 4 and doubles when it is full. Which of the first 20 appends copy, and how many elements in total? (2, 3)
 2. The same array adds 4 slots each time instead. How many elements do 20 appends copy? (3)
 3. Why does adding 100 slots each time give a quadratic total, although 100 is a big step? (5)
 4. What does the savings account hold right after a resize with a fee of 3, and why does a fee of 2 fail? (9)
-5. Compute the amortised cost of the append that grows the array from 16 to 32, with the potential of section 10. (10)
-6. An array of capacity 16 holds 9 elements. You alternate one removal and one append. How many elements are copied per operation with "shrink at half", and how many with "shrink at a quarter"? (12, 13)
-7. A colleague says: "append is amortised O(1), so I can use it in a loop that must finish each step within a millisecond." What do you answer? (15)
+5. An array of capacity 16 holds 9 elements. You alternate one removal and one append. How many elements are copied per operation with "shrink at half", and how many with "shrink at a quarter"? (12, 13)
+6. A colleague says: "append is amortised O(1), so I can use it in a loop that must finish each step within a millisecond." What do you answer? (15)
 
 <details><summary>Answers with reasons</summary>
 
@@ -705,13 +704,12 @@ Close the lecture. Do each task on paper or explain it aloud, then open the answ
 2. The array is full at sizes 4, 8, 12 and 16, so appends 5, 9, 13 and 17 copy 4 + 8 + 12 + 16 = 40. For 20 appends that is not much more than 28. The difference grows with n.
 3. The number of resizes is n/100 and each one copies everything so far. The sum 100 + 200 + … + n is about n²/200. A bigger step makes the number smaller, but the n² stays.
 4. 6 coins (with fee 3 the balance after each copy in the table is 6). With fee 2 each append saves only one coin. The c/2 elements added since the last resize hold c/2 coins, but copying needs c.
-5. Before: size 16, capacity 16, Φ = 2 · 16 − 16 = 16. Actual cost 16 + 1 = 17. After: size 17, capacity 32, Φ = 34 − 32 = 2. Amortised cost 17 + 2 − 16 = 3.
-6. With "shrink at half" the first removal leaves 8 elements and shrinks the array to 8 slots, all in use; the next append grows it back to 16. From then on every operation copies 8 elements. With "shrink at a quarter" nothing is copied, because the size stays between 8 and 9 and the limits are 4 and 16.
-7. Single appends can still copy the whole array. If the number of elements is known, reserve the capacity first. If not, measure the largest delay, or use a structure that grows in blocks.
+5. With "shrink at half" the first removal leaves 8 elements and shrinks the array to 8 slots, all in use; the next append grows it back to 16. From then on every operation copies 8 elements. With "shrink at a quarter" nothing is copied, because the size stays between 8 and 9 and the limits are 4 and 16.
+6. Single appends can still copy the whole array. If the number of elements is known, reserve the capacity first. If not, measure the largest delay, or use a structure that grows in blocks.
 
 </details>
 
-If all seven are right, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the array part.
+If all six are right, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the array part.
 
 **Next:** [L03](L03_Linked_Lists_Stacks_Queues_Deques.md) takes the other end of the design space: structures where inserting or removing at the **front** is as cheap as at the back. You compare the circular buffer, which is the dynamic array of this lecture with wrap-around indices (Lab 1's graded task), against linked lists, with counted costs.
 

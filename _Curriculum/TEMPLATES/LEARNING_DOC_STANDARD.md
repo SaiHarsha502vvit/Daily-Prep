@@ -182,6 +182,8 @@ Include, where appropriate:
 
 Avoid repeating the whole lesson in the conclusion. The revision layer should help the learner retrieve and use the ideas quickly.
 
+Say each idea once. A self-test task must not repeat a challenge (new numbers on the same exercise count as a repeat), and a misconception row must not give away the answer to a self-test task. A key term that the recap already defines is left out. The paragraph under the concept map says where to start and which part of the lesson each region is; it does not retell the lesson. `tools/lesson_gate.py` checks the size of these parts: together at most a quarter of the lesson and at most 2,100 words, at most 10 self-test tasks, 8 misconceptions and 12 key terms, and at most 70 words for the map's reading paragraph. Those limits come from reviewed lessons; staying under them does not make a part useful, so cut what repeats before cutting what explains.
+
 ## 8. Writing and formatting rules
 
 - Write directly to the learner. Prefer clear, active sentences.

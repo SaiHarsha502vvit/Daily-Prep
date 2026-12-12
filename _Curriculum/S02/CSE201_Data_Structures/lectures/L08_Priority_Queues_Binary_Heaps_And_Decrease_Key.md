@@ -4,11 +4,44 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Anything that must do the most urgent thing next needs a priority queue: an operating system choosing a process, a simulator taking the earliest event, a shortest-path search, a report of the top ten, the `PriorityQueue` in your Java code. An unsorted list makes extract-min scan every item, and a sorted list makes insert shift items; either way one of the two operations grows with the list. For 100,000 items the unsorted array makes 4,999,950,000 comparisons and the binary heap 3,059,393 (section 2). The heap also shows where a library stops helping: `java.util.PriorityQueue` cannot lower the priority of an item that waits inside it, and the workaround costs 5.8 times as many comparisons in the measurement of section 6 ([the Java chapter on `PriorityQueue`](../../../../07_Modern_Java/Ch08_Collections_Internals.md#9-priorityqueue--binary-heap) shows the interface). |
 | **Learning outcomes** | After this lecture you can (1) explain why sorted and unsorted arrays fail as priority queues; (2) derive the array index arithmetic and height of a heap; (3) implement sift-up and sift-down and bound the comparisons of insert and extract-min; (4) derive why bottom-up construction costs at most 2n comparisons; (5) implement decrease-key with a position map and say what lazy deletion costs instead; (6) choose the arity of a d-ary heap; (7) describe a binomial heap as a binary counter and derive meld and amortised insert. |
 | **Prerequisites** | L02 (amortised analysis), L06–L07 (comparisons as the unit of cost; heap sort previewed in L07 §8); B1-DISC (logarithms, binary representation) |
 | **Reading** | algs4 §2.4 *Priority Queues*; ODS Ch 10 *Heaps* |
-| **Time** | 2 hours lecture, 4 hours reading |
+| **Time and route** | About 6 hours: 2 hours of lecture and 4 of reading, in three sittings. Sitting 1 is sections 1 to 4 (the problem, the heap, sift-up and sift-down), sitting 2 is sections 5 and 6 (building a heap, decrease-key), sitting 3 is sections 7 to 11. Core path: sections 1 to 6, 9 and 10. Deep dives: section 7 (d-ary heaps) and section 8 (binomial heaps). Practice: six challenges, the self-test, then [Lab 4](../labs/LAB4_Priority_Queues.md) and [Sheet 4](../exercises/SHEET4_Priority_Queues_And_Search_Trees.md) (Part A). |
 | **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The program is [`../labs/lab4/DemoL08.java`](../labs/lab4/DemoL08.java); run it with `javac DemoL08.java` and `java DemoL08 <command>`, where the command is named above each output. All counts are of priority comparisons, swaps or element moves, never of time; random inputs come from fixed seeds, so your numbers must match exactly. |
+
+---
+
+## Before you start
+
+Five things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **Levels of a tree.** A tree whose three levels are full has 1 + 2 + 4 = 7 nodes; level d holds 2ᵈ nodes.
+- **Logarithms.** ⌊log₂ 100⌋ = 6, because 2⁶ = 64 ≤ 100 < 128 = 2⁷.
+- **Comparisons as the unit of cost (L06).** Finding the smallest of 5 items takes 4 comparisons.
+- **Binary representation (B1-DISC).** 13 = 8 + 4 + 1 = 1101₂, and adding 1 to 0111₂ gives 1000₂, which changes 4 bits at once. Section 8 uses both.
+- **Amortised cost (L02).** Cheap operations can pay for a rare expensive one: L02's array copies fewer than 2n elements in n appends, although one append can copy many. Section 8 uses the same idea for a binary counter.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Serve the smallest item next while items come and go"] --> B["Arrays: one of the two operations costs n"]
+    B --> C["Heap: a complete tree in an array, every parent at most its children"]
+    C --> D["Insert sifts up, extract-min sifts down: both cost log n"]
+    D --> E["Build from n items at once: bottom-up, at most 2n comparisons"]
+    D --> F{"Must a waiting item get a better priority?"}
+    F -->|"yes"| G["Position map and decrease-key, or lazy deletion"]
+    F -->|"no"| H["The plain heap is enough"]
+    D --> I["Other shapes: d-ary heap, binomial heap for merging"]
+```
+
+**How to read this diagram.** Follow the arrows from the left. The first two boxes are sections 1 and 2, the heap and its two operations are sections 3 and 4, and the branch below them is section 5. The diamond is section 6, and the last box covers sections 7 and 8.
+
+**Three questions lead through the lecture.** What does a heap keep in order, and why is that enough to find the minimum fast? How can the priority of an item that waits inside the queue be lowered? What changes when a node has more than two children, or when two queues must be merged?
+
+**The whole lecture in a few sentences.** A priority queue must hand out the smallest item while items arrive and leave. A sorted array makes insertion slow and an unsorted array makes extraction slow. A binary heap keeps only as much order as it needs: every parent is at most its children, so the minimum is the root, and a change repairs itself along one root-to-leaf path, in about log n comparisons. The tree is complete, so it fits in an array with no pointers. A whole array becomes a heap in at most 2n comparisons, and a waiting item can be given a better priority when a second array remembers where each item is. Variations trade one cost for another: more children per node make decreases cheaper and, from d = 4 on, extractions dearer, and a binomial heap, which behaves like a binary counter, merges two queues in O(log n).
 
 ---
 
@@ -29,6 +62,8 @@ All four interleave insertions and removals, so the order must be maintained *wh
 
 **A sorted array.** Keep the elements sorted with the *largest first*, so the minimum is the last element and extract-min is free. Insert must find the right slot (binary search, about log₂ n comparisons, L02 and L06) and then shift every smaller element one place to make room: on average n/2 moves of elements.
 
+**Predict before you read on.** In the unsorted array the n extractions scan 100,000, then 99,999, then 99,998 items and so on down to 1, and a scan of k items costs k − 1 comparisons. How many comparisons is that in all for n = 100,000, and will the binary heap use more or fewer than a hundredth of them? Write your numbers down, then check them against the output.
+
 Run the workload "n inserts of random priorities, then n extract-mins" and count, for the two arrays and for the binary heap of the next section:
 
 ```text
@@ -47,7 +82,7 @@ n=100,000: n inserts, then n extract-mins
   binary heap      comparisons=3,059,393 (inserts 227,633 + extracts 2,831,760)  swaps=1,628,388
 ```
 
-The unsorted array makes exactly n(n − 1)/2 comparisons (4,999,950,000 for n = 100,000): the scans have lengths n, n − 1, …, 1. The sorted array wins on comparisons, but it pays the price in **moves**: 2,498,294,774 shifts for n = 100,000, which is about n²/4 = 2,500,000,000. Counting only comparisons would hide this cost, so a fair comparison counts both. Each tenfold increase of n multiplies the work of both arrays by about 100, and multiplies the heap's work by only 13 to 14: 17,167 → 239,152 → 3,059,393.
+The unsorted array makes exactly n(n − 1)/2 comparisons (4,999,950,000 for n = 100,000): the scans have lengths n, n − 1, …, 1. The sorted array wins on comparisons, but it pays the price in **moves**: 2,498,294,774 shifts for n = 100,000, which is about n²/4 = 2,500,000,000. Counting only comparisons would hide this cost, so a fair comparison counts both. Each tenfold increase of n multiplies the unsorted array's comparisons and the sorted array's moves by about 100, and multiplies the heap's comparisons by only 13.9 and then 12.8: 17,167 → 239,152 → 3,059,393.
 
 | Structure | Insert | Extract-min | Find-min | Verdict |
 | --- | --- | --- | --- | --- |
@@ -291,7 +326,7 @@ The map costs one `int` per item and requires small integer items; for arbitrary
 
 ### What `java.util.PriorityQueue` offers instead
 
-`java.util.PriorityQueue` is a binary heap in an array whose interface has no decrease-key: positions are hidden, so there is no way to say "this item". Its `remove(Object)` must first *find* the object by scanning the array with `equals`, and editing the priority of an element already inside does nothing for the queue's order:
+`java.util.PriorityQueue` ([the Java chapter](../../../../07_Modern_Java/Ch08_Collections_Internals.md#9-priorityqueue--binary-heap) lists its operations and their costs) is a binary heap in an array whose interface has no decrease-key: positions are hidden, so there is no way to say "this item". Its `remove(Object)` must first *find* the object by scanning the array with `equals`, and editing the priority of an element already inside does nothing for the queue's order:
 
 ```text
 $ java DemoL08 pitfalls
@@ -454,7 +489,7 @@ n=1,000,000 random priorities; log2(n!) = 18,488,885 is the fewest comparisons a
   k=100,000:  8,088,849 comparisons in total (8.089 per element; heap build 188,374); root replaced 230,457 times (expected 230,258); result equals the k largest: true
 ```
 
-Almost every element costs exactly one comparison, because item number i beats the current k-th best with probability k / i; summing over i > k gives the `expected` number of replacements, close to the measured one. Each replacement costs at most 2 log₂ k more comparisons. For k = 10 the whole pass costs 1.0 comparison per element, against log₂(n!) = 18,488,885 for a full sort; for k = 100,000 it costs 8.1, and the advantage shrinks as k approaches n.
+Almost every element costs exactly one comparison, because item number i beats the current k-th best with probability k / i; summing over i > k gives the `expected` number of replacements, close to the measured one. Each replacement costs at most 2 log₂ k more comparisons. For k = 10 the whole pass costs 1.0 comparison per element, against log₂(n!) = 18,488,885 for a full sort; for k = 100,000 it costs 8.1, and the advantage shrinks as k approaches n. [The top-k pattern chapter](../../../../04_Patterns_Templates/31_Top_K_And_Two_Heaps_Pattern.md) shows the same idea as a reusable template with interview problems.
 
 ## 10. What goes wrong in practice
 
@@ -467,7 +502,30 @@ Almost every element costs exactly one comparison, because item number i beats t
 | Lazy deletion processes a vertex twice, or the queue grows without bound | Stale entries are not skipped when polled, or pile up below the top | Compare the polled priority with the item's current best; log queue size against live items | Skip stale entries; rebuild when they outnumber live ones |
 | Equal priorities come out in arbitrary order (12 items inserted as 0 … 11 came out `0 11 10 …`) | Heap order is non-strict | Insert equal priorities and print the order | Compare (priority, arrival number) pairs |
 
-## 11. Summary
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "A heap is a sorted array." | Only each parent is at most its children. In `[10, 30, 20, …]` the root's children 30 and 20 are in no order (section 3). |
+| "Extract-min costs about the same as insert." | Insert needs at most ⌊log₂ n⌋ comparisons, extract-min at most 2⌊log₂ n⌋, and on random input at n = 10⁶ they average 2.28 and 34.91 (section 4). |
+| "Heapify is Θ(n log n), since n items each sink about log n levels." | Half of the positions are leaves and sink 0 levels, a quarter sink at most 1: the total is at most 2n − 2k for n = 2ᵏ − 1 (section 5). |
+| "A larger d is always better for a d-ary heap." | Extractions cost d comparisons per level, so for heapify followed by extractions (W1) d = 3 was cheapest; a larger d pays when sift-up work dominates, as with many decreases (W3, cheapest at d = 8) (section 7). |
+| "Amortised O(1) insert means every insert is cheap." | One insert into a binomial heap of 65,535 elements made 16 links; the bound holds for the sequence, not for one operation (section 8). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Priority queue** | a set of items with priorities that supports insert and extract-min |
+| **Binary min-heap** | a complete binary tree in which every node's priority is at most that of its children |
+| **Complete tree** | every level full except possibly the last, which is filled from the left |
+| **Sift-up, sift-down** | swap an item with its parent (or with its smaller child) until heap order holds again |
+| **Decrease-key** | lower the priority of an item that is already in the queue, then sift up |
+| **Position map** | an array that stores, for each item, its position in the heap array |
+| **Binomial tree B_k** | two copies of B_{k−1} linked at the roots; it has 2ᵏ nodes |
+| **Meld** | merge two priority queues into one |
+
+## 11. The lecture on one page
 
 - A sorted array makes insert Θ(n) in element moves, an unsorted array makes extract-min Θ(n) in comparisons; the **binary heap** makes both O(log n) (3,059,393 comparisons against 4,999,950,000 for n = 100,000, unsorted).
 - A heap is a **complete tree with heap order** in an array: children 2i + 1 and 2i + 2, parent ⌊(i − 1)/2⌋, height ⌊log₂ n⌋. Insert sifts up (at most ⌊log₂ n⌋ comparisons); extract-min moves the last element to the root and sifts down (at most 2⌊log₂ n⌋). Both bounds were reached.
@@ -475,6 +533,28 @@ Almost every element costs exactly one comparison, because item number i beats t
 - **Decrease-key** needs a **position map** updated by every swap, then a sift-up. `java.util.PriorityQueue` has none; lazy deletion cost 5.8 times more comparisons on the measured workload.
 - **d-ary heaps**: sift-down costs d comparisons per level, sift-up one; d = 3 minimises extractions, larger d wins when worst-case decreases dominate.
 - A **binomial heap** is a binary counter of binomial trees: meld in O(log n) (16 comparisons against 246,883 for concatenate-and-heapify), insert amortised O(1) (exactly n − popcount(n) links). Fibonacci and pairing heaps are stated results only.
+
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. In a binary heap stored from position 0, what are the parent and the children of position 11, and how many levels does a heap of 1,000 items have below the root? (3)
+2. Build a heap from `[9, 7, 5, 3, 1]` by bottom-up heapify. Give the array and the number of comparisons. (5)
+3. In the heap `[10, 30, 20, 40, 90, 80, 70, 50, 60]` the item at position 4 (priority 90) gets the priority 5. Give the array, the number of comparisons and the number of items whose position changed. (6)
+4. You need the 10 largest of 1,000,000 numbers. About how many comparisons does a min-heap of size 10 use, and why is sorting a poor idea? (9)
+5. You must lower the priority of an item inside a `java.util.PriorityQueue`. Name one way that silently fails and two ways that work, with what each costs. (6)
+
+<details><summary>Answers with reasons</summary>
+
+1. The parent is ⌊(11 − 1)/2⌋ = 5. The children are 2 · 11 + 1 = 23 and 2 · 11 + 2 = 24. A heap of 1,000 items has ⌊log₂ 1,000⌋ = 9 levels below the root (2⁹ = 512 ≤ 1,000 < 1,024).
+2. The last non-leaf is position ⌊5/2⌋ − 1 = 1. Position 1 holds 7 with children 3 and 1: 1 is smaller (1), swap (2): `[9, 1, 5, 3, 7]`. Position 0 holds 9 with children 1 and 5: 1 is smaller (3), swap (4): `[1, 9, 5, 3, 7]`. Position 1 now holds 9 with children 3 and 7: 3 is smaller (5), swap (6): `[1, 3, 5, 9, 7]`. Position 3 has no children. The array is `[1, 3, 5, 9, 7]` with 6 comparisons. (n = 5 is not of the form 2ᵏ − 1, so the formula 2n − 2k does not apply; 6 is below 2n = 10.)
+3. The 5 sits at position 4, whose parent at position 1 holds 30: 5 < 30, swap (1). Its parent at position 0 holds 10: 5 < 10, swap (2). It is the root. The array is `[5, 10, 20, 40, 30, 80, 70, 50, 60]` with 2 comparisons. Three items changed position: the one now at 0 (from 4), the 10 (from 0 to 1) and the 30 (from 1 to 4). Each of them needs its `pos` entry updated.
+4. About 1,000,000: nearly every number is compared once with the root and discarded (the measured count for k = 10 was 1,000,499). Sorting needs at least log₂(n!) = 18,488,885 comparisons in the worst case, about 18 times more.
+5. Silent failure: changing the priority field of the object that is already inside; the queue never moves it (the 0 came out fourth in the measurement). Works at Θ(n): `remove(Object)` then `add`, because the removal scans the array (53,620 `equals` calls on average for 100,000 items). Works with a bigger queue: lazy deletion, which inserts a new entry and skips stale ones when polled; it cost 5.8 times the comparisons of an indexed heap in the measurement. (The indexed heap with a position map needs its own class: 1.55 comparisons per decrease.)
+
+</details>
+
+If all five are right, do [Lab 4](../labs/LAB4_Priority_Queues.md).
 
 **Next:** L09 turns from "the smallest item" to "any item by key": binary search trees and AVL trees, which keep a whole ordered set searchable in O(log n) and answer questions a heap cannot, such as the successor of a key.
 

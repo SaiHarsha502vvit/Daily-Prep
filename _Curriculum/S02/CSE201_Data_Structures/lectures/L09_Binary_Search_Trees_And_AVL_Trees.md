@@ -4,11 +4,46 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Many programs ask for more than "is this key present": the next timestamp after 14:03:07, all orders between two dates, the median. A hash table cannot answer these without reading every key, and a search tree can (the median once every node also stores the size of its subtree, section 7). In section 1 the successor of a key among 100,000 costs 100,000 key reads in a `HashSet` and 15 comparisons in a tree. But a plain tree fed sorted keys (timestamps and auto-increment identifiers arrive that way) turns into a linked list: 2,000 sorted keys cost 1,999,000 comparisons, against 25,124 for the same keys in random order (section 3). The AVL tree guarantees a height of at most about 1.44 log₂ n whatever the insertion order: never above 27 for a million keys, and a million sorted keys gave 19 (section 4). Java's `TreeMap` is built on this idea ([its methods are listed in the collections chapter](../../../../02_Data_Structures/03_Collections_Java/02_section_2_map_interface.md#treemap-methods-sorted-order)). |
 | **Learning outcomes** | After this lecture you can (1) state the ordered-dictionary problem and explain why a hash table cannot answer its order queries; (2) search, insert into and delete from a binary search tree, including all three deletion cases, and count comparisons; (3) explain why the height of the tree, not its size, decides the cost, and predict the height for sorted and for random insertion order; (4) derive the AVL height bound from the recurrence N(h) = N(h−1) + N(h−2) + 1 and compare it with measured heights; (5) derive the four rebalancing cases from an imbalance and perform the rotations; (6) prove that an insertion needs at most one rebalancing step, and show why a deletion may need Θ(log n). |
 | **Prerequisites** | L01 (recurrences, logarithms), L04–L05 (what a hash table can and cannot do), L07 (the quicksort recurrence, which reappears in §3); B1-DISC (induction, Fibonacci numbers) |
 | **Reading** | algs4 §3.2 *Binary Search Trees*; ODS Ch 6 *Binary Trees* |
-| **Time** | 2 hours lecture, 4 hours reading |
+| **Time and route** | About 6 hours: 2 hours of lecture and 4 of reading, in three sittings. Sitting 1 is sections 1 to 3 (order queries, the search tree, why height decides the cost), sitting 2 is sections 4 and 5 (the AVL bound and rotations), sitting 3 is sections 6 to 9. Core path: sections 1, 2, 4, 5, 6, 7 and 8, with the results of section 3. Deep dives: the average-depth derivation in section 3, the sharper height bound in section 4, and the deletion measurements in section 6. Practice: three challenges, the self-test, then [Lab 5](../labs/LAB5_Balanced_Search_Trees.md) and [Sheet 4](../exercises/SHEET4_Priority_Queues_And_Search_Trees.md) (Part B). |
 | **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The program is [`../labs/lab5/DemoL09.java`](../labs/lab5/DemoL09.java); run it with `javac DemoL09.java` and `java -Xss1m -Xmx2g DemoL09 <command>`, where the command is named above each output. Heights are counted in **edges**: the empty tree has height −1 and a single node has height 0. A "comparison" is one three-way comparison of the search key with a node's key. |
+
+---
+
+## Before you start
+
+Six things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **Height counted in edges.** A single node has height 0, a path of three nodes has height 2, and the empty tree has height −1.
+- **Binary search (L01).** In a sorted array of 1,000 keys, binary search needs at most 10 comparisons, because 2¹⁰ = 1,024 > 1,000.
+- **Hash tables keep no order (L04).** Nothing in a hash table says which stored key comes after 41, so finding the successor means reading every key.
+- **Fibonacci numbers (B1-DISC).** F(1) = F(2) = 1, and every further number is the sum of the two before it: 1, 1, 2, 3, 5, 8.
+- **Induction (B1-DISC).** To show a claim for all h, show it for the first values and show that the claim for h − 1 and h − 2 gives it for h.
+- **Harmonic numbers.** H₄ = 1 + 1/2 + 1/3 + 1/4 = 25/12; section 3 uses them.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Order queries: successor, range, minimum"] --> B["Binary search tree: left keys < node < right keys"]
+    B --> C["Every operation costs about the height h"]
+    C --> D{"In what order did the keys arrive?"}
+    D -->|"random"| E["Measured height 2.2 to 2.5 log n, but order cannot be assumed"]
+    D -->|"sorted"| F["Height n - 1: a linked list in disguise"]
+    F --> G["AVL rule: the balance of every node is -1, 0 or +1"]
+    G --> H["Height at most 1.44 log n, whatever the order"]
+    G --> I["A rotation repairs a broken balance locally"]
+    I --> J["Insertion needs one repair step, deletion up to log n"]
+```
+
+**How to read this diagram.** Follow the arrows from the left. The first three boxes are sections 1 to 3. The diamond asks about the order of arrival: the upper answer is the measurement of section 3, the lower one leads to the AVL rule of section 4, the rotations of section 5 and the repair counts of section 6.
+
+**Three questions lead through the lecture.** Why does the cost of a search tree depend on the order in which keys arrive? How tall can a tree be if every node keeps its two subtrees within one level of each other? How much repair work does one insertion or deletion cause?
+
+**The whole lecture in a few sentences.** An ordered dictionary answers order queries that a hash table cannot. A binary search tree does it by keeping smaller keys on the left and larger keys on the right, so a search discards one subtree per comparison, and its cost is the height. The height is small for random insertion order and equal to n − 1 for sorted order. An AVL tree forbids the bad shapes with one local rule, that the two subtrees of every node differ in height by at most 1. This rule forces the height below 1.44 log₂ n, because the thinnest such trees grow like the Fibonacci numbers. A broken balance is repaired by a single or a double rotation, which keeps the in-order sequence. One insertion needs at most one such repair; a deletion can need about half as many repairs as the tree has levels.
 
 ---
 
@@ -45,7 +80,7 @@ The hash set reads 100,000 keys to answer one successor query; the tree reads 15
 
 A **binary tree** is either empty or a node with a key, a left subtree and a right subtree. A **binary search tree** (BST) adds one rule, the **search-tree invariant**: for every node x, every key in the left subtree of x is smaller than x.key, and every key in the right subtree is larger. (We assume distinct keys; a repeated key replaces the value.)
 
-The invariant has a consequence that makes everything else short: the **in-order traversal** (left subtree, node, right subtree) visits the keys in increasing order. By induction on the tree: the left subtree's keys come out first and are all smaller than the node, then the node, then the larger keys of the right subtree. A rotation (§5) is therefore any re-linking that keeps the in-order sequence unchanged; the repository explains the same point in [the rotation section of the tree chapter](../../../../03_Algorithms/05_Trees/03_tree_traversals.md#why-balance-is-life-or-death--and-the-rotation-that-saves-it).
+(The repository also proves that [search and insert keep the invariant](../../../../02_Data_Structures/A1_DS_Correctness_Invariants/02_bsts_bst_property_balance_invariant_avl.md#bst-property-invariant).) The invariant has a consequence that makes everything else short: the **in-order traversal** (left subtree, node, right subtree) visits the keys in increasing order. By induction on the tree: the left subtree's keys come out first and are all smaller than the node, then the node, then the larger keys of the right subtree. A rotation (§5) is therefore any re-linking that keeps the in-order sequence unchanged; the repository explains the same point in [the rotation section of the tree chapter](../../../../03_Algorithms/05_Trees/03_tree_traversals.md#why-balance-is-life-or-death--and-the-rotation-that-saves-it).
 
 **Search.** To find key k, compare with the root. If equal, done; if k is smaller, the invariant says that k can only be in the left subtree, so continue there; otherwise continue right. Each comparison discards one subtree, and the search ends at the key or at an empty subtree. The cost is **at most h + 1 comparisons**, where h is the height, because each step goes one level down.
 
@@ -55,7 +90,7 @@ The invariant has a consequence that makes everything else short: the **in-order
 
 1. *x is a leaf.* Unlink it.
 2. *x has one child.* Replace x by its child. The child's subtree already lies on the correct side of all of x's ancestors.
-3. *x has two children.* Neither child can simply take x's place, since the other would have no parent. Instead, find the **successor** s of x: the smallest key in x's right subtree, reached by going right once and then left as far as possible. The node s has no left child, so removing it is case 1 or 2. Copy s.key into x and delete s from the right subtree. The invariant survives because s is larger than everything in the left subtree (it came from the right) and smaller than everything else in the right subtree (it was the minimum). The predecessor works symmetrically.
+3. *x has two children.* Neither child can take x's place by itself, since the other would have no parent. Instead, find the **successor** s of x: the smallest key in x's right subtree, reached by going right once and then left as far as possible. The node s has no left child, so removing it is case 1 or 2. Copy s.key into x and delete s from the right subtree. The invariant survives because s is larger than everything in the left subtree (it came from the right) and smaller than everything else in the right subtree (it was the minimum). The predecessor works symmetrically.
 
 Here is the three-case delete as Java, on a node class with `key`, `left` and `right`:
 
@@ -117,7 +152,7 @@ flowchart TD
 
 ## 3. The height decides the cost
 
-Search, insert and delete cost at most h + 1 comparisons, where h is the height. How large is h? It depends on **the order in which the keys arrived**, because the first key inserted becomes the root and every later key follows a path decided by comparisons with earlier ones. Insert 1, 2, 3, …, n in this order: each key is larger than all its predecessors and goes to the right of the last one, so the tree is a **path** of height n − 1, a linked list in disguise. `DemoL09 heights` measures four insertion orders of 2,000 keys:
+Search, insert and delete cost at most h + 1 comparisons, where h is the height. How large is h? It depends on **the order in which the keys arrived**, because the first key inserted becomes the root and every later key follows a path decided by comparisons with earlier ones. Insert 1, 2, 3, …, n in this order: each key is larger than all its predecessors and goes to the right of the last one, so the tree is a **path** of height n − 1, a linked list in disguise. **Predict before you read on.** The keys can also arrive in the alternating order: smallest, largest, second smallest, second largest, and so on. For 2,000 keys, will the height be about 10 (balanced), about 1,000 or about 2,000? Then `DemoL09 heights` measures four insertion orders of 2,000 keys:
 
 ```text
 $ java -Xss1m -Xmx2g DemoL09 heights
@@ -157,7 +192,7 @@ This is exactly the recurrence for the expected number of comparisons of randomi
 
 <details><summary>Answer</summary>
 
-I(4) = 2 · 5 · 25/12 − 16 = 250/12 − 16 = 58/12 = 29/6 ≈ 4.833. Enumerating the 24 orders ([`Sheet45Check.java`](../labs/lab5/Sheet45Check.java), which also backs Sheet 4, does this) gives a mean total depth of 4.8333…, which agrees. The 24 orders produce 14 distinct shapes. Eight orders give height 3 (each of the eight shapes of height 3 arises from exactly one order) and 16 give height 2; shapes differ in probability: the shapes with root 2 or 3 and two leaves below the other child arise from 3 orders each.
+I(4) = 2 · 5 · 25/12 − 16 = 250/12 − 16 = 58/12 = 29/6 ≈ 4.833. Enumerating the 24 orders ([`Sheet45Check.java`](../labs/lab5/Sheet45Check.java), which also backs Sheet 4, does this) gives a mean total depth of 4.8333…, which agrees. The 24 orders produce 14 distinct shapes. Eight orders give height 3 (each of the eight shapes of height 3 arises from exactly one order) and 16 give height 2; shapes differ in probability: the four shapes with root 2 or 3 arise from 3 orders each, and the two shapes of height 2 with root 1 or 4 arise from 2 orders each (4 · 3 + 2 · 2 = 16).
 
 </details>
 
@@ -175,7 +210,7 @@ The recurrence is the Fibonacci recurrence plus one. Adding 1 to both sides, N(h
 
 N(h) = N(h−1) + N(h−2) + 1 ≥ (φ^h − 1) + (φ^(h−1) − 1) + 1 = φ^(h−1)(φ + 1) − 1 = φ^(h+1) − 1.
 
-An AVL tree with n nodes and height h has n ≥ N(h) ≥ φ^(h+1) − 1, hence **h ≤ log_φ(n + 1) − 1 = 1.4404 · log₂(n + 1) − 1** (1/log₂ φ = 1.4404). The sharper form uses F(k) ≈ φᵏ/√5 and gives **h ≤ 1.4405 · log₂(n + 2) − 1.3277**, the form quoted by Knuth with the height counted in nodes (constant −0.3277); in edges it is one less. In either form an AVL tree is never more than **44% higher** than a perfect tree (which has height ⌈log₂(n + 1)⌉ − 1, the lower bound for any binary tree). Run `DemoL09 avlbound` to check the recurrence and the measured heights:
+An AVL tree with n nodes and height h has n ≥ N(h) ≥ φ^(h+1) − 1, hence **h ≤ log_φ(n + 1) − 1 = 1.4404 · log₂(n + 1) − 1** (1/log₂ φ = 1.4404). The sharper form uses F(k) ≈ φᵏ/√5 and gives **h ≤ 1.4405 · log₂(n + 2) − 1.3277**, the form quoted by Knuth with the height counted in nodes (constant −0.3277); in edges it is one less. For large n an AVL tree is at most about **44% higher** than a perfect tree (which has height ⌈log₂(n + 1)⌉ − 1, the lower bound for any binary tree); for small n the ratio can be larger: 7 nodes allow AVL height 3 against 2. Run `DemoL09 avlbound` to check the recurrence and the measured heights:
 
 ```text
 $ java -Xss1m -Xmx2g DemoL09 avlbound
@@ -214,8 +249,8 @@ flowchart TD
     k9 --> k8["8 (height 0)"]
     classDef tall fill:#ffcdd2,stroke:#b71c1c,color:#111
     classDef short fill:#c8e6c9,stroke:#1b5e20,color:#111
-    class k4,k2,k1 tall
-    class k10,k9 short
+    class k4,k2,k1,k0,k3,k5,k6 tall
+    class k10,k9,k8,k11 short
 ```
 
 **How to read this diagram.** This is T(4), the smallest AVL tree of height 4: 12 nodes, the keys 0 to 11 in in-order position. The root 7 has a left subtree of height 3 (red, a copy of T(3) with 7 nodes) and a right subtree of height 2 (green, a copy of T(2) with 4 nodes); 12 = 7 + 4 + 1 is the recurrence. Every node's two subtrees differ in height by exactly one, or are both empty, so the tree is AVL, but it has no spare room: remove any node on the shallow side and the balance condition breaks (§6 does exactly that). The thing to notice is how thin the tree is: a perfect tree of height 4 would have 31 nodes, T(4) has 12.
@@ -243,7 +278,7 @@ Three observations. First, the sorted insertion that ruined the plain BST (heigh
 
 <details><summary>Answer</summary>
 
-N(7) = N(6) + N(5) + 1 = 33 + 20 + 1 = 54 (the table above). For 100 nodes: N(8) = 88 ≤ 100 < N(9) = 143, so a tree of height 9 needs at least 143 nodes, and the largest possible height is 8. The bound formula gives 1.4405 · log₂(102) − 1.3277 = 8.29, whose floor is also 8.
+N(7) = N(6) + N(5) + 1 = 33 + 20 + 1 = 54 (the table above). For 100 nodes: N(8) = 88 ≤ 100 < N(9) = 143, so a tree of height 9 needs at least 143 nodes, and the largest possible height is 8. The bound formula gives 1.4405 · log₂(102) − 1.3277 = 8.28, whose floor is also 8.
 
 </details>
 
@@ -375,7 +410,7 @@ random            46526 steps (0.465 per insertion),   69622 single rotations, m
 
 No insertion ever needed more than one step. The proof is also verified exhaustively in the sheet's check program: for all 40,320 insertion orders of the keys 1 … 8, the maximum number of steps in one insertion is 1, and every resulting tree is a valid AVL tree. Sorted input costs one step per insertion on average (all but 17 of the 100,000 insertions trigger a step), random input about 0.47 steps. This is a bounded **amortised and worst-case** cost: the total rebalancing work of n insertions is at most n steps.
 
-**Deletion is different.** The same argument fails because a deletion can *shorten* a subtree. After a rotation that repairs a node, the subtree's height may drop by one compared with before the deletion, so the **parent** may now be out of balance too, and so on up to the root. Also, the child c of the unbalanced node may have balance 0 (equal subtrees), a case that cannot happen after an insertion; then a single rotation is correct, and it leaves the height unchanged (which is why the rule of §5 says "at least as tall"). How bad can it get? Take the smallest AVL tree T(h) from §4 and delete a key in its shallowest parts: every ancestor loses its balance in turn. The program deletes **every key in turn** from T(h) (a fresh copy each time) and reports the worst:
+**Deletion is different.** The same argument fails because a deletion can *shorten* a subtree. After a rotation that repairs a node, the subtree's height may drop by one compared with before the deletion, so the **parent** may now be out of balance too, and so on up to the root. Also, the child c of the unbalanced node may have balance 0 (equal subtrees), a case that cannot happen after an insertion; then a single rotation is correct, and it leaves the height unchanged (which is why the rule of §5 says "at least as tall"). How bad can it get? Take the smallest AVL tree T(h) from §4 and delete a key in its shallow part: the repair shortens the subtree, so the parent loses its balance, and the same can happen again higher up. The program deletes **every key in turn** from T(h) (a fresh copy each time) and reports the worst:
 
 ```text
 --- worst single deletion from the smallest AVL tree of height h (Fibonacci tree): try every key ---
@@ -441,14 +476,63 @@ Two further remarks. The same invariant carries other balancing rules: the repos
 | Some keys are found by `get` but missing from `ceiling` or the in-order walk | Search-order invariant broken, for instance by a rotation that moves the wrong subtree | Check `left < node < right` with bounds passed down, not just the parent | Write the check once and run it in every test |
 | `put` of an existing key changes `size` | The insertion code increments the counter on both paths | Replace a key 1,000 times and look at `size()` | Count only when a new node is created |
 
-## 9. Summary
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "A binary search tree has O(log n) operations." | The cost is h + 1 comparisons, and h = n − 1 for sorted input: 2,000 sorted keys cost 1,999,000 comparisons (section 3). |
+| "Random insertion order gives a balanced tree." | The average depth is only about 1.4 log₂ n, but the mean height of 20 random trees with a million keys was 49.45, about 2.5 log₂ n (section 3). |
+| "An AVL tree has equal subtrees everywhere." | The two heights may differ by 1; the thinnest AVL tree of height 4 has 12 nodes, not 31 (section 4). |
+| "One rotation fixes every imbalance." | When the extra height is on the inner side, a single rotation only moves the problem; a double rotation is needed (section 5). |
+| "Deleting rebalances as cheaply as inserting." | An insertion needs at most one repair step; one deletion needed 8 steps in a tree of 6,764 nodes (section 6). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Ordered dictionary** | a dictionary that also answers successor, minimum, range and rank queries |
+| **Binary search tree (BST)** | a binary tree in which, for every node, the left subtree holds smaller keys and the right subtree larger keys |
+| **In-order traversal** | left subtree, node, right subtree; on a BST it lists the keys in increasing order |
+| **Successor** | the smallest key larger than a given key |
+| **Height** | the number of edges on the longest path down; the empty tree has height −1 |
+| **Internal path length** | the sum of the depths of all nodes |
+| **Balance of a node** | the height of its left subtree minus the height of its right subtree |
+| **AVL tree** | a BST in which every node has balance −1, 0 or +1 |
+| **Fibonacci tree** | the thinnest AVL tree of a given height; its left subtree is the thinnest tree one level lower |
+| **Rotation** | a re-linking of two nodes that keeps the in-order sequence and moves one subtree up a level |
+| **Double rotation** | two rotations for the inner case: first at the child, then at the unbalanced node |
+| **Rebalancing step** | one single or one double rotation |
+
+## 9. The lecture on one page
 
 - An **ordered dictionary** adds order queries (successor, minimum, range, rank) to a dictionary. Hashing scatters the order, so a successor query reads all n keys (100,000 in the measurement); a BST answers it in a number of comparisons proportional to its height (15 here).
 - A **BST** keeps the invariant "left < node < right", so the in-order traversal is sorted. Search, insert and delete cost at most h + 1 comparisons. Deleting a node with two children copies its **successor** into it and removes the successor, which has no left child.
-- The **height decides the cost**: sorted, reverse and alternating insertion give height n − 1 and n(n − 1)/2 comparisons in total (measured exactly). For random order the average depth is 2 ln n + 2γ − 4 (derived from the quicksort recurrence, measured: 24.74 against 24.79 at n = 10⁶), but the height is about 2.5 log₂ n, and random order cannot be assumed.
+- The **height decides the cost**: sorted, reverse and alternating insertion give height n − 1 and n(n − 1)/2 comparisons in total (measured exactly). For random order the average depth is 2 ln n + 2γ − 4 (derived from the quicksort recurrence, measured: 24.74 against 24.79 at n = 10⁶), but the height was 2.2 to 2.5 times log₂ n at the four sizes measured, and random order cannot be assumed.
 - An **AVL tree** keeps |height(left) − height(right)| ≤ 1 everywhere. The smallest AVL tree of height h has N(h) = F(h + 3) − 1 nodes, so **h ≤ log_φ(n + 1) − 1 ≤ 1.4404 log₂(n + 1) − 1**; the sharper bound is 1.4405 log₂(n + 2) − 1.3277, tight on the Fibonacci trees (slack 0.0013). Measured: 19 for a million sorted keys, 23 to 24 for random and alternating order, 27 as the worst case.
 - A node that is out of balance is repaired by a **single rotation** (outer case) or a **double rotation** (inner case), derived from where the extra height sits; the lower node's height must be recomputed first.
 - **Insertion needs at most one rebalancing step**, because the repaired subtree regains its old height (proved; checked on all 8! insertion orders). **Deletion may need Θ(log n)**: ⌊h/2⌋ steps measured in the worst case for h ≤ 17.
+
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. Insert 40, 20, 60, 10, 30, 50, 70, 25 into an empty plain BST. How many comparisons does a search for 25 use, and what is the height of the tree? (2, 3)
+2. Delete 20 from that tree. Which case is it, which key replaces it, and what is the in-order sequence afterwards? (2)
+3. Insert 1, 2, 3, 4, 5, 6, 7 into an empty plain BST. Give the height and the total number of comparisons. Then insert them into an empty AVL tree: what is the height, and how many rebalancing steps happen? (3, 5, 6)
+4. Why does an insertion need at most one rebalancing step, although it can unbalance every node on its path? (6)
+5. Which structure would you choose: (a) lookups by key only, no order queries; (b) keys arriving in increasing order, with successor queries and deletions anywhere; (c) data loaded once, then many range queries? (7)
+
+<details><summary>Answers with reasons</summary>
+
+1. The search for 25 goes 40, 20, 30, 25: 4 comparisons. The tree is `((10 20 (25 30 .)) 40 (50 60 70))`. The longest path is 40, 20, 30, 25, so the height is 3.
+2. Node 20 has two children (10 and 30), so it is case 3. The successor is the smallest key of the right subtree: from 30 go left to 25. Copy 25 into the node and delete the leaf 25. The tree is `((10 25 30) 40 (50 60 70))` and the in-order sequence is 10, 25, 30, 40, 50, 60, 70.
+3. In the plain BST every key goes to the right of the last one: height 6 and 0 + 1 + … + 6 = 21 = 7 · 6 / 2 comparisons. The AVL tree ends as `((1 2 3) 4 (5 6 7))` with height 2 after 4 rebalancing steps (all single rotations, at the insertions of 3, 5, 6 and 7).
+4. Take the first node on the way up whose balance becomes ±2, and let its subtree have height H before the insertion. The insertion made it H + 1, and the single or double rotation brings it back to H (section 6 proves this from the balance of the child). The subtree then has its old height, so no node above it sees a change; the nodes above would have been unbalanced only if nothing had been repaired.
+5. (a) A hash table: expected constant time and no order is needed. (b) An AVL tree: a plain BST would become a list on increasing keys, a sorted array would shift Θ(n) elements per deletion, and the hash table cannot find successors. (c) A sorted array is enough: binary search finds the start of a range in O(log n) and the k answers follow; there are no updates, so the Θ(n) insertion does not matter.
+
+</details>
+
+If all five are right, do [Lab 5](../labs/LAB5_Balanced_Search_Trees.md). For more practice on plain trees, [the BST problems chapter](../../../../05_Problem_Solving/09_Trees/05_binary_search_tree_bst_problems.md) has validation, successor and k-th smallest problems.
 
 **Next:** L10 changes the node. A binary node holds one key and reads one pointer; a memory hierarchy moves **blocks**, so a tree with hundreds of keys per node needs a tenth of the block reads. It also removes the Θ(log n) deletion problem seen above, and shows that red–black trees are the binary encoding of the same idea. [L10 (a,b)-trees, B-trees and red–black trees](L10_AB_Trees_B_Trees_And_Red_Black_Trees.md).
 

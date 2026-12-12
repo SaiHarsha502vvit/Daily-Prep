@@ -33,7 +33,7 @@ flowchart LR
     G --> H["Choose by counted costs"]
 ```
 
-**How to read this diagram.** Start on the left with the problem of L02's array. The question in the middle splits the lecture: the upper branch gives up the single block (Part 1), the lower branch keeps it and moves only the index of the front (Part 2). Both branches meet in the three promises (stack, queue, deque), and the last box is the choice of section 15. Part 3 also builds a queue from two stacks and shows how to test these structures.
+**How to read this diagram.** Start on the left and follow the arrows. At the diamond the lecture splits: the upper branch is Part 1 (linked lists, sections 2 to 7), the lower branch is Part 2 (the circular buffer, sections 9 to 12). The branches meet in the three promises of section 8, and the last box is the choice of section 15.
 
 **Three questions lead through the lecture.** How can the front become as cheap as the back without moving elements? What exactly goes wrong in pointer assignments and index arithmetic, and how do you see it? Which structure fits a given workload?
 
@@ -800,33 +800,31 @@ A linked queue performs **one node allocation per enqueue** and leaves one dead 
 
 ## Self-test
 
-Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
 
 1. The list is A → C, and you hold A. Insert B after A, one pointer assignment at a time. Then do the same two assignments in the other order and say which node is lost. (3)
-2. A singly linked list has head and tail pointers and 1,000 nodes. How many hops does `removeLast` need, and why does a doubly linked list need none? (5)
-3. A doubly linked list with a sentinel is empty. How many pointer writes do `addFirst(1)`, `addLast(2)` and `removeFirst()` make together? (7)
-4. A circular buffer has capacity 4 and starts empty with `head = 0`. Run `addLast` A, B, C, then `removeFirst`, then `addLast` D and E. Give the cells, `head`, `size` and the next free slot. (9)
-5. In the final state of task 4, `head` equals the next free slot. Why can that test not decide whether the buffer is empty, and what are two repairs? (10)
-6. A buffer of capacity 8 has `head = 0`. Into which slot must `addFirst(X)` write, and what does `head = (head - 1) % cap` do instead? (11)
-7. The full buffer of task 4 grows to capacity 8. Give the new cells and `head` for the correct copy. What does a reader see if the physical array is copied and `head` is kept? (12)
-8. A queue built from two stacks gets: enqueue 1, 2, 3; dequeue; enqueue 4; dequeue three times. How many moves are made in total, and which dequeues pour? (13)
-9. A cache moves an entry to the front of a list on every hit and drops the entry at the back when it is full. Which structure, and why? (15)
+2. A doubly linked list with a sentinel is empty. How many pointer writes do `addFirst(1)`, `addLast(2)` and `removeFirst()` make together? (7)
+3. A circular buffer has capacity 4 and starts empty with `head = 0`. Run `addLast` A, B, C, then `removeFirst`, then `addLast` D and E. Give the cells, `head`, `size` and the next free slot. (9)
+4. In the final state of task 3, `head` equals the next free slot. Why can that test not decide whether the buffer is empty, and what are two repairs? (10)
+5. A buffer of capacity 8 has `head = 0`. Into which slot must `addFirst(X)` write, and what does `head = (head - 1) % cap` do instead? (11)
+6. The full buffer of task 3 grows to capacity 8. Give the new cells and `head` for the correct copy. What does a reader see if the physical array is copied and `head` is kept? (12)
+7. A queue built from two stacks gets: enqueue 1, 2, 3; dequeue; enqueue 4; dequeue three times. How many moves are made in total, and which dequeues pour? (13)
+8. A cache moves an entry to the front of a list on every hit and drops the entry at the back when it is full. Which structure, and why? (15)
 
 <details><summary>Answers with reasons</summary>
 
 1. First `B.next = A.next` (B points to C), then `A.next = B`: the list is A, B, C. In the other order, `A.next = B` overwrites the only pointer to C, and `B.next = A.next` then makes B point to itself. C is lost and the walk from A loops at B.
-2. 998 hops: the new tail is node 999, and the walk starts at node 1. A doubly linked node knows its predecessor, so `tail.prev` gives it without a walk.
-3. 4 + 4 + 2 = 10. Each insertion writes the two pointers of the new node and one pointer in each neighbour; each removal writes one pointer in each neighbour.
-4. Cells `[E B C D]`, `head = 1`, `size = 4`, next free slot (1 + 4) mod 4 = 1. The removal moved only `head`; D went into slot (1 + 2) mod 4 = 3 and E wrapped into slot (1 + 3) mod 4 = 0.
-5. The empty buffer at the start also had `head` equal to the next free slot (both 0). The test sees two different states as the same. Keep a `size` field, or never use the last slot so that equality can only mean empty.
-6. Into slot 7, the last one: (0 − 1 + 8) mod 8 = 7. In Java, (0 − 1) % 8 is −1, and `data[-1]` throws `ArrayIndexOutOfBoundsException`.
-7. The correct copy follows the logical order: `[B C D E _ _ _ _]` with `head = 0`. The straight copy gives `[E B C D _ _ _ _]` with `head = 1`, and a reader sees B, C, D and then an empty slot: E is lost from view.
-8. 4 moves. The first dequeue finds `out` empty and pours 3, 2, 1 (3 moves) and returns 1. 4 goes onto `in`. The next two dequeues return 2 and 3. The fourth finds `out` empty, pours 4 (1 move) and returns it. The pours are at the first and the fourth dequeue.
-9. A doubly linked list with a sentinel. Moving an entry to the front means unlinking a node in the middle that you already hold, which is O(1) only with a predecessor pointer. (Finding the node by its key needs a hash table: L04.)
+2. 4 + 4 + 2 = 10. Each insertion writes the two pointers of the new node and one pointer in each neighbour; each removal writes one pointer in each neighbour.
+3. Cells `[E B C D]`, `head = 1`, `size = 4`, next free slot (1 + 4) mod 4 = 1. The removal moved only `head`; D went into slot (1 + 2) mod 4 = 3 and E wrapped into slot (1 + 3) mod 4 = 0.
+4. The empty buffer at the start also had `head` equal to the next free slot (both 0). The test sees two different states as the same. Keep a `size` field, or never use the last slot so that equality can only mean empty.
+5. Into slot 7, the last one: (0 − 1 + 8) mod 8 = 7. In Java, (0 − 1) % 8 is −1, and `data[-1]` throws `ArrayIndexOutOfBoundsException`.
+6. The correct copy follows the logical order: `[B C D E _ _ _ _]` with `head = 0`. The straight copy gives `[E B C D _ _ _ _]` with `head = 1`, and a reader sees B, C, D and then an empty slot: E is lost from view.
+7. 4 moves. The first dequeue finds `out` empty and pours 3, 2, 1 (3 moves) and returns 1. 4 goes onto `in`. The next two dequeues return 2 and 3. The fourth finds `out` empty, pours 4 (1 move) and returns it. The pours are at the first and the fourth dequeue.
+8. A doubly linked list with a sentinel. Moving an entry to the front means unlinking a node in the middle that you already hold, which is O(1) only with a predecessor pointer. (Finding the node by its key needs a hash table: L04.)
 
 </details>
 
-If all nine are right, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the deque part.
+If all eight are right, do [Lab 1](../labs/LAB1_Dynamic_Arrays_And_Deques.md), the deque part.
 
 **Next:** [L04](L04_Hashing_Chaining_And_Universal_Hashing.md) starts the dictionary problem: finding an element by *key* rather than by position, and the hash table, which gets expected O(1). It reuses the doubling-and-copying argument you proved here for the rehash step.
 

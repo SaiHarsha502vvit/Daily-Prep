@@ -56,23 +56,34 @@ def in_order(want, line):
     return all(any(x == y for y in rest) for x in want)
 
 
+def near(a, b):
+    """Same words, and every number within 1% (for values that change from run to run)."""
+    x, y = numbers(a), numbers(b)
+    return re.sub(r"[\d,.]+", "#", a) == re.sub(r"[\d,.]+", "#", b) and len(x) == len(y) and x != y and \
+        all(abs(float(p) - float(q)) <= 0.01 * max(abs(float(q)), 1e-9) for p, q in zip(x, y))
+
+
 def is_numeric(row):
     """Only rows of numbers may be confirmed by their numbers alone (the first cell may be a name); a sentence may not."""
     if re.search(r"[OΘΩ]\(", row):          # O(1) is a bound, not the number 1
         return False
-    return len(numbers(row)) > 1 and all(len(re.sub(r"[\d,./%+() n-]", "", c)) <= 2 and re.search(r"\d|^-?$", c) for c in clean(row)[1:])
+    data = numbers(" ".join(clean(row)[1:]))          # one number counts if it is a measurement: small ones match any line
+    return (len(numbers(row)) > 1 or any("." in x or float(x) >= 100 for x in data)) and all(len(re.sub(r"[\d,./%+() n-]", "", c)) <= 2 and re.search(r"\d|^-?$", c) for c in clean(row)[1:])
 
 
 def outputs(page, tmp):
     """Run every command that the page names, in the first linked folder that has the program."""
-    folders = [os.path.join(HERE, x) for x in sorted(set(re.findall(r"\.\./labs/(lab\d+)/", page)))]
-    text, problems = [], []
-    commands = sorted(set(re.findall(r"java -cp out [A-Z]\w+(?: [\w.]+)*|python [a-z]\w+\.py(?: [\w./]+)*", page)) - {"python check_tables.py " + x for x in re.findall(r"check_tables\.py (\w+)", page)})
+    folders = [os.path.join(HERE, x) for x in sorted(set(re.findall(r"\.\./labs/(lab\d+|l\d+)/", page)))]
+    text, problems, each = [], [], {}
+    commands = sorted(set(re.findall(r"java(?: -X\w+)*(?: -cp out)? [A-Z]\w+(?: [\w.]+)*|python [a-z]\w+\.py(?: [\w./]+)*", page)) - {"python check_tables.py " + x for x in re.findall(r"check_tables\.py (\w+)", page)})
     for number, folder in enumerate(folders):
         out = os.path.join(tmp, "out%d" % number)
         os.makedirs(out, exist_ok=True)
     for command in commands:
         words = command.split()
+        flags = [w for w in words[1:] if w.startswith("-X")]                  # JVM options such as -Xss1m are kept
+        if words[0] == "java":
+            words = ["java", "-cp", "out"] + [w for w in words[1:] if not w.startswith("-X") and w not in ("-cp", "out")]
         program = words[3] + ".java" if words[0] == "java" else words[1]
         homes = [(i, f) for i, f in enumerate(folders) if os.path.exists(os.path.join(f, program))]
         if not homes:
@@ -86,43 +97,75 @@ def outputs(page, tmp):
                 if c.returncode:
                     problems.append("%s does not compile: %s" % (program, c.stderr[:200]))
                     continue
-            run = ["java", "-cp", out] + words[3:]
+            run = ["java"] + flags + ["-cp", out] + words[3:]
         else:
             run = [sys.executable] + words[1:]
         p = subprocess.run(run, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=folder, timeout=600)
         if p.returncode and not p.stdout.strip():          # a grader run on a wrong solution may fail, but must print
             problems.append("%s ended with code %d: %s" % (command, p.returncode, p.stderr.strip()[-200:]))
+        each[command] = p.stdout.splitlines()
         text += p.stdout.splitlines() + [""]        # the empty line keeps the tables of two commands apart
-    return commands, text, problems
+    return commands, text, problems, each
 
 
 def check(path, tmp):
     name, page = os.path.basename(path)[:3], open(path, encoding="utf-8").read()
-    commands, text, problems = outputs(page, tmp)
+    commands, text, problems, each = outputs(page, tmp)
+    blocks, varies = 0, []
+    for m in re.finditer(r"```\w*\n\$ (java[^\n]*?)\s*\n(.*?)```", page, re.S):       # an output block: "$ command", then what it printed
+        if m.group(1) not in each:
+            continue
+        blocks += 1
+        got, at, line0 = [" ".join(x.split()) for x in each[m.group(1)]], -1, page[:m.start()].count("\n") + 2
+        for k, want in enumerate(m.group(2).split("\n")):
+            want = " ".join(want.split())
+            if not want or want in ("...", "…"):        # "..." marks lines left out
+                continue
+            hit = next((j for j in range(at + 1, len(got)) if got[j] == want), None)
+            if hit is None:              # timings and stack depths vary between runs: same text, every number within 1%
+                close = next((j for j in range(at + 1, len(got)) if near(got[j], want)), None)
+                if close is not None:
+                    varies.append("line %d varies between runs: page %s, now %s" % (line0 + k, want[:90], got[close][:90]))
+                    at = close
+                    continue
+                problems.append("line %d differs from `%s`: %s" % (line0 + k, m.group(1), want[:150]))
+            else:
+                at = hit
     printed = [(clean(h), {clean(r) for r in rows}) for _, h, rows in markdown_tables(text)]
     plain = [numbers(x) for x in text if not x.startswith("|")]
-    confirmed, by_hand, programs = 0, [], 0
+    confirmed, by_hand, programs, text_rows = 0, [], 0, 0
     for i, header, rows in markdown_tables(page.split("\n")):
         best = max(printed, key=lambda p: (sum(clean(r) in p[1] for r in rows), p[0] == clean(header)), default=((), set()))
         good = [clean(r) in best[1] or clean(r)[0] == "..." for r in rows]
         if 2 * sum(good) >= len(rows):
-            if re.findall(r"\d+", " ".join(best[0])) != re.findall(r"\d+", " ".join(clean(header))):      # Φ and phi may differ
+            got = re.findall(r"\d+", " ".join(best[0]))          # every number of the page header must be in the printed header
+            if any(re.findall(r"\d+", " ".join(clean(header))).count(x) > got.count(x) for x in set(re.findall(r"\d+", " ".join(clean(header))))):
                 problems.append("line %d: the header differs from the output: %s" % (i + 1, header[:150]))
         else:
             good, at = [], -1          # the rows must appear in the output in the same order as on the page
             for r in rows:
-                hit = next((k for k in range(at + 1, len(plain)) if is_numeric(r) and in_order(numbers(r), plain[k])), None)
+                if not is_numeric(r):          # a row with a text cell is left to the reader, and counted below
+                    good.append(None)
+                    continue
+                hit = next((k for k in range(max(at, 0), len(plain)) if in_order(numbers(r), plain[k])), None)      # same line or later
                 good.append(hit is not None)
                 at = hit if hit is not None else at
-        if 2 * sum(good) >= len(rows):
+
+        counted = [k for k in range(len(rows)) if good[k] is not None]
+        if counted and 2 * sum(good[k] for k in counted) >= len(counted):
             programs += 1
-            confirmed += sum(good)
-            problems += ["line %d is not in the output: %s" % (i + 3 + k, rows[k][:150]) for k in range(len(rows)) if not good[k]]
+            confirmed += sum(good[k] for k in counted)
+            text_rows += len(rows) - len(counted)
+            problems += ["line %d is not in the output: %s" % (i + 3 + k, rows[k][:150]) for k in counted if not good[k]]
         else:
             by_hand.append("%d %s" % (i + 1, " / ".join(c.strip() for c in header.split("|") if c.strip())[:60]))
-    print("%s: %d commands, %d rows in %d tables confirmed, %d tables by hand" % (name, len(commands), confirmed, programs, len(by_hand)))
+    print("%s: %d commands, %d output blocks and %d rows in %d tables confirmed, %d tables by hand" % (name, len(commands), blocks, confirmed, programs, len(by_hand)))
     for x in by_hand:
         print("    by hand, line " + x)
+    if text_rows:
+        print("    %d rows with text cells inside confirmed tables are left to the reader" % text_rows)
+    for x in varies:
+        print("    note: " + x)
     for x in problems:
         print("    PROBLEM " + x)
     return len(problems)

@@ -593,7 +593,7 @@ With 4 comparisons the tree has height 4 and at most 2⁴ = 16 leaves, but there
 
 ## Self-test
 
-Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
 
 1. Run selection sort and insertion sort on `3 1 2`. Write the array after each round and count the comparisons. (2, 3)
 2. Merge `1 4` with `2 3` using two fingers. How many comparisons? (5)

@@ -34,7 +34,7 @@ flowchart LR
     B --> I["Cuckoo: exactly two places per key"]
 ```
 
-**How to read this diagram.** Start on the left. Everything rests on the box in the middle row: a lookup may stop at an empty slot. The question below it is Part 1 (which sequence, and what it costs). The lower branch is Part 2: deletion must not create an empty slot that a lookup would stop at. The last box is Part 3, a scheme in which every key has exactly two possible places.
+**How to read this diagram.** Start on the left. The box in the middle row carries the lecture: a lookup may stop at an empty slot. The diamond below it is Part 1 (sections 1 to 7), the lower branch is Part 2 (sections 8 to 11), and the last box is Part 3 (sections 12 and 13).
 
 **Three questions lead through the lecture.** Why may a lookup stop at the first empty slot, and what does that cost as the table fills? How do you delete without breaking that rule? When is it better to give each key exactly two places?
 
@@ -627,7 +627,7 @@ Either works; the question is the rule. With **linear probing** (compact, no nod
 
 ## Self-test
 
-Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
 
 1. A table of 8 slots uses linear probing with h(k) = k mod 8. Insert 3, 11, 19 and 4. Where does each key land, and how many probes does each insert take? (1, 3)
 2. In that table, how many probes does a lookup of the absent key 27 take? (2)

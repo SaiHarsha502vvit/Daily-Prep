@@ -33,7 +33,7 @@ flowchart LR
     D --> H["Too many keys per slot: double m and rehash"]
 ```
 
-**How to read this diagram.** Follow the arrows from the left. The first four boxes are Part 1: the problem, a slot number from a function, a list per slot, and the cost of one list. The question in the middle is Part 2: a fixed function works for ordinary data but loses against someone who chooses the keys, and a random draw from a good family repairs that. The lower branch is Part 3: when the lists get long, the table grows.
+**How to read this diagram.** Follow the arrows from the left. The first four boxes are Part 1 (sections 1 to 6). The diamond and its two answers are Part 2 (sections 7 to 12). The lower branch is Part 3 (sections 13 and 14).
 
 **Three questions lead through the lecture.** What does a lookup cost, counted in comparisons? Why can one fixed function always be beaten, and what does a random function promise instead? How does the table grow without losing keys?
 
@@ -428,7 +428,7 @@ Every pair stays under 1/m. All pairs tie: by the bijection of section 11 the nu
 | --- | --- |
 | median total comparisons | 1,276 |
 | mean total comparisons | 2,170 |
-| worst of the 2,000 draws | 399,000 |
+| worst single draw | 399,000 |
 | longest chain over all draws | 400 |
 | draws costing more than 10 times the bound | 8 of 2,000 |
 | proved bound on the expected total, C(n, 2)/m | 1,999 |
@@ -675,7 +675,7 @@ The `String` service is in better shape: all 65,536 names share one bin, but `St
 
 ## Self-test
 
-Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in brackets.
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
 
 1. A table has 8 slots and h(k) = k mod 8. Insert 12, 5, 20 and 13 with chaining. Which slots hold keys, and how long is each list? (2, 3)
 2. A table with chaining holds 3,000 keys in 1,000 slots, and the keys are spread evenly. About how many comparisons does a lookup of an absent key cost, and of a stored key? (5, 6)

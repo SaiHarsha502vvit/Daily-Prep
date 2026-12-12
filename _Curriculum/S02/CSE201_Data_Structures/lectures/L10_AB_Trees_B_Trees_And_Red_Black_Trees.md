@@ -4,11 +4,46 @@
 
 | | |
 | --- | --- |
-| **Learning outcomes** | After this lecture you can (1) explain why a binary tree is a poor fit for data that moves in blocks, and count block transfers as node visits; (2) state the invariants of an (a,b)-tree, explain why b ≥ 2a − 1 is needed, and derive its height bound; (3) insert by splitting and delete by borrowing or merging, and count the restructuring steps; (4) say when the restructuring cost per update is O(1) amortised and when it is Θ(log n), and show it by measurement; (5) read a B-tree as an (a,b)-tree with a large b and compute the number of block transfers for a given block size; (6) derive the colour rules of a red–black tree from its encoding of a 2-3-4 tree, and prove the height bound 2 log₂(n + 1) from the encoding. |
-| **Prerequisites** | L09 (binary search trees, AVL trees, rotations, the measured heights), L01 (logarithms), B1-DISC (induction) |
+| **Why this matters** | The index of many databases, the file system of many operating systems and Java's `TreeMap` are search trees, and the choice between them is a choice about memory. A binary tree needs 19.45 node reads per search among a million keys; a B-tree with 512-way nodes needs 3.00 (section 6). When a node read means fetching a block from disk, that is the difference between 19 slow reads and 3. This lecture shows how such a tree keeps all its leaves at one depth, why one small choice (b = 2a − 1) makes some updates expensive, and how the red–black tree of the standard library turns out to be the same idea in a binary costume. |
+| **Learning outcomes** | After this lecture you can (1) explain why a binary tree is a poor fit for data that moves in blocks, and count block transfers as node visits; (2) state the invariants of an (a,b)-tree, explain why b ≥ 2a − 1 is needed, and derive its height bound; (3) insert by splitting and delete by borrowing or merging, and count the restructuring steps; (4) describe, and show by measurement, the workload on which b = 2a − 1 restructures h + 1 nodes per operation while b ≥ 2a restructures none; (5) read a B-tree as an (a,b)-tree with a large b and compute the number of block transfers for a given block size; (6) derive the colour rules of a red–black tree from its encoding of a 2-3-4 tree, and prove the height bound 2 log₂(n + 1) from the encoding. |
+| **Prerequisites** | L09 (binary search trees, AVL trees, rotations, the measured heights), L02 (cost per operation over a sequence), L01 (logarithms), B1-DISC (induction) |
 | **Reading** | algs4 §3.3 *Balanced Search Trees*, §6.2 *B-trees*; ODS Ch 9 *Red-Black Trees*, Ch 14 *External Memory Searching* |
-| **Time** | 2 hours lecture, 4 hours reading |
-| **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The program is [`../labs/lab5/DemoL10.java`](../labs/lab5/DemoL10.java); run it with `javac DemoL10.java` and `java -Xss1m -Xmx2g DemoL10 <command>`, where the command is named above each output. The comparison with `java.util.TreeMap` (§8) reads its private fields by reflection, which works on JDK 8; newer JDKs need extra flags, **not verified here**. A "visit" is one node read on the way down. |
+| **Time and route** | 2 hours of lecture and 4 hours of reading, in two sittings: sections 1 to 6 (the B-tree side), then sections 7 to 9 (red–black trees and practice). Core path: sections 1 to 4, 6 and 7. Deep dives: section 5 (amortised cost), the height proofs in sections 2 and 7, and section 8 (`TreeMap`). Practice: three section challenges, the self-test at the end, then [Lab 5](../labs/LAB5_Balanced_Search_Trees.md) and [Sheet 5](../exercises/SHEET5_Balanced_Trees_And_Graph_Traversal.md) (Part A). |
+| **Verified on** | Every output below was produced on Windows 11 with Oracle JDK 1.8.0_211 (HotSpot 64-Bit Server VM 25.211-b12). The tables of sections 1 to 8 come from the program [`../labs/lab5/DemoL10.java`](../labs/lab5/DemoL10.java); run it with `javac DemoL10.java` and `java -Xss1m -Xmx2g DemoL10 <command>`, where the command is named above each output. The comparison with `java.util.TreeMap` (§8) reads its private fields by reflection, which works on JDK 8; newer JDKs need extra flags, **not verified here**. A "visit" is one node read on the way down. The worked table of section 3 was checked against the `trace` output above it and against a second, independent implementation of insertion; the self-test answers were computed by a program as well. |
+
+---
+
+## Before you start
+
+Four things from earlier are used all the time. Check that you can do the small example in each line.
+
+- **Logarithms in other bases (L01).** log₂ 1,000,000 = 19.93, and log₅₁₂ 1,000,000 = 2.21. Since 512 = 2⁹, the first is exactly 9 times the second.
+- **Search trees and rotations (L09).** A search visits one node per level, so a tree of height h costs h + 1 visits. Inserting 10, 20, 30 in this order gives a chain; one left rotation at 10 makes 20 the root, with 10 and 30 as its children.
+- **Sums and induction (B1-DISC).** 1 + 2 + 4 + 8 = 15 = 2⁴ − 1, and in general 1 + q + … + qʰ = (qʰ⁺¹ − 1)/(q − 1). The height proofs use this sum.
+- **Floor and ceiling.** ⌊3/2⌋ = 1 and ⌈3/2⌉ = 2. The split rule of section 3 picks the middle key with a floor.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Binary tree: one key per node"] --> B["A node read costs a block, so make a node as big as a block"]
+    B --> C["(a,b)-tree: a to b children per node, all leaves at one depth"]
+    C --> D["Insert: split an overfull node, the middle key moves up"]
+    C --> E["Delete: borrow from a sibling, or merge"]
+    D --> F{"b = 2a - 1, or b at least 2a?"}
+    E --> F
+    F -->|"b = 2a - 1"| G["an insert and delete at a full tree restructure every level"]
+    F -->|"b at least 2a"| H["slack: repairs stop early"]
+    C --> I["B-tree: b from the block size"]
+    C --> J["(2,4)-tree in binary form: the red-black tree"]
+    J --> K["colours mark which binary nodes form one 2-3-4 node"]
+```
+
+**How to read this diagram.** Start at the left box, the binary tree of L09. The next two boxes are sections 1 and 2. The two repairs below them are sections 3 and 4, the diamond is section 5, and the two boxes on the right are the B-tree of section 6 and the red–black tree of section 7.
+
+**Three questions lead through the lecture.** What does a search cost when a node is a block, and how does the (a,b)-tree keep every leaf at the same depth? Why does b = 2a − 1 make some updates expensive while b ≥ 2a does not? How is a red–black tree a 2-3-4 tree in binary form, and what does that say about its height?
+
+**The whole lecture in a few sentences.** A binary tree uses a whole block to read one key, so on disk it is slow. An (a,b)-tree puts between a − 1 and b − 1 keys in a node and keeps every leaf at the same depth. It stays that way because it grows and shrinks only at the root: an overfull node splits and sends its middle key up, an underfull node borrows from a sibling or merges with it. If b = 2a − 1, one insert and delete at a full tree can ripple through all levels, and again on the next pair; with b ≥ 2a they cannot, for the workload we measure. A B-tree is such a tree with b chosen from the block size. A red–black tree is the (2,4) case written as a binary tree, with the colours marking which binary nodes belong to one big node; that gives its height bound of 2 log₂(n + 1).
 
 ---
 
@@ -16,7 +51,7 @@
 
 L09 ended with a balanced binary tree: about 16 comparisons per search among 10⁵ keys, 19 levels at most among 10⁶. In the RAM model of L01 each comparison costs one step and the tree is optimal up to a constant. Real memory is not flat. A processor reads memory in **blocks**: cache lines of 64 bytes, pages of 4 KiB, disk sectors of 512 bytes to 4 KiB. Once a block has arrived, reading the rest of it is almost free, while fetching a different block is expensive, from tens of nanoseconds for main memory to milliseconds for a rotating disk. The **external-memory model** keeps only this fact: memory is divided into blocks, and the cost of an algorithm is the **number of block transfers**.
 
-A binary tree wastes the block. One node holds one key and two pointers; the nodes of a tree built by insertions lie wherever the allocator put them, so each step of a search probably loads a different block and uses a few bytes of it. A search then costs about as many transfers as it has comparisons. For a search among 10⁶ keys the measured number is large. `DemoL10 io` builds a `java.util.TreeMap` (a binary tree, §8) from 10⁶ random keys and averages the **depth** of a successful search, counted in nodes visited:
+A binary tree wastes the block. One node holds one key and two pointers; the nodes of a tree built by insertions lie wherever the allocator put them, so each step of a search probably loads a different block and uses a few bytes of it. A search then costs about as many transfers as it has comparisons. For a search among 10⁶ keys the measured number is large. **Predict before you read on.** A balanced binary tree with 10⁶ keys has about log₂ 10⁶ = 19.9 levels, and a successful search stops somewhere on the way down. Will the average search visit about 10 nodes, about 19, or about 30? `DemoL10 io` builds a `java.util.TreeMap` (a binary tree, §8) from 10⁶ random keys and averages the **depth** of a successful search, counted in nodes visited:
 
 ```text
 $ java -Xss1m -Xmx2g DemoL10 io
@@ -68,7 +103,7 @@ Two lessons. Every measured height lies between the two bounds (the program also
 
 <details><summary>Answer</summary>
 
-From the table, between 6 and 9 edges, so a search visits between 7 and 10 nodes (the depth of a leaf plus one; a key in an internal node is found earlier). The random tree of the experiment has height 7, so 8 visits for the deepest keys. Compare the binary tree of §1, which needs 19.45 visits on average, and the binary bound of L09, up to 27 edges for AVL.
+From the table, between 6 and 9 edges, so a search that reaches a leaf visits between 7 and 10 nodes (the depth of the leaf plus one). A key in an internal node is found earlier, and a key in the root costs 1 visit, so the most a search can cost is 10 and the least is 1. The random tree of the experiment has height 7, so 8 visits for the deepest keys. Compare the binary tree of §1, which needs 19.45 visits on average, and the binary bound of L09, up to 27 edges for AVL.
 
 </details>
 
@@ -101,6 +136,20 @@ insert 15: [[5 10 15] 20 [25 30 35] 40 [45 50] 60 [70 80 90]]
 keys 14, height 1, splits 3
 ```
 
+**Do it by hand.** Here are the first seven insertions into the (2,4)-tree, one row each. A node holds at most 3 keys; the fourth key makes it overfull, and the split moves the key at position ⌊3/2⌋ = 1 (counting from 0) up. Check each row against the output above.
+
+| Key | The leaf it lands in, with the new key | Keys in that leaf | What happens | Tree afterwards |
+| --- | --- | --- | --- | --- |
+| 10 | (empty tree, a new leaf) | 1 | nothing | [10] |
+| 20 | [10 20] | 2 | nothing | [10 20] |
+| 30 | [10 20 30] | 3 | the leaf is full, not overfull | [10 20 30] |
+| 40 | [10 20 30 40] | 4 | overfull: 20 moves up, a new root appears | [[10] 20 [30 40]] |
+| 50 | [30 40 50] | 3 | nothing | [[10] 20 [30 40 50]] |
+| 60 | [30 40 50 60] | 4 | overfull: 40 moves up into the root | [[10] 20 [30] 40 [50 60]] |
+| 70 | [50 60 70] | 3 | nothing | [[10] 20 [30] 40 [50 60 70]] |
+
+From the fourth key on, every second insertion splits, because the sorted input always lands in the rightmost leaf. The left halves stay at one key and are never touched again; remember this for the fill figures below.
+
 A node is written `[c₀ k₁ c₁ k₂ …]`: its children (themselves in brackets) alternate with its keys. The first split happens when 40 arrives in the full leaf [10 20 30]: the four keys are 10, 20, 30, 40; position ⌊3/2⌋ = 1 holds 20, which moves up and becomes a new root; 10 stays alone and 30, 40 form the new right leaf.
 
 ```mermaid
@@ -119,7 +168,7 @@ flowchart LR
 
 **How to read this diagram.** The left box is the only node of the tree at the moment 40 has been added: it holds four keys, one more than a (2,4)-tree allows. The arrow is the split. The middle key, 20, leaves the node and becomes a new root; the smaller keys stay in the old node, the larger ones go to a new node. The thing to notice is that the tree grew **upwards**: both leaves are still at the same depth, one level below the new root.
 
-**How many splits?** Each split creates exactly one new node, and the tree starts with one node. Every node except the root holds at least a − 1 keys, so a tree of n keys has at most (n − 1)/(a − 1) + 1 nodes, and an insertion-only sequence of n insertions makes **at most n/(a − 1) splits in total**. The measured numbers (`DemoL10 bounds`, second table, n = 100,000):
+**How many splits?** Each split creates one new node (a root split also creates the new root), and the tree starts with one node. Every node except the root holds at least a − 1 keys, so a tree of n keys has at most (n − 1)/(a − 1) + 1 nodes. The splits add at most (n − 1)/(a − 1) nodes, so an insertion-only sequence of n insertions makes **fewer than n/(a − 1) splits in total**. The measured numbers (`DemoL10 bounds`, second table, n = 100,000):
 
 ```text
 --- insertion only: splits against the bound n/(a-1) (each split creates one node; every node but the root holds >= a-1 keys) ---
@@ -167,7 +216,7 @@ Deleting 20 empties its leaf, and its only sibling [35] has one key, the minimum
 
 </details>
 
-**How much restructuring per deletion?** The program inserts 100,000 random keys, then deletes them all in random order and counts borrows and merges (each merge undoes a split; the merges equal the splits of the insertions exactly, as the tree returns to a single node):
+**How much restructuring per deletion?** The program inserts 100,000 random keys, then deletes them all in random order and counts borrows and merges (a split adds one node, and a root split also adds the new root; a merge removes one node, and a root that loses its last key also removes the old root; the tree starts and ends as one node, so the merges equal the splits of the insertions exactly):
 
 ```text
 --- n = 100,000 random insertions, then all keys deleted in random order ---
@@ -180,7 +229,7 @@ On random workloads the cost per deletion is about one node touched in the (2,3)
 
 ## 5. Amortised cost: b = 2a − 1 against b ≥ 2a
 
-In L09 an AVL insertion needed one rotation step, but a deletion could need Θ(log n). The (a,b)-tree has the same weakness for b = 2a − 1, and the cure is a little extra room. Take a **full** tree, in which every node has b − 1 keys, and repeat 1,000 times: insert a new key into a leaf and delete it again. The insertion finds a full leaf and a full parent all the way up, so it splits h + 1 nodes (the root included). Now the tree has the new top level, and the split nodes sit at the smallest legal size. What does the deletion do? `DemoL10 alternate` measures it:
+In L09 an AVL insertion needed one rotation step, but a deletion could need Θ(log n). The (a,b)-tree has the same weakness for b = 2a − 1, and the cure is a little extra room. Take a **full** tree, in which every node has b − 1 keys, and repeat 1,000 times: insert a new key into a leaf and delete it again. The insertion finds a full leaf and a full parent all the way up, so it splits h + 1 nodes (the root included). Now the tree has the new top level, and for b = 2a − 1 the split nodes sit at the smallest legal size. **Predict before you read on.** After that insertion the tree is one level taller and, for b = 2a − 1, the split nodes are as small as the rules allow. Will the deletion restructure nothing, one node, or all h + 1 levels again? Then compare with `DemoL10 alternate`, which measures it:
 
 ```text
 $ java -Xss1m -Xmx2g DemoL10 alternate
@@ -200,7 +249,7 @@ $ java -Xss1m -Xmx2g DemoL10 alternate
    4    8         6 2097151                                        7                           0.00    0.00    0.00
 ```
 
-The pattern is exact. For b = 2a − 1 ((2,3), (3,5)) **every** insertion splits h + 1 nodes and every deletion merges h + 1 nodes: the counts per operation, 2.00 for h = 3 and 3.50 for h = 6, are (h + 1)/2 averaged over insertions and deletions. For b ≥ 2a ((2,4), (2,5), (3,6), (4,8)) the first insertion splits h + 1 nodes, and then **nothing at all** happens in the following 2,000 operations. The reason is visible in the numbers of §2. With b = 2a − 1, an overfull node has 2a − 1 keys, one goes up, and the other 2a − 2 give two halves of exactly a − 1 keys: both at the minimum. A merge of an underfull node (a − 2 keys), its minimum sibling (a − 1) and the separator gives 2a − 2 = b − 1 keys: a **full** node. So the repair after a deletion rebuilds exactly the full node that the next insertion splits again, and the cycle repeats at every level. With b ≥ 2a there is slack: a merge produces at most b − 2 keys, so the merged node can absorb one insertion without splitting, and a split of b keys leaves b − 1 ≥ 2a − 1 keys for the two halves, so at least one half has a spare key above the minimum. The lecture proves no general amortised bound from this; it shows the mechanism and the measurement of this workload. The practical rule: **choose b ≥ 2a**, which is what B-trees in practice do (a node is split at half and merged below half).
+The pattern is exact. For b = 2a − 1 ((2,3), (3,5)) **every** insertion splits h + 1 nodes and every deletion merges h + 1 nodes: the counts per operation, 2.00 for h = 3 and 3.50 for h = 6, are (h + 1)/2 averaged over insertions and deletions. For b ≥ 2a ((2,4), (2,5), (3,6), (4,8)) the first insertion splits h + 1 nodes and the first deletion may borrow once; counted after that first pair, **nothing at all** happens in the following 2,000 operations. The reason is visible in the numbers of §2. With b = 2a − 1, an overfull node has 2a − 1 keys, one goes up, and the other 2a − 2 give two halves of exactly a − 1 keys: both at the minimum. A merge of an underfull node (a − 2 keys), its minimum sibling (a − 1) and the separator gives 2a − 2 = b − 1 keys: a **full** node. So the repair after a deletion rebuilds exactly the full node that the next insertion splits again, and the cycle repeats at every level. With b ≥ 2a there is slack: a merge produces at most b − 2 keys, so the merged node can absorb one insertion without splitting, and a split of b keys leaves b − 1 ≥ 2a − 1 keys for the two halves, so at least one half has a spare key above the minimum. The lecture proves no general amortised bound from this; it shows the mechanism and the measurement of this workload. The practical rule: **choose b ≥ 2a**, which is what B-trees in practice do (a node is split at half and merged below half).
 
 ## 6. B-trees: node size from block size
 
@@ -215,7 +264,7 @@ A **B-tree** is an (a,b)-tree whose node is one disk block: choose b so that b �
  256   512       2               3.00                2754           363.1   b = 512: 511 keys + 512 child numbers of 4 bytes = 4,092 bytes, one 4 KiB block
 ```
 
-Compare with the binary tree: **19.45 node visits** against **3.00** for b = 512 and 5.90 for b = 16. Larger nodes lower the number of visits: the height drops from 12 to 2. The price is that each node takes more work **inside** the node (a linear search of up to 511 keys, or a binary search of about 9 comparisons), but that happens in fast memory once the block has arrived, and in the external-memory model it costs nothing. The nodes of this tree hold on average 363 keys, 71% of the 511 possible: random insertion again leaves nodes more than two thirds full (64% to 68% in the table of §3, 71% here).
+Compare with the binary tree: **19.45 node visits** against **3.00** for b = 512 and 5.90 for b = 16. Larger nodes lower the number of visits: the height drops from 12 to 2. The price is that each node takes more work **inside** the node (a linear search of up to 511 keys, or a binary search of about 9 comparisons), but that happens in fast memory once the block has arrived, and in the external-memory model it costs nothing. The nodes of this tree hold on average 363 keys, 71% of the 511 possible: random insertion again leaves nodes roughly two thirds to seven tenths full (64% to 68% in the table of §3, 71% here). The repository's chapter on [database internals](../../../../08_SQL/47_Theory_Deep_Dive_Database_Internals.md#t1-b-tree-internals--math) does the same page arithmetic for a database index with 8 KiB pages.
 
 The repository's example in the proof corner linked in §2 (minimum degree t = 1000, 10¹² keys, at most 4 reads) is exactly the bound h ≤ log_a((n + 1)/2): with a = 1000, h ≤ log₁₀₀₀(5 · 10¹¹) = 3.9, so h ≤ 3 edges and at most 4 node visits. Range queries are cheap too, because the keys of a range lie in neighbouring subtrees. The same tree, with the range [400000, 400000 + k − 1]:
 
@@ -230,7 +279,7 @@ A range of 1,000 keys costs 6 block reads, about one per 363 keys plus the path 
 
 ## 7. The binary form: red–black trees
 
-For main memory, where the "block" is a cache line, a node of 2 to 4 children is a good size. A 2-3-4 tree is an (2,4)-tree; its nodes hold 1, 2 or 3 keys. The red–black tree is a **binary encoding** of the 2-3-4 tree, which we derive. Why encode at all? Because a binary node is simple to implement (fixed size, two pointers) and rotations (L09) can do the restructuring locally.
+For main memory, where the "block" is a cache line, a node of 2 to 4 children is a good size. A 2-3-4 tree is a (2,4)-tree; its nodes hold 1, 2 or 3 keys. The red–black tree is a **binary encoding** of the 2-3-4 tree, which we derive. Why encode at all? Because a binary node is simple to implement (fixed size, two pointers) and rotations (L09) can do the restructuring locally.
 
 **The encoding.** A node with 1 key (a **2-node**, two children) is a single binary node, coloured **black**. A node with 2 keys (a **3-node**) is a black node with one **red** child: the red child holds the smaller or the larger of the two keys, so there are two encodings of the same node. A node with 3 keys (a **4-node**) is a black node with **two red children**, the middle key on top. The three children of a 3-node or four of a 4-node hang below the binary nodes, in key order.
 
@@ -280,7 +329,7 @@ insert 7: (1b 2b (3b 4r (5r 6b 7r)))   rotations 1, recolourings 0
 2-3-4 tree: [[1] 2 [3] 4 [5 6 7]]
 ```
 
-Read insertion 3: the new key lands below the red 2 and extends a chain of two reds, which is not a legal group shape (a 4-node must have the middle key on top); one rotation turns the chain into the proper 4-node (1r 2b 3r), the group [1 2 3]. Insertion 4 has an uncle, the sibling of the red parent, that is red: the group of 2 is already a 4-node [1 2 3] and the new key makes it a fifth key; the recolouring turns the root group into [2] on top and the children [1] and [3 4]. That is **a split**, and it moves the middle key up by recolouring: the parent of a split group turns red (it joins the group above) and the two children turn black.
+Read insertion 3: the new key lands below the red 2 and extends a chain of two reds, which is not a legal group shape (a 4-node must have the middle key on top); one rotation turns the chain into the proper 4-node (1r 2b 3r), the group [1 2 3]. Insertion 4 has an uncle, the sibling of the red parent, that is red: the group [1 2 3] is already a 4-node and the new key makes it a fourth key; the recolouring turns the root group into [2] on top and the children [1] and [3 4]. That is **a split**, and it moves the middle key up by recolouring: the top node of the split group turns red (it joins the group above, or is made black again if it is the root) and its two children turn black.
 
 ```mermaid
 flowchart TD
@@ -298,7 +347,7 @@ flowchart TD
 
 **How to read this diagram.** It is the red–black tree after inserting 1 … 7 in ascending order, the last shape of the output above, `(1b 2b (3b 4r (5r 6b 7r)))`. Merge each red node into its black parent. The root 2 takes its red child 4 and forms the 3-node [2 4]; the node 6 takes its two red children and forms the 4-node [5 6 7]; the black nodes 1 and 3 are 2-nodes. The 2-3-4 tree is therefore [[1] 2 [3] 4 [5 6 7]], the last line of the output: the root [2 4] has the three children 1 (left of 2), 3 (between 2 and 4) and the group [5 6 7] (right of 4). The thing to notice is that the colours carry no information that the 2-3-4 tree does not have: they only say which binary nodes share a 2-3-4 node.
 
-**Insertion in two cases.** The new key becomes a red leaf, a new key in a leaf group. If the parent is black, the new key fits into the group (no rule is broken). If the parent is red, the shape is a chain of two reds, and the **uncle** (the parent's sibling) decides: a **red uncle** means the grandparent group is a full 4-node, so the new key causes an overflow, a **split**, done by recolouring (parent and uncle black, grandparent red) and continuing at the grandparent; a **black uncle** (or none) means the group has room but the wrong shape, and one or two **rotations** (single or double, as in L09) with a recolouring fix it and **end** the insertion. The repository's [insert fix-up table](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#111-insert-fix-up) lists the same four cases and states that insertion needs at most two rotations after the recolouring chain stops. The measurement (`DemoL10 rb`, third table) confirms it:
+**Insertion in two cases.** The new key becomes a red leaf, a new key in a leaf group. If the parent is black, the new key fits into the group (no rule is broken). If the parent is red, the shape is a chain of two reds, and the **uncle** (the parent's sibling) decides: a **red uncle** means the grandparent group is a full 4-node, so the new key causes an overflow, a **split**, done by recolouring (parent and uncle black, grandparent red) and continuing at the grandparent; a **black uncle** (or none) means the group has room but the wrong shape, and one or two **rotations** (single or double, as in L09) with a recolouring fix it and **end** the insertion. The repository's chapter on [tree variants](../../../../02_Data_Structures/02b_DS_Variants_Advanced/03_tree_variants.md#43-red-black-tree) states the rules and draws a larger example. The repository's [insert fix-up table](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#111-insert-fix-up) lists the same four cases and states that insertion needs at most two rotations after the recolouring chain stops. The measurement (`DemoL10 rb`, third table) confirms it:
 
 ```text
 --- n keys, three insertion orders: height, black height, 2-3-4 tree height, rotations and recolourings per insertion ---
@@ -362,7 +411,28 @@ The `TreeMap` has the black root, no red node with a red child (the colour rules
 | `TreeMap` iteration or `get` fails on mutable keys | Keys changed after insertion violate the search order; the structure is balanced but the order is not (the repository's [comparator trap](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#141-comparator-contract-trap)) | Check the order invariant, not only the colours | Immutable keys; a comparator consistent with equals |
 | Index lookups cost many disk reads although the tree is a B-tree | Node size far below the block size (small b), so the height is that of a binary tree | Compute b from the block size as in §6 and compare with the measured height | Size nodes to blocks; larger b |
 
-## 10. Summary
+## Common misconceptions
+
+| Tempting idea | What is true |
+| --- | --- |
+| "A balanced binary tree is the best search tree." | It is optimal when a comparison costs one step. When a node read costs a block, a 512-way node needs 3.00 visits where the binary tree needs 19.45 (sections 1 and 6). |
+| "An (a,b)-tree stays balanced by rotations, like an AVL tree." | It uses splits, borrows and merges, and grows or shrinks only at the root, so all leaves stay at one depth (sections 2 to 4). |
+| "A split makes the tree taller." | Only a split of the root does, and then every leaf moves down one level together (section 3). |
+| "b = 2a − 1 is the best choice because it wastes the least space." | It is the smallest legal b, but an insert and a delete of one key can restructure every level each time. With b ≥ 2a the same workload costs nothing after the first insert (section 5). |
+| "A red–black tree is never taller than an AVL tree." | For a million ascending keys it is 36 levels against 19 (section 7). |
+| "Every red–black insertion rotates." | A red uncle means a recolouring and the repair moves up; only a black uncle rotates, and no measured insertion needed more than 2 rotations (section 7). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Block** | the unit in which memory or disk is read; reading more of the same block is almost free |
+| **External-memory model** | a cost model that counts block transfers and nothing else |
+| **(a,b)-tree** | a search tree with a to b children per node (the root 2 to b), all leaves at the same depth, b ≥ 2a − 1 |
+| **Black height** | the number of black nodes on a path from the root to an empty position, equal for all paths; the number of levels of the 2-3-4 tree |
+| **Uncle** | the sibling of a node's parent; its colour decides between recolouring and rotating |
+
+## 10. The lecture on one page
 
 - A binary tree costs a block transfer per comparison: 19.45 node visits per search among 10⁶ keys in a `TreeMap`. A node as large as a block cuts this to 3.00 (b = 512) or 5.90 (b = 16).
 - An **(a,b)-tree** (a ≥ 2, b ≥ 2a − 1) keeps all leaves at the same depth, with a to b children per node. Its height is at most log_a((n + 1)/2) and at least log_b(n + 1) − 1 (derived and measured).
@@ -371,12 +441,30 @@ The `TreeMap` has the black root, no red node with a red child (the colour rules
 - A **B-tree** is an (a,b)-tree with b chosen from the block size: 511 keys and 512 child numbers of 4 bytes fit a 4 KiB block; a range of 1,000 keys cost 6 node visits.
 - A **red–black tree** encodes a 2-3-4 tree: black node = 2-node, black with one red child = 3-node, black with two red children = 4-node. The colour rules are the conditions for decoding; insertion with a red uncle is a split, with a black uncle one or two rotations (at most 2, measured). Height < 2 log₂(n + 1), measured 36 for a million ascending keys against 19 for AVL. `java.util.TreeMap` is a red–black tree by its Javadoc, and its measured structure obeys the rules.
 
+## Self-test
+
+Close the lecture. Do each task on paper or explain it aloud, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. In the (2,4)-tree [[10] 20 [30 40]] delete 10. Which repair happens, and what is the tree afterwards? (4)
+2. A block holds 8 KiB, and keys and child numbers take 8 bytes each. What is the largest b with b − 1 keys and b child numbers in one block? With a = b/2, how many nodes does a search among 10⁶ keys visit at most? (6, 2)
+3. A 2-3-4 tree holds 10⁶ keys. How many levels can it have at most, and at most how tall can the red–black tree that encodes it be? (7)
+
+<details><summary>Answers with reasons</summary>
+
+1. Deleting 10 empties the leaf (the minimum is a − 1 = 1 key). The right sibling [30 40] has 2 keys, more than the minimum, so a **borrow** happens: 20 moves down, 30 moves up. The tree is [[20] 30 [40]].
+2. (b − 1) · 8 + b · 8 = 16b − 8 ≤ 8,192 gives b ≤ 512.5, so b = 512 (8,184 bytes). With a = 256, h ≤ log₂₅₆(500,000.5) = 2.37, so h ≤ 2 edges and at most 3 node visits.
+3. Levels L satisfy n ≥ 2ᴸ − 1, so L ≤ log₂(1,000,001) = 19.93, that is L ≤ 19. A root-to-leaf path has at most 2 nodes per level, 38 nodes, which is 37 edges.
+
+</details>
+
+If all three are right, do [Lab 5](../labs/LAB5_Balanced_Search_Trees.md).
+
 **Next:** [L11 Graphs I](L11_Graphs_Traversal_Topological_Order_And_Components.md) leaves keys and order behind: the same pointers now connect arbitrary vertices, BFS and DFS replace the descent from the root, and the question changes from "where does this key belong?" to "what can be reached from here?".
 
 ## Reading
 
 - algs4 §3.3 *Balanced Search Trees* and §6.2 *B-trees* (read before Lab 5 and Sheet 5, Part A).
 - ODS Ch 9 *Red-Black Trees* and Ch 14 *External Memory Searching*.
-- Repository material used above: [B-tree architecture](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#31-b-tree-internal-architecture), [the B-tree height proof corner](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#proof-corner----b-tree-minimum-degree-and-height), [the red–black insert fix-up](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#111-insert-fix-up).
+- Repository material used above: [database internals, T1](../../../../08_SQL/47_Theory_Deep_Dive_Database_Internals.md#t1-b-tree-internals--math), [tree variants, 4.3](../../../../02_Data_Structures/02b_DS_Variants_Advanced/03_tree_variants.md#43-red-black-tree), [B-tree architecture](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#31-b-tree-internal-architecture), [the B-tree height proof corner](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#proof-corner----b-tree-minimum-degree-and-height), [the red–black insert fix-up](../../../../03_Algorithms/07c_Advanced_Trees_Deep.md#111-insert-fix-up).
 
 Chapter and section titles were checked against each book's table of contents on 2026-11-30; the summaries in this lecture are this course's own, not the books'.
