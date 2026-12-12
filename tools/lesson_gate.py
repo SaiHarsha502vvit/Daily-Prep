@@ -47,8 +47,10 @@ def words(text):
 def size(s):
     """The orientation and revision layer may not outgrow the lesson, and the self-test may not repeat the challenges."""
     out, total = [], len(s.split())
-    frame = sum(len(section(s, p).split()) for p in FRAME)
-    limit = max(900, min(2100, total // 4))          # from the reviewed ADS lectures L01-L07: 1,431 to 2,045 words
+    frame = sum(len(section(s, p).split()) for p in FRAME[1:])
+    if section(s, FRAME[0]) not in section(s, FRAME[1]):           # count the summary once: it usually sits inside the big picture
+        frame += len(section(s, FRAME[0]).split())
+    limit = max(900, min(2100, total // 4))          # the reviewed ADS lectures L01-L07 run 1,326 to 1,852 words
     if frame > limit:
         out.append(("size", "orientation and revision parts are %d words (limit %d: a quarter of the lesson, at most 2,100)" % (frame, limit)))
     read = re.search(r"^\*\*How to read this diagram\.\*\*.*", section(s, FRAME[1]), re.M)
