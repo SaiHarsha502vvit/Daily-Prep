@@ -7,8 +7,38 @@
 | **Learning outcomes** | After this lecture you can (1) derive from first principles what a thread must own privately and what it can share with its siblings; (2) state which of the two a variable, a heap object, a file descriptor and a stack frame is; (3) measure and compare the cost of creating a thread and creating a process, and explain the difference; (4) show by experiment that a thread sees another thread's writes immediately while a forked child does not, and explain it with copy-on-write; (5) predict, and explain under CPython 3.12's global interpreter lock, when threads speed up a program and when only processes do; (6) explain why threads overlap waiting even under the GIL; (7) describe the 1:1 kernel-thread model of Linux (`clone` with sharing flags). |
 | **Prerequisites** | L02 processes (`fork`, `wait`); B1-ARCH (registers, stack, program counter) |
 | **Reading** | OSTEP Ch 26 *Concurrency and Threads* and Ch 27 *Thread API* |
-| **Time** | 2 hours lecture, 3 hours reading |
+| **Why this matters** | A web server, a video player and a word processor each need several flows of work inside one program. Section 3 shows a thread's write seen by its parent while a forked child's is not, section 4 shows a fork from a 400 MiB parent costing 6.2 ms against 155 µs for a thread, and section 8 shows four threads running at 1.04 times the speed of one. This lecture says what a thread owns, what it shares, and what Python's lock changes. |
+| **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1 to 4 and 6. Deep dives: section 7 (the kernel's view) and section 8 (the GIL). Practice: three challenges, the self-test, then [L04](L04_Mutual_Exclusion_And_Locks.md) and [Lab 2](../labs/LAB2_Races_And_Locks.md). |
 | **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3 (GIL enabled), 12 logical CPUs, stack limit `ulimit -s` = 8192 KiB. The scripts are in [`../labs/lab3/`](../labs/lab3/): `shared_or_private.py`, `create_cost.py`, `cpu_bound.py`, `io_overlap.py`. Timings vary from run to run and machine to machine; the *ratios* and the qualitative results are the point. |
+
+---
+
+## Before you start
+
+Three things from earlier are used all the time.
+
+- **Process (L02).** One address space and one descriptor table; `fork` makes a copy for the child.
+- **Stack and program counter (B1-ARCH).** The stack holds the locals and return address of every active call: if `f` calls `g`, it holds f's frame, then g's. The program counter holds the next instruction's address.
+- **Page (L07 teaches it in full).** Memory is managed in 4 KiB pages, so 400 MiB is 400 × 1,024 / 4 = 102,400 pages.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    P["Process: one environment"] --> T["Thread: program counter, registers, stack"]
+    T --> V["Private: stack, registers, TLS"]
+    T --> S["Shared: code, globals, heap, files"]
+    S --> C["Cheap to create, free to share, open to races"]
+    T --> K["Linux: a task made by clone"]
+    T --> G["CPython: the GIL"]
+    G --> W["Overlaps waiting, not computing"]
+```
+
+**How to read this diagram.** Start at the left box. The two branches under Thread split private from shared (sections 2 and 5). Sections 3, 4 and 6 cover the cost and the hazard, section 7 the kernel, section 8 the GIL.
+
+**Three questions lead through the lecture.** What must a flow own, and what can it share? What does a thread see that a forked child does not, and what does each cost? When do threads speed up CPython 3.12, and when only processes?
+
+**The whole lecture in a few sentences.** A thread owns a program counter, registers, a stack and thread-local storage, and shares the rest of the process with its siblings. That makes creation cheap and communication free, and it makes races possible. A forked child gets a copy-on-write copy instead. Linux builds both with `clone` and different flags. In CPython the GIL lets threads overlap waiting but not computing.
 
 ---
 
@@ -20,7 +50,7 @@ L02 gave you the **process**: a running program with its own address space, its 
 - A video player that decodes on one core, draws on another and reads the file on a third.
 - A word processor that must answer the keyboard while it saves a document to a slow disk.
 
-With processes only, each of these is awkward: two processes cannot simply touch the same cache (you would copy it, or set up explicit shared memory or messages for every exchange), creating a process builds an address space, and switching between processes swaps address spaces, which is needless work when the activities are parts of one program that trust each other.
+With processes only, each of these is awkward: two processes cannot touch the same cache (you would copy it, or set up explicit shared memory or messages for every exchange), creating a process builds an address space, and switching between processes swaps address spaces, which is needless work when the activities are parts of one program that trust each other.
 
 So the question this lecture answers is: **what is the smallest thing that can run independently, and what can it share with its siblings?** Derive the answer by asking what an activity actually needs to be a separate flow of execution, as opposed to merely a piece of data.
 
@@ -93,7 +123,7 @@ Three observations:
 
 1. **The thread's writes are visible** to the parent as soon as the thread finishes (and, as L04 will show, in a racing program, while it is still running). There is one counter and one list.
 2. **The child modified its own copy.** Inside the child `counter` is 1 and `box` is 42, but after the child exits the parent still has 0 and 0.
-3. **The address of `box` is identical in the parent and the child** (`0x7fa8373acb40`). The two processes use the same *virtual* address for different *physical* memory.
+3. **The address of `box` is identical in the parent and the child** (`0x7fa8373acb40`). After the child's write, the two processes use the same *virtual* address for different *physical* memory.
 
 The third observation is the key to how `fork` stays affordable. At `fork` the kernel does not copy the parent's memory. It copies the **page tables** and marks every page read-only in both processes (**copy-on-write**, L08 treats it in full). As long as both only read, they share the physical pages. The first time either writes to a page, the processor raises a page fault; the kernel allocates a fresh page, copies the old contents, points the writer's page table at the copy, and lets the write proceed. So the child's write to `box` hit a private copy; the parent's page was never touched. Threads never go through this: they use the same page table, so there is nothing to copy and nothing to separate.
 
@@ -125,7 +155,7 @@ t.join()       # block until work(k) returns
 The POSIX equivalents are `pthread_create` and `pthread_join`. Two details matter later:
 
 - **`start` returns before the thread has done anything.** The creator and the new thread now race. Nothing guarantees which prints first. Any ordering you rely on must be enforced by `join` or by a synchronisation primitive (L05).
-- **`join` is the only moment you know the thread's effects are complete.** Before the join, reading what a thread wrote is a race; after the join, the thread has finished and its writes are safely visible. The first script in Section 3 reads the results *after* `join` for this reason.
+- **`join` is one moment you know the thread's effects are complete** (the tools of L05 give others). Before the join, reading what a thread wrote is a race; after the join, the thread has finished and its writes are safely visible. The first script in Section 3 reads the results *after* `join` for this reason.
 
 Join resembles `wait` for processes, but there is no parent/child hierarchy among threads: any thread may join any other.
 
@@ -145,7 +175,7 @@ creating and joining 500 do-nothing workers (best of 5, microseconds per worker)
 Read the table:
 
 - A thread costs about 150 µs including Python's own bookkeeping; a bare `fork` costs about **2.7 times as much**, and Python's `multiprocessing.Process` (which adds its own set-up around `fork`) about **5 times**.
-- The decisive row is the fifth. After the parent touched 400 MiB of memory, a `fork` costs **about 6.2 ms** — 15 times its earlier cost — while the thread cost is unchanged (155 µs). `fork` must copy a page-table entry for every page the parent has mapped, so its cost grows with the **size of the parent's address space**; creating a thread copies nothing, so its cost does not depend on memory size. (I01 measures the same effect for the shell: [§3.6 in I01](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#36-why-fork-gets-slower-as-your-process-gets-bigger--measured).)
+- The decisive rows are the last two. After the parent touched 400 MiB of memory, a `fork` costs **about 6.2 ms** — 15 times its earlier cost — while the thread cost is unchanged (155 µs). `fork` must copy a page-table entry for every page the parent has mapped, so its cost grows with the **size of the parent's address space**; creating a thread copies nothing, so its cost does not depend on memory size. (I01 measures the same effect for the shell: [§3.6 in I01](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#36-why-fork-gets-slower-as-your-process-gets-bigger--measured).)
 
 The absolute numbers are large because Python adds overhead (in C a thread create-and-join is typically a few tens of microseconds: **not verified here**, no C compiler is installed); the *ratio* and the dependence on memory size belong to the mechanism.
 
@@ -213,7 +243,7 @@ When a thread calls `read` on a socket with no data, the kernel puts it to **sle
   CPU used by the 8 sleeping threads: 0.0023 s
 ```
 
-Eight half-second waits take 4.00 s one after another and **0.50 s** with eight threads — an eight-fold overlap — and the threads together used 2.3 ms of CPU. A blocked thread consumes essentially nothing (the same measurement L04 made for blocking versus spinning). The overlap holds even in CPython with its GIL, for a reason Section 8 makes precise: **a thread that blocks in a system call releases the GIL**.
+Eight half-second waits take 4.00 s one after another and **0.50 s** with eight threads — an eight-fold overlap — and the threads together used 2.3 ms of CPU. A blocked thread consumes essentially nothing (the same measurement L04 made for blocking versus spinning). The overlap holds even in CPython with its GIL, for a reason Section 8 makes precise: **a thread that blocks in `sleep`, `recv` or `read` releases the GIL** (CPython releases it around such blocking calls).
 
 ### Payoff 2: use several cores (parallelism)
 
@@ -229,7 +259,7 @@ Four threads doing arithmetic could use four cores at once. Whether they do depe
 | **Weaker isolation** | A fault in one thread can corrupt or kill the whole process; processes contain damage |
 | **Memory** | Every thread reserves a stack (8 MiB of address space by default here, committed only as touched) |
 
-The trade is between **cheap sharing with hazards** (threads) and **expensive isolation with safety** (processes). Browsers run each tab in its own process for containment and use threads inside each for speed.
+The trade is between **cheap sharing with hazards** (threads) and **expensive isolation with safety** (processes). Browsers run tabs in separate processes (grouped by site, with a cap on their number) for containment and use threads inside each for speed.
 
 ## 7. How the kernel implements a thread: the 1:1 model
 
@@ -241,11 +271,11 @@ An operating system can offer threads in three ways:
 | **Kernel-level (1:1)**: every program thread is a kernel thread | The kernel scheduler | Only the calling thread sleeps; the others keep running | **Linux (NPTL), Windows, macOS** |
 | **Hybrid (M:N)**: many user-level flows multiplexed over fewer kernel threads | Both | The runtime must keep other flows from being stranded | Go goroutines, Java virtual threads, Erlang processes |
 
-Linux uses **1:1**. There is no separate "thread" object type in the kernel: both processes and threads are **tasks**, created by the same system call, `clone`, which takes flags saying what the new task shares with its creator. A new *process* (`fork`) shares nothing; a new *thread* shares the address space, the file descriptor table, the filesystem information and the signal handlers, and is placed in the same *thread group* so that `getpid()` gives the same answer to all of them. The repository records this in [I01 §4.2](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#42-executing-many-tasks-process-vs-thread-vs-event-loop), and [I01 §2.2](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#22-the-cost-problem-and-the-patches) lists the `clone` flags for `fork`, `vfork` and `posix_spawn`: the thread variant is the same call with `CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD` and related flags. (Which exact flag set the C library passes is a detail of glibc; the pattern is what matters. Running `strace -f` on a threaded program would show the call; `strace` is not assumed installed for this lecture, so that output is **not verified here**.)
+Linux uses **1:1**. There is no separate "thread" object type in the kernel: both processes and threads are **tasks**, created by the same system call, `clone`, which takes flags saying what the new task shares with its creator. A new *process* (`fork`) gets copies of the address space and the descriptor table; a new *thread* shares the address space, the file descriptor table, the filesystem information and the signal handlers, and is placed in the same *thread group* so that `getpid()` gives the same answer to all of them. The repository records this in [I01 §4.2](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#42-executing-many-tasks-process-vs-thread-vs-event-loop), and [I01 §2.2](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#22-the-cost-problem-and-the-patches) lists the `clone` flags for `fork`, `vfork` and `posix_spawn`: the thread variant is the same call with `CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD` and related flags. (Which exact flag set the C library passes is a detail of glibc; the pattern is what matters. Running `strace -f` on a threaded program would show the call; `strace` is not assumed installed for this lecture, so that output is **not verified here**.)
 
 ```mermaid
 flowchart LR
-    F["fork()"] -->|"clone flags: share nothing"| NP["New process: own page tables (copy-on-write), own descriptor table"]
+    F["fork()"] -->|"clone flags: copy, do not share"| NP["New process: own page tables (copy-on-write), own descriptor table"]
     T["pthread_create()"] -->|"clone flags: share address space, files, signal handlers"| NT["New thread: same page tables, same descriptor table, own stack and thread ID"]
     NP --> Sched["Kernel scheduler: both are tasks, scheduled the same way"]
     NT --> Sched
@@ -332,7 +362,7 @@ Download: the threads spend their time waiting on the network with the GIL relea
 
 <details><summary>Answer</summary>
 
-No. At `fork` the kernel copies the **page tables** (the mapping from virtual to physical pages), not the pages, and marks the pages read-only in both processes. Nothing is copied until a process *writes*: that write faults, the kernel copies **that one 4 KiB page**, points the writer at the copy, and the write proceeds. The child's write to `box[0]` therefore copied one page (and the page holding the reference count Python updates when it touches the object), not 400 MiB. The measurement in Section 4 is consistent with this: a `fork` of a 400 MiB parent took 6 ms, and the cost that grows with size is the page-table copy. (A direct comparison with copying 400 MiB of data was not measured here.)
+No. At `fork` the kernel copies the **page tables** (the mapping from virtual to physical pages), not the pages, and marks the pages read-only in both processes. Nothing is copied until a process *writes*: that write faults, the kernel copies **that one 4 KiB page**, points the writer at the copy, and the write proceeds. The child's write to `box[0]` therefore copied the one page that holds that list slot, not 400 MiB (the other pages the child touches while it runs are copied too, a few at most). The measurement in Section 4 is consistent with this: a `fork` of a 400 MiB parent took 6 ms, and the cost that grows with size is the page-table copy. (A direct comparison with copying 400 MiB of data was not measured here.)
 
 </details>
 
@@ -348,13 +378,51 @@ No. At `fork` the kernel copies the **page tables** (the mapping from virtual to
 | A forked child "loses" its parent's changes | `fork` gives a copy-on-write copy, not shared memory | Print `os.getpid()` next to the value | Use `mmap`, shared memory, a pipe or a queue to send results back |
 | Program deadlocks or crashes after `fork` in a multithreaded process | Only the forking thread exists in the child; locks held by other threads at the moment of `fork` stay locked forever | Child hangs at its first lock | `fork` before creating threads, or `exec` immediately after `fork` |
 
-## 10. Summary
+## Common misconceptions
 
-- A **thread** is a flow of execution (program counter, registers, stack) that **shares** its process's code, globals, heap and open files. A process is the same plus its own private environment.
-- Sharing the address space makes thread creation cheap (150 µs vs 415 µs for `fork` in this measurement, and `fork` rose to 6.2 ms from a 400 MiB parent while thread creation did not change) and communication free — and makes every shared object a candidate for a race.
-- A thread's writes are visible to its siblings at once; a forked child works on a **copy-on-write** copy and its writes stay private.
-- Under CPython 3.12's **GIL**, threads **overlap waiting** (8 × 0.5 s of waiting in 0.50 s) but give **no speed-up for pure-Python computation** (1.04× for four threads versus 2.75× for four processes). The GIL protects the interpreter, not your data.
-- Linux implements threads **1:1**: a thread is a kernel task created by `clone` with sharing flags, scheduled like any other.
+| Tempting idea | What is true |
+| --- | --- |
+| "A local variable is safe from other threads." | The stack is private only by convention; a handed-over address or reference reaches it (section 2). |
+| "Threads are the better tool whenever work can be split." | They buy cheap sharing and pay with races and weak isolation (section 6). |
+| "The GIL makes Python threads useless." | A blocked thread releases it, so waiting overlaps (section 8). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Thread** | a flow of execution with its own program counter, registers and stack |
+| **Join** | waiting until a thread has finished |
+| **Copy-on-write** | pages shared until one side writes; the writer gets a copy |
+| **Thread-local storage** | one slot per thread behind one name |
+| **Task** | the kernel's unit of scheduling |
+| **GIL** | the lock a thread holds to run Python bytecode |
+| **1:1 model** | one kernel task per program thread |
+
+## 10. The lecture on one page
+
+- Choose threads when the parts trust each other and share much state; choose processes when containment matters.
+- Measured cost: a thread about 150 µs, a bare `fork` about 415 µs, and `fork` 6.2 ms from a 400 MiB parent while thread creation did not change.
+- A thread's writes reach its siblings at once and are complete after `join`; a forked child's writes stay private.
+- Measured under CPython 3.12: 8 waits of 0.5 s finish in 0.50 s with threads, and four CPU-bound threads reach 1.04 times against 2.75 times for four processes.
+- Every shared object is a candidate for a race, and the GIL does not protect it: L04 enumerates the orderings.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. Creating a thread costs 154.7 µs and a fork from a 400 MiB parent 6,219.4 µs. How long do 2,000 workers take each way, and how many times longer is the fork? (4)
+2. Two pool threads run four tasks, each doing `tls.n = getattr(tls, "n", 0) + 1` on a `threading.local()`. What do the two threads' `n` add up to, and can an update be lost? (5)
+3. On Linux `vfork` is `clone(CLONE_VM | CLONE_VFORK | SIGCHLD)`. Is the child a thread or a process, and what does `getpid()` return in it? (7)
+
+<details><summary>Answers with reasons</summary>
+
+1. Threads: 2,000 × 154.7 µs = 309.4 ms. Forks: 2,000 × 6,219.4 µs = 12.44 s. The ratio is 6,219.4 / 154.7 = 40.2, assuming a constant cost per worker.
+2. The sum is 4. Each task adds 1 to the slot of the thread that runs it, and no thread touches another's slot, so no update is lost whatever the split (2 and 2, or 1 and 3).
+3. A process. `CLONE_VM` shares the address space as a thread does, but without `CLONE_THREAD` the child gets its own thread group and process ID, so `getpid()` differs from the parent's (Python's `subprocess`, which uses `vfork`, returned a different pid).
+
+</details>
+
+If all three are right, read [L04](L04_Mutual_Exclusion_And_Locks.md) next; [Lab 2](../labs/LAB2_Races_And_Locks.md) follows it.
 
 **Next:** once threads share memory, two of them updating one variable can lose updates — [L04](L04_Mutual_Exclusion_And_Locks.md) enumerates the orderings and builds locks. Threads that must *wait for each other's results* — a producer and a consumer — need more than a lock; that is [L05](L05_Condition_Variables_Semaphores_And_Deadlock.md).
 

@@ -4,13 +4,41 @@
 
 | | |
 | --- | --- |
+| **Why this matters** | Shells, container runtimes and CI jobs start programs with `fork` and `exec` (or their variants) and `wait`, and reports their ends as numbers such as 137. Section 4 decodes that number and shows a finished process that still has a table entry; section 6 shows one forgotten `close` turning a 10 ms program into one that never ends. |
 | **Learning outcomes** | After this lecture you can (1) list what the kernel records about a process and read it from `/proc`; (2) predict how many processes a sequence of `fork` calls creates; (3) explain why process creation is split into `fork` and `exec`, using the shell as the argument; (4) decode what a parent learns from `wait`, including the shell's 128 + N convention; (5) explain zombies and orphans and show one; (6) wire a pipeline with `pipe` and `dup2`, and explain why every unused pipe end must be closed. |
 | **Prerequisites** | L01 (system calls, context switches) |
 | **Reading** | OSTEP Ch 4 *Processes*, Ch 5 *Process API*; then [I01 Parts 3.1–3.11](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#part-3-the-mechanism-at-kernel-level), which traces each of these system calls with `strace` |
-| **Time** | 2 hours lecture, 3 hours reading |
+| **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1 to 6. Deep dives: signals (section 5) and the I01 links. Practice: four challenges, the self-test, then [Lab 1](../labs/LAB1_A_Mini_Shell.md). |
 | **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3. The scripts are in [`../labs/lab1/`](../labs/lab1/). |
 
 This lecture is the *course* view of processes: the model, the rules and the reasoning you need for the exam and for Lab 1. The kernel-level detail — the exact system calls, the dynamic loader, `/proc`, the history of `fork` — is already written, with real traces, in the repository's kernel chapter [I01](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md). Each section below links the part of I01 that goes deeper; read it after the section, not instead of it.
+
+---
+
+## Before you start
+
+Two things from earlier are used all the time.
+
+- **File descriptors.** 0 is standard input, 1 standard output, 2 standard error; `os.write(1, b"hi")` writes to standard output.
+- **The shell's `$?`.** It holds the last command's status: `false; echo $?` prints 1.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["A process: program plus kernel record"] --> B["fork: parent and child"]
+    B --> C["The gap: dup2, close pipe ends"]
+    C --> D["exec: the child runs a new program"]
+    D --> E["exit: zombie until the parent waits"]
+    D -.-> F["Signals can arrive at any point"]
+    C --> G["Pipes join processes"]
+```
+
+**How to read this diagram.** Start at the left box and follow the solid arrows from creation to exit (sections 1 to 4). The third box is the gap between `fork` and `exec`, where sections 3 and 6 set up redirection and pipes. The dotted arrow is section 5.
+
+**Three questions lead through the lecture.** What does the kernel keep for a process? Why are creating a process and running a program two calls? How does a parent learn how a child ended?
+
+**The whole lecture in a few sentences.** A process is a program plus the kernel's record of it. `fork` copies it and `exec` replaces the program; the gap between them lets a shell rearrange descriptors for any program. The parent collects the exit status with `wait`, and pipes end cleanly only when every spare end is closed.
 
 ---
 
@@ -55,7 +83,7 @@ stateDiagram-v2
 
 ## 2. Creating processes: `fork`
 
-On Unix there is one way to create a new process: an existing process calls **`fork()`**, and the kernel makes a near-identical copy. Both copies return from the same `fork` call. The only difference is the return value: the child gets 0, the parent gets the child's process ID. Everything else — memory contents, open files, the current directory — starts out the same (the memory is not really copied at once; it is shared copy-on-write, which L08 measures).
+The classic way to create a process on Unix is for an existing process to call **`fork()`**, and the kernel makes a near-identical copy (`vfork`, `posix_spawn` and `clone` are variants, section 3). Both copies return from the same `fork` call. The visible difference is the return value: the child gets 0, the parent gets the child's process ID. Apart from that and the IDs, everything else — memory contents, open files, the current directory — starts out the same (the memory is not really copied at once; it is shared copy-on-write, which L08 measures).
 
 Because both processes continue from the same point, forks compound. Predict what this prints before you run it:
 
@@ -74,13 +102,13 @@ Each `fork` doubles the number of processes that execute the rest of the loop: 1
 
 ## 3. Running a different program: `exec`, and why it is separate
 
-`fork` gives you a second copy of the *same* program. To run a *different* program, the process calls **`execve(path, argv, envp)`**, which replaces its memory image with the new program's and starts it from the beginning. The process ID, the open files and the parent stay the same. A successful `exec` never returns, because the code that called it no longer exists. I01 traces what `execve` does inside the kernel and what the dynamic loader does afterwards in [§3.2](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#32-inside-execve-from-a-path-to-a-running-program) and [§3.3](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#33-what-the-dynamic-loader-does--read-straight-off-the-trace).
+`fork` gives you a second copy of the *same* program. To run a *different* program, the process calls **`execve(path, argv, envp)`**, which replaces its memory image with the new program's and starts it from the beginning. The process ID, the parent and the open files stay the same (except descriptors marked close-on-exec, which the kernel closes). If `exec` fails, for example because the file does not exist, it returns an error and the old program carries on. A successful `exec` never returns, because the code that called it no longer exists. I01 traces what `execve` does inside the kernel and what the dynamic loader does afterwards in [§3.2](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#32-inside-execve-from-a-path-to-a-running-program) and [§3.3](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#33-what-the-dynamic-loader-does--read-straight-off-the-trace).
 
 Why two calls instead of one "create a process running program X"? Derive it from what a shell must do for `sort < in.txt > out.txt`:
 
 1. Create a new process.
 2. In that new process — but *before* `sort` starts — open `in.txt` as standard input and `out.txt` as standard output.
-3. Start `sort`, which simply reads descriptor 0 and writes descriptor 1, knowing nothing about files.
+3. Start `sort`, which reads descriptor 0 and writes descriptor 1, knowing nothing about files.
 
 Step 2 has to run *in the child*, *after* creation and *before* the new program. The gap between `fork` and `exec` is exactly that place: the child is still running the shell's code, so it can rearrange its own descriptors, change directory, drop privileges or set limits, and then `exec`. A single combined call would need a parameter for every possible piece of set-up. That flexibility is the reason the split survived; its cost (copying a large parent just to throw the copy away) and the alternatives that avoid it (`vfork`, `posix_spawn`, `clone` with flags) are compared in I01 [§3.6](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#36-why-fork-gets-slower-as-your-process-gets-bigger--measured) and [§4.1](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#41-creating-a-process).
 
@@ -105,7 +133,7 @@ sequenceDiagram
 
 ## 4. Ending: `exit`, `wait`, zombies and orphans
 
-A process ends by calling `exit(status)` (or by being killed by a signal). Its parent learns how it ended by calling **`wait`** or **`waitpid`**, which returns a raw status word that encodes *either* an exit code *or* the number of the signal that killed it. Decode both cases ([`status.py`](../labs/lab1/status.py)):
+A process ends by calling `exit(status)` (or by being killed by a signal). Its parent learns how it ended by calling **`wait`** or **`waitpid`**, which stores a raw status word that encodes *either* an exit code *or* the number of the signal that killed it. Decode both cases ([`status.py`](../labs/lab1/status.py)):
 
 ```text
 child that calls _exit(3): exited with code 3 (raw status 0x0300)
@@ -119,7 +147,7 @@ shell reports $? = 137
 shell reports $? = 3
 ```
 
-**137 = 128 + 9**: the shell reports "killed by signal N" as 128 + N. That is why a container or CI job that "exited with 137" was killed with SIGKILL — very often by the kernel's out-of-memory killer (L08) — and 143 means 128 + 15, SIGTERM.
+**137 = 128 + 9**: the shell reports "killed by signal N" as 128 + N. That is why a container or CI job that "exited with 137" was almost always killed with SIGKILL (a program can also call `exit(137)` itself) — very often by the kernel's out-of-memory killer (L08) — and 143 means 128 + 15, SIGTERM.
 
 What happens between a child's exit and the parent's `wait`? The kernel has freed the child's memory but must keep its exit status somewhere for the parent to collect. So the child stays in the process table as a **zombie**. Make one on purpose: the child exits at once, and the parent waits half a second before calling `waitpid` ([`zombie.py`](../labs/lab1/zombie.py)):
 
@@ -129,7 +157,7 @@ PID    PPID STAT COMMAND
 after waitpid: no such process
 ```
 
-`STAT` is `Z`: the child has finished but still holds a process-table entry until its parent reaps it. One zombie is harmless; a long-running parent that never calls `wait` accumulates them until the system runs out of process IDs. If the *parent* dies first, the child becomes an **orphan** and is re-parented to an ancestor that reaps it — normally PID 1 (or the nearest "subreaper"). That is why the first process in a container must reap children it did not start, which I01 [§3.7](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#37-exit-wait-zombies-orphans) and [§3.11](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#311-pid-1-the-process-the-kernel-treats-differently) trace in detail.
+`STAT` is `Z`: the child has finished but still holds a process-table entry until its parent reaps it. One zombie is harmless; a long-running parent that never calls `wait` accumulates them until the system runs out of process IDs. If the *parent* dies first, the child becomes an **orphan** and is re-parented to an ancestor that reaps it: the nearest "subreaper" if there is one, otherwise PID 1 of its PID namespace. That is why the first process in a container must reap children it did not start, which I01 [§3.7](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#37-exit-wait-zombies-orphans) and [§3.11](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#311-pid-1-the-process-the-kernel-treats-differently) trace in detail.
 
 ---
 
@@ -155,7 +183,7 @@ After the first two forks there are 4 processes. Each of the 4 runs the third `f
 
 ## 5. Signals: asynchronous notification
 
-A **signal** is the kernel delivering a small numbered notification to a process: you pressed Ctrl-C (SIGINT), a child exited (SIGCHLD), a timer expired (SIGALRM), someone asked politely to terminate (SIGTERM) or forcefully (SIGKILL), or the process wrote to a pipe nobody reads (SIGPIPE). For each signal a process can take the default action (often: terminate), ignore it, or run a handler — except SIGKILL and SIGSTOP, which cannot be caught or ignored, so the system always has a way to stop a process.
+A **signal** is the kernel delivering a small numbered notification to a process: you pressed Ctrl-C (SIGINT), a child exited (SIGCHLD), a timer expired (SIGALRM), someone asked politely to terminate (SIGTERM) or forcefully (SIGKILL), or the process wrote to a pipe nobody reads (SIGPIPE). For each signal a process can take the default action (often: terminate), ignore it, or run a handler — except SIGKILL and SIGSTOP, which cannot be caught or ignored, so the system almost always has a way to stop a process (a process in uninterruptible sleep acts on SIGKILL only when it wakes).
 
 Two facts matter for the lab. First, **signal dispositions survive `exec` when they are "ignore"** (a handler cannot survive, since the code is replaced, so caught signals reset to default). Second, **Python starts with SIGPIPE ignored**:
 
@@ -176,7 +204,7 @@ parent closes its write end:   reader finished after 0.010 s
 parent forgets to close it:    reader still blocked after 2 s (killed): it never saw end-of-file
 ```
 
-The data arrived in both cases. Only the forgotten `close` differs, and it turns a 10 ms program into one that never finishes. This is the single most common bug in hand-written shells, and Lab 1's grader tests for it.
+The data arrived in both cases. Only the forgotten `close` differs, and it turns a 10 ms program into one that never finishes. This is a common bug in hand-written shells, and Lab 1's grader tests for it.
 
 ```mermaid
 flowchart LR
@@ -214,7 +242,7 @@ The shell probably runs the stages **one after another** (waiting for `seq` befo
 
 <details><summary>Answer</summary>
 
-With `< file`, the shell opens the file and uses `dup2` in the child, between `fork` and `exec`, to make it descriptor 0. `sort` then just reads standard input like always; it cannot tell a file from a terminal or a pipe. A program given a filename has to open the file itself. This is the payoff of separating `fork` from `exec`: redirection is implemented once, in the shell, for every program.
+With `< file`, the shell opens the file and uses `dup2` in the child, between `fork` and `exec`, to make it descriptor 0. `sort` then reads standard input like always; it need not tell a file from a terminal or a pipe, and normally does not. A program given a filename has to open the file itself. This is the payoff of separating `fork` from `exec`: redirection is implemented once, in the shell, for every program.
 
 </details>
 
@@ -231,14 +259,50 @@ With `< file`, the shell opens the file and uses `dup2` in the child, between `f
 | A child program behaves differently when started from your tool than from a terminal | Inherited ignored signals or unexpected open descriptors | `/proc/PID/status` (`SigIgn`), `/proc/PID/fd` | Reset signal dispositions and close extra descriptors before `exec` |
 | Machine stops creating processes | Fork bomb or runaway spawning | `ps` count per user | Process limits per user and per cgroup |
 
-## 8. Summary
+## Common misconceptions
 
-- A **process** is a running program plus the kernel's record of it; `/proc/PID/` shows most of that record.
-- **`fork`** copies the caller (both return, with different values); **`exec`** replaces the program; the gap between them is where the shell sets up redirection, which is why the two are separate.
-- **`wait`** reports either an exit code or a signal; shells show death by signal N as **128 + N** (137 = SIGKILL).
-- A finished child is a **zombie** until reaped; orphans are adopted by PID 1 or a subreaper.
-- **Signals** notify asynchronously; SIGKILL and SIGSTOP cannot be caught; ignored dispositions survive `exec`.
-- A **pipeline** works only if every unused pipe end is closed and all stages run concurrently.
+| Tempting idea | What is true |
+| --- | --- |
+| "A zombie is a process that hangs or runs." | It has already finished; only its table entry is left (section 4). |
+| "`wait` returns the child's exit code." | It returns a raw word that holds either a code or a signal number (section 4). |
+| "A program can catch any signal." | SIGKILL and SIGSTOP cannot be caught (section 5). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Reap** | collect a child's exit status with `wait`, which frees its table entry |
+| **`dup2`** | make one descriptor a copy of another |
+| **Disposition** | what a process does on a signal: default, ignore or run a handler |
+| **Raw status** | the word `wait` stores; decode it with `WIFEXITED` and its relatives |
+
+## 8. The lecture on one page
+
+- `/proc/PID/` shows the kernel's record of a process.
+- `fork` returns twice, so n forks in a line make 2ⁿ processes; the redirection work happens between `fork` and `exec`.
+- A shell shows death by signal N as 128 + N, so 137 means SIGKILL.
+- Unreaped children pile up until the parent waits or dies.
+- A pipeline needs every spare pipe end closed and all stages running at once.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. A parent forks three children that exit at once, then sleeps 60 s without `wait`. After 5 s, what does `ps` show for them? What happens if the parent is killed? (4)
+2. A shell runs `a | b`. Both children `dup2` and close both original pipe ends; the parent closes nothing. How many descriptors refer to the write end while `a` runs, and after `a` exits? (6)
+3. A process ignores SIGINT, installs a handler for SIGTERM, then calls `exec`. What are the two dispositions in the new program? (5)
+4. In a shell's child, `execvp("nosuchprog", ...)` sits inside `try/except OSError: pass`, followed by the shell's loop code. What runs? (3)
+
+<details><summary>Answers with reasons</summary>
+
+1. Three entries in state `Z` (measured: three `Z+` lines). Only the parent's `wait` can remove them. If the parent dies, the nearest subreaper, otherwise PID 1, adopts and reaps them (measured: none left; in WSL the adopter was a relay process, not PID 1).
+2. One copy in the parent; after two forks, three. Child 1's `dup2` onto descriptor 1 adds a copy and its `close` removes the original, and child 2 closes its copy. So two while `a` runs (the parent's and `a`'s descriptor 1), and one after `a` exits: the parent's. `b` never sees end-of-file.
+3. SIGINT stays ignored and SIGTERM is back at the default (measured: 1 and 0). A handler points into code that `exec` replaced.
+4. Two shells. The failed `exec` returns, so the child falls into the shell's loop beside its parent (measured: the next line printed twice). The child should print an error and `_exit(127)`.
+
+</details>
+
+If all four are right, do [Lab 1](../labs/LAB1_A_Mini_Shell.md).
 
 **Next:** L03 asks what a process looks like when it has more than one thread of execution, and what they share.
 

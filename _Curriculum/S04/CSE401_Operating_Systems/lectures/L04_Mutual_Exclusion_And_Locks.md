@@ -7,14 +7,42 @@
 | **Learning outcomes** | After this lecture you can (1) show, by enumerating interleavings, why `x += 1` is not safe when two threads run it; (2) state the three requirements a lock must meet and show that a plain flag fails the first one; (3) explain what an atomic instruction adds and why it makes a correct lock possible; (4) choose between spinning and blocking from the length of the wait; (5) cut lock cost by holding locks less often, and explain what you trade. |
 | **Prerequisites** | L03 (threads share an address space); B1-ARCH (loads, stores, registers) |
 | **Reading** | OSTEP Ch 28 *Locks* and Ch 29 *Locked Data Structures* |
-| **Time** | 2 hours lecture, 3 hours reading |
-| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs. The scripts are in [`../labs/lab2/`](../labs/lab2/). |
+| **Why this matters** | Shared counters, caches and queues in a threaded program are updated by steps like those of `x += 1`. Section 2 shows four processes losing about two thirds of 800,000 updates, section 4 shows a plain flag failing for the same reason, and section 8 shows one correct lock costing 2.08 s taken 800,000 times and 0.03 s taken 800 times. This lecture shows how to enumerate what can happen, build a lock that holds, and pay less for it. |
+| **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1 to 6 and 8. Deep dive: section 7 (memory ordering). Practice: seven challenges, the self-test, then [Lab 2](../labs/LAB2_Races_And_Locks.md). |
+| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs. Timings vary between runs (reruns gave lock costs up to three times lower); the counts do not. The scripts are in [`../labs/lab2/`](../labs/lab2/). |
+
+---
+
+## Before you start
+
+Two things from earlier are used all the time.
+
+- **Load and store (B1-ARCH).** `x += 1` reads memory into a register, adds there and writes back: with x = 5 the register becomes 5, then 6, then memory holds 6.
+- **Counting orderings.** C(n, k) counts the ways to choose k places out of n. Two steps of A and two of B fit in C(4, 2) = 6 ways: AABB, ABAB, ABBA, BAAB, BABA, BBAA.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    R["x += 1 is three steps"] --> E["Enumerate the orderings: updates can be lost"]
+    E --> L["A lock must give mutual exclusion, progress, bounded waiting"]
+    L --> F["A plain flag fails: check and set are two steps"]
+    F --> A["Atomic instruction: check and claim in one step"]
+    A --> S["Spin or block, with a futex"]
+    A --> G["Granularity: take the lock less often"]
+```
+
+**How to read this diagram.** Start at the left box and follow the chain: sections 1 to 5 build the lock. The right-hand boxes are sections 6 and 8.
+
+**Three questions lead through the lecture.** What can happen when two threads run the same three steps? What must a lock promise, and why can a flag not keep it? How is a lock's cost cut?
+
+**The whole lecture in a few sentences.** One line of code is three machine steps, so threads can lose updates, and a passing test proves little. A lock must give mutual exclusion, progress and bounded waiting. A plain flag cannot, because checking and claiming are two steps; an atomic instruction makes them one. Waiting is spinning or sleeping, and the cheapest lock is the one taken less often.
 
 ---
 
 ## 1. The problem: one line of code is three machine steps
 
-Two threads share a counter and each adds one to it. You expect the result to go up by two. Write the line the way the processor executes it:
+Two threads share a counter and each adds one to it. You expect the result to go up by two. Write the line as a typical load/add/store machine model (and CPython's bytecode) executes it:
 
 ```text
 x += 1     becomes     load  x  -> register      (read the current value)
@@ -87,7 +115,7 @@ Three quarters of the updates vanish. The same code without a GIL — in Java, C
 
 <details><summary>Answer</summary>
 
-Each thread has three steps, so an interleaving is an arrangement of 9 steps with each thread's steps kept in order: 9! / (3! · 3! · 3!) = **1,680**. The possible final values are **1, 2 and 3** (enumerated by the extended script in Lab 2): 3 if the threads happen not to overlap, 1 if all three load before any stores, and 2 for the partial overlaps. Nothing below 1 or above 3 is possible, because every store writes some thread's "loaded value + 1" and every load sees a value between 0 and 2.
+Each thread has three steps, so an interleaving is an arrangement of 9 steps with each thread's steps kept in order: 9! / (3! · 3! · 3!) = **1,680**. The possible final values are **1, 2 and 3** (enumerated by the extended script in Lab 2). The final value is what the last storing thread loaded, plus 1. It is 3 only when the threads run one after another, which is 6 of the 1,680 orderings; it is 1 when that thread loaded before any store happened, which is 1,404 of them (not only the orderings where all three load first); and it is 2 in the remaining 270. Nothing below 1 or above 3 is possible, because every store writes some thread's "loaded value + 1" and every load sees a value between 0 and 2.
 
 </details>
 
@@ -155,7 +183,7 @@ def release(lock):
     lock.flag = 0                         # (with a memory barrier: see Section 7)
 ```
 
-This lock gives mutual exclusion and progress, but not bounded waiting: a thread can lose the race every time. A **ticket lock** fixes that with fetch-and-add: each arrival takes the next ticket number, and the lock serves tickets in order, like a bakery queue.
+This lock gives mutual exclusion and progress, but not bounded waiting: a thread can lose the race every time. A **ticket lock** fixes that with two counters that start at 0, next ticket and now serving: each arrival takes the next ticket with fetch-and-add and waits until now serving equals it, and each release adds 1 to now serving, like a bakery queue. An atomic instruction updates one word; a change that spans several words still needs a lock built from it.
 
 ---
 
@@ -188,7 +216,7 @@ spinning waiter used 1.114 s of CPU while waiting 1 s
 blocking waiter used 0.000193 s of CPU while waiting 1 s
 ```
 
-The spinner consumed a full CPU-second (slightly more, including its own start-up) to wait one second; the blocking waiter used about 0.2 milliseconds. Blocking is not free either: going to sleep and being woken costs two trips into the kernel and a context switch, typically microseconds. So the rule of thumb follows from the two costs:
+The spinner consumed a full CPU-second to wait one second; the blocking waiter used about 0.2 milliseconds. Blocking is not free either: going to sleep and being woken costs two trips into the kernel and a context switch, typically microseconds. So the rule of thumb follows from the two costs:
 
 | Expected wait | Better choice | Why |
 | --- | --- | --- |
@@ -206,7 +234,7 @@ flowchart TD
     Spin -->|"became free"| In
     Spin -->|"still held"| Sleep["futex wait: kernel puts the thread to sleep on this address"]
     Sleep -->|"woken by release"| Acq
-    In --> Rel["release(): atomic store 0; if waiters exist, futex wake one"]
+    In --> Rel["release(): atomic exchange to 0; if the old value showed waiters, futex wake one"]
 ```
 
 **How to read this diagram.** Start at the top: every acquire first tries one atomic instruction in user space. The left branch is the common, uncontended case — it never enters the kernel, which is why a lock that nobody fights over costs only a few nanoseconds. The right branch is contention: spin briefly in case the holder is about to release, then ask the kernel to sleep. The thing to notice is the last box: release also stays in user space unless someone is actually waiting, so **the kernel is involved only when threads really collide.**
@@ -237,7 +265,7 @@ Every row is exact. Taking the lock once per 1,000 additions instead of once per
 2. **Hold locks briefly and rarely.** Do the work outside the critical section; inside it, only update the shared state.
 3. **Lock finer when sharing is unavoidable.** One lock for a whole hash table makes every operation wait for every other; one lock *per bucket* lets operations on different buckets proceed in parallel. The reading for this section is OSTEP Ch 29, *Locked Data Structures*.
 
-The trade-off is real: the batched counter is **not up to date** in the middle of the run (the shared value lags behind by up to a batch per worker), and finer locks mean more locks to get right — and more ways to deadlock, which is the subject of L05. Choosing the granularity is choosing how stale, how fast and how complex you are willing to be.
+The trade-off is real: the batched counter is **not up to date** in the middle of the run (the shared value lags behind by up to a batch minus one per worker), and finer locks mean more locks to get right — and more ways to deadlock, which is the subject of L05. Choosing the granularity is choosing how stale, how fast and how complex you are willing to be.
 
 ```mermaid
 flowchart TD
@@ -246,7 +274,7 @@ flowchart TD
     Q1 -->|"yes"| Q2{"Is the update a single word (a counter, a flag)?"}
     Q2 -->|"yes"| Atomic["Use an atomic operation from the language library (fetch-and-add, compare-and-swap)"]
     Q2 -->|"no"| Q3{"Is the critical section very short and the holder on another core?"}
-    Q3 -->|"yes"| SpinL["Spin lock, or a library mutex (it spins briefly first)"]
+    Q3 -->|"yes"| SpinL["Spin lock, or an adaptive mutex that spins briefly first"]
     Q3 -->|"no"| Block["Blocking mutex; keep the critical section small; split the lock by data if contention is high"]
 ```
 
@@ -293,13 +321,54 @@ This is **priority inversion**: the high-priority task is blocked on a lock held
 | One CPU at 100% doing nothing | Spinning on a lock held by a slow or descheduled thread | `top` shows the spinner busy while nothing progresses | Block instead of spin, or spin briefly then block |
 | High-priority work stalls behind low-priority work | Priority inversion | Scheduler trace shows the holder never running | Priority inheritance, or avoid sharing locks across priorities |
 
-## 10. Summary
+## Common misconceptions
 
-- `x += 1` is a load, an add and a store; two threads can interleave them and lose updates. **Enumerate the orderings** to know what can happen.
-- A lock must give **mutual exclusion**, **progress** and **bounded waiting**, and be cheap when uncontended.
-- A plain flag fails for the same reason as the counter; a correct lock needs an **atomic read-modify-write** instruction, and memory barriers, which the library primitives already contain.
-- **Spin** for waits shorter than a context switch, **block** otherwise; Linux futexes do the fast path in user space and enter the kernel only on contention.
-- The cheapest lock is the one you do not take: **share less, lock less often, lock finer** — and know what staleness and complexity you are buying.
+| Tempting idea | What is true |
+| --- | --- |
+| "A race needs two cores." | On one core a timer interrupt can still arrive between the load and the store (section 1). |
+| "An atomic instruction is a lock." | It protects one word; a change of several words needs a lock (section 5). |
+| "Blocking is free, so always block." | Sleeping and waking cost two kernel trips and a switch (section 6). |
+| "A mutex is a system call every time." | The uncontended case is one user-space instruction (section 6). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Race condition** | a result that depends on thread timing |
+| **Critical section** | shared-data code that must not be interleaved |
+| **Atomic instruction** | a read and write of one location as one step |
+| **Compare-and-swap** | write only if the location still holds the expected value |
+| **Futex** | Linux's way to sleep on a lock only when contended |
+| **Lock granularity** | how much data one lock covers |
+| **Priority inversion** | a high-priority task waits on a low-priority lock holder |
+
+## 10. The lecture on one page
+
+- Enumeration settles what can happen: two `x += 1` gave 1 or 2 in 20 orderings; the plain flag put two threads inside in some of 70.
+- A passing test proves little: four threads gave 800,000 of 800,000 under the GIL, and 2,000 of 8,000 once one switch point was added.
+- The test-and-set model kept at most one thread inside in all 20 orderings.
+- Waiting 1 s cost a spinner 1.114 s of CPU and a blocker 0.000193 s.
+- Taking the lock 800 times instead of 800,000 cut the run from 2.08 s to 0.03 s.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. A counter holds 5. Threads A and B both load it. B runs `compare-and-swap(x, 5, 6)`, then A runs the same call. What does each do, what must A do next, and what is x at the end? (5)
+2. A "turn" lock: thread i waits until `turn == i`, enters, and on leaving sets `turn = 1 - i`. Does it give mutual exclusion? What fails if thread 1 is busy elsewhere and thread 0 wants the lock twice in a row? (3)
+3. Threads C, A, B call `acquire` on a ticket lock in that order. In what order do they enter, and what are the next ticket and the now-serving number after A releases? (5)
+4. A context switch round trip costs 5 µs. Spin or block when the holder keeps the lock 200 ns? 5 ms? A two-phase lock spins up to 5 µs, then blocks: what CPU does a 1 ms wait cost, against pure spinning? (6)
+
+<details><summary>Answers with reasons</summary>
+
+1. B's call finds 5 and writes 6. A's call finds 6, not 5, so it fails and changes nothing. A must reload 6 and retry with `compare-and-swap(x, 6, 7)`. x ends at 7: no update is lost.
+2. Yes: only thread i can enter while `turn == i`, and `turn` changes only when i leaves (a check of every ordering of one entry each found at most one inside). Progress fails: after thread 0 leaves, `turn` is 1, so thread 0 waits for thread 1 although nobody is inside.
+3. Tickets go out in arrival order: C gets 0, A gets 1, B gets 2, so they enter as C, A, B. After A releases, now-serving is 2 and the next ticket is 3.
+4. For 200 ns, spin: sleeping would cost more than waiting. For 5 ms, block: spinning would burn 5 ms. The two-phase lock spends 5 µs spinning plus a 5 µs switch: 10 µs, against 1,000 µs for pure spinning, which is 100 times less.
+
+</details>
+
+If all four are right, do [Lab 2](../labs/LAB2_Races_And_Locks.md).
 
 **Next:** L05 adds the other half of coordination — waiting for a *condition* rather than for a lock — and the bug that finer locking invites: deadlock.
 

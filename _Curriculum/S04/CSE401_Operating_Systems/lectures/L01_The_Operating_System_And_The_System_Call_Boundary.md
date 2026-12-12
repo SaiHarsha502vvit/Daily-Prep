@@ -2,13 +2,41 @@
 
 # L01 — The Operating System and the System-Call Boundary
 
-| | |
-| --- | --- |
+|                       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Why this matters** | Every file you read, every packet you send and every process you start passes through the one door a program opens on purpose to ask the kernel for a service, and that door has a price. Section 3 measures it at about 265 ns per system call, and section 6 shows two processes on different CPUs talking about 6 to 12 times slower than on one. This lecture derives the door, the timer that guards it, and what they cost. |
 | **Learning outcomes** | After this lecture you can (1) state the three jobs of an operating system and name the abstraction it offers for each; (2) derive *limited direct execution*: why programs run directly on the CPU, and the two hardware features that keep the OS in control; (3) explain what happens on a system call, and estimate its cost from a measurement; (4) tell traps, exceptions and interrupts apart; (5) say what a context switch saves and why it costs microseconds; (6) compare monolithic and microkernel designs and what each risks. |
-| **Prerequisites** | B1-ARCH (registers, instructions, memory); B1-PROG (you can run Python scripts) |
-| **Reading** | OSTEP Ch 2 *Introduction*, Ch 6 *Direct Execution* |
-| **Time** | 2 hours lecture, 3 hours reading |
-| **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs. The scripts are in [`../labs/lab1/`](../labs/lab1/). Note that WSL2 runs Linux inside a virtual machine, which makes some costs (notably waking a process on another CPU) larger than on bare hardware. |
+| **Prerequisites**     | B1-ARCH (registers, instructions, memory); B1-PROG (you can run Python scripts)                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| **Reading**           | OSTEP Ch 2 *Introduction*, Ch 6 *Direct Execution*                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| **Time and route** | About 5 hours: 2 hours lecture, 3 hours reading. Core path: sections 1 to 6. Deep dives: section 7 and [I01 §3.5](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#35-system-call-mechanics-what-the-kernel-does-it-means). Practice: four challenges, the self-test, then [Lab 1](../labs/LAB1_A_Mini_Shell.md). |
+| **Verified on**       | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, 12 logical CPUs. The scripts are in [`../labs/lab1/`](../labs/lab1/). Note that WSL2 runs Linux inside a virtual machine, which makes some costs (notably waking a process on another CPU) larger than on bare hardware.                                                                                                                                                                                                                                |
+
+## Before you start
+
+Two things from earlier are used all the time.
+
+- **The program counter (B1-ARCH).** It holds the address of the next instruction; a jump overwrites it with another address.
+- **Time units.** 1 µs = 1,000 ns, so 12 µs is 12,000 ns.
+
+## The big picture
+
+```mermaid
+flowchart LR
+    A["Many programs, one CPU and one memory"] --> B["Three jobs: virtualise, arbitrate, protect"]
+    B --> C["Run programs directly, for speed"]
+    C --> D["Problem 1: restricted operations"]
+    C --> E["Problem 2: regaining control"]
+    D --> F["User and kernel mode, system call"]
+    E --> G["Timer interrupt, context switch"]
+    F --> H["How to organise the kernel"]
+    G --> H
+```
+
+**How to read this diagram.** Start at the left box. After "Run programs directly" it splits into the two problems of section 2: the upper branch is solved in section 3, the lower one in sections 4 to 6. Section 7 closes both.
+
+**Three questions lead through the lecture.** What stops a program that runs directly on the CPU from misusing it? How does the kernel get the CPU back? What do these crossings cost?
+
+**The whole lecture in a few sentences.** Programs run directly for speed. Privileged instructions fail in user mode, so a program can only ask through a system call, and a timer interrupt hands the CPU back so that the kernel can switch processes. Each crossing and switch has a measurable cost, and that cost shapes how kernels are built.
 
 ---
 
@@ -16,12 +44,12 @@
 
 Picture a computer with no operating system. One program owns the processor, all of memory and every device. It can do anything — and so can every bug in it. Now ask for what we actually want from a computer and see what has to be invented:
 
-| We want… | So someone must… | The abstraction that results |
-| --- | --- | --- |
-| Many programs to run "at once" on a few CPUs | Share the CPU by switching between programs fast enough that each seems to have its own | The **process** (a running program with its own virtual CPU) |
-| Each program to think it has the memory to itself, and to be unable to touch anyone else's | Give each program a private range of addresses and translate them to real memory | The **address space** (L07) |
-| Programs to store data that survives power-off, without knowing how a disk works | Hide sectors, controllers and caches behind names | The **file** (L09) |
-| One buggy or hostile program not to take the machine down | Stop programs from doing dangerous things directly | **Protection**: user mode versus kernel mode (Section 3) |
+| We want…                                                                                   | So someone must…                                                                        | The abstraction that results                                 |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Many programs to run "at once" on a few CPUs                                               | Share the CPU by switching between programs fast enough that each seems to have its own | The **process** (a running program with its own virtual CPU) |
+| Each program to think it has the memory to itself, and to be unable to touch anyone else's | Give each program a private range of addresses and translate them to real memory        | The **address space** (L07)                                  |
+| Programs to store data that survives power-off, without knowing how a disk works           | Hide sectors, controllers and caches behind names                                       | The **file** (L09)                                           |
+| One buggy or hostile program not to take the machine down                                  | Stop programs from doing dangerous things directly                                      | **Protection**: user mode versus kernel mode (Section 3)     |
 
 So the operating system has three jobs. It **virtualises** physical resources into easier abstractions (CPU into processes, memory into address spaces, disks into files). It **arbitrates** between programs competing for those resources (who runs next, who gets memory). And it **protects** programs from one another and the machine from programs. The part of the operating system that does these jobs while holding full control of the hardware is the **kernel**; everything else (the shell, utilities, libraries) runs as ordinary programs.
 
@@ -43,7 +71,7 @@ The processor itself enforces the limit. It runs in one of (at least) two **mode
 - In **kernel mode** every instruction is allowed: programming devices, changing page tables, enabling and disabling interrupts.
 - In **user mode** the dangerous, **privileged** instructions cause the hardware to stop the program and hand control to the kernel instead of executing them.
 
-Ordinary programs run in user mode. But they still need to read files, send packets and start other programs, all of which require privileged operations. So the hardware provides one controlled door into the kernel: a special **trap instruction** (`syscall` on x86-64). Executing it does three things at once: it switches the CPU to kernel mode, saves enough of the program's state to resume it later, and jumps to an address the kernel chose — never an address the program chose. That last point is essential. At boot, while the kernel is the only thing running, it tells the hardware where its handlers are (the **trap table**). A program can ask for a service by number, but it cannot choose where the kernel starts running, so it cannot jump into the middle of kernel code.
+Ordinary programs run in user mode. But they still need to read files, send packets and start other programs, all of which require privileged operations. So the hardware provides one controlled door into the kernel: a special **trap instruction** (`syscall` on x86-64). Executing it does three things at once: it switches the CPU to kernel mode, saves enough of the program's state to resume it later, and jumps to an address the kernel chose — never an address the program chose. That last point is essential. At boot, while the kernel is the only thing running, it tells the hardware where its handlers are (the **trap table**; on x86-64 the `syscall` instruction itself takes its target from one special register that only kernel mode can write, and interrupts and exceptions use a table). A program can ask for a service by number, but it cannot choose where the kernel starts running, so it cannot jump into the middle of kernel code.
 
 That door is the **system call**. A system call such as `read(fd, buf, n)` is: put the call number and arguments in registers, execute the trap, let the kernel check the arguments and do the work, return to user mode with a result. The detailed mechanics on Linux — the registers, the entry path, and the **vDSO**, a small piece of kernel-provided code mapped into every process so that a few calls (like reading the clock) need no kernel entry at all — are traced with real output in [I01 §3.5](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md#35-system-call-mechanics-what-the-kernel-does-it-means). Read that section after this one.
 
@@ -67,7 +95,10 @@ sequenceDiagram
 
 ### What a system call costs — measured
 
-Crossing into the kernel and back is not free: the mode switch, saving and restoring state, and the kernel's own checks all take time. Compare three calls from Python ([`syscall_cost.py`](../labs/lab1/syscall_cost.py)): an empty Python function (never leaves user space), `os.getppid()` (a real system call), and reading the monotonic clock (served by the vDSO in user space):
+Crossing into the kernel and back is not free: the mode switch, saving and restoring state, and the kernel's own checks all take time. Compare three calls from Python ([`syscall_cost.py`](../labs/lab1/syscall_cost.py)): an empty Python function (never leaves user space), `os.getppid()` (a real system call), and reading the monotonic clock (served by the vDSO in user space).
+
+**Predict before you read on.** Order the three from fastest to slowest, and guess whether the real system call costs closer to 10 times or to 1,000 times the empty function.
+
 
 ```text
 python function call (no kernel):           33.0 ns per call
@@ -75,7 +106,7 @@ os.getppid()  (real system call):           298.8 ns per call
 time.clock_gettime_ns (vDSO, user space):   129.8 ns per call
 ```
 
-Subtract Python's own overhead (the first line, about 33 ns, is roughly the price of making any call at all) and the real system call costs about **265 ns** more than staying in user space, while the vDSO clock read costs about 100 ns (part of which is the extra lambda wrapper in the benchmark) and never enters the kernel. A few hundred nanoseconds sounds small until you multiply: a program that makes a million tiny `read` calls spends a quarter of a second just crossing the boundary. This is why buffered I/O exists (one `read` of 64 KiB instead of 65,536 reads of one byte), and why the vDSO exists for the calls programs make most often.
+So the answer to the prediction is about 9 times the empty Python call, closer to 10 than to 1,000, because Python's own call overhead sits in both numbers. Subtract that overhead (the first line, about 33 ns, is roughly the price of making any call at all) and the real system call costs about **265 ns** more than staying in user space, while the vDSO clock read costs about 100 ns (part of which is the extra lambda wrapper in the benchmark) and never enters the kernel. A few hundred nanoseconds sounds small until you multiply: a program that makes a million tiny `read` calls spends a quarter of a second just crossing the boundary. This is why buffered I/O exists (one `read` of 64 KiB instead of 65,536 reads of one byte), and why the vDSO exists for the calls programs make most often.
 
 ---
 
@@ -157,7 +188,7 @@ round trip: 77.73 us  (CPUs 0-1)
 round trip: 146.97 us  (no pinning)
 ```
 
-With both processes forced onto one CPU, a round trip took about **12 µs**; it includes four system calls (two writes, two reads), two context switches and Python's own overhead, so a single switch here costs at most a few microseconds. The surprise is the other two lines: letting the processes run on *different* CPUs made the round trip **6 to 12 times slower**. Waking a sleeping process on another CPU means sending an inter-processor interrupt and possibly waiting for that CPU to leave a low-power idle state, and inside WSL2's virtual machine each of those is more expensive still. (These cross-CPU numbers are specific to this virtualised machine and were not repeated on bare hardware.) The general lesson holds everywhere: **a context switch costs microseconds, thousands of times more than a function call**, and its indirect costs (cold caches and translation caches) can exceed the direct ones. It is one reason threads (L03), event loops and careful scheduling matter.
+With both processes forced onto one CPU, a round trip took about **12 µs**; it includes four system calls (two writes, two reads), two context switches and Python's own overhead, so a single switch here costs at most a few microseconds. The surprise is the other two lines: letting the processes run on *different* CPUs made the round trip **6 to 12 times slower** (the unpinned figure varies most: later reruns gave 73 to 82 µs, about 6 to 7 times). Waking a sleeping process on another CPU means sending an inter-processor interrupt and possibly waiting for that CPU to leave a low-power idle state, and inside WSL2's virtual machine each of those is more expensive still. (These cross-CPU numbers are specific to this virtualised machine and were not repeated on bare hardware.) The general lesson holds everywhere: **a context switch costs microseconds, over a hundred times a Python function call**, and its indirect costs (cold caches and translation caches) can exceed the direct ones. It is one reason threads (L03), event loops and careful scheduling matter.
 
 ---
 
@@ -216,14 +247,53 @@ flowchart TD
 | A busy program makes the whole machine feel slow | It competes for the CPU and is preempted constantly | `/proc/PID/status` shows rising involuntary switches; `top` shows 100% use | Lower its priority (L06), limit it with a cgroup (L12), or fix the busy wait |
 | The machine crashes after installing a driver | Kernel-mode code fault in a module | Kernel log (`dmesg`) shows the module in the trace | Update or remove the module; prefer in-tree, well-tested drivers |
 
-## 9. Summary
+## Common misconceptions
 
-- An operating system **virtualises**, **arbitrates** and **protects**; the kernel does this with full control of the hardware.
-- Programs run **directly** on the CPU for speed, under two hardware guarantees: **privileged instructions trap** in user mode, and a **timer interrupt** returns control to the kernel. That is limited direct execution.
-- A **system call** is a controlled trap into a handler the kernel chose at boot; it costs a few hundred nanoseconds here, which is why I/O is buffered and why the vDSO exists.
-- **Traps, exceptions and interrupts** all enter the kernel the same way; they differ in who causes them and whether they are synchronous.
-- A **context switch** saves one process's CPU state and loads another's; it costs microseconds directly and more indirectly, and waking a process on another CPU costs more again.
-- **Monolithic** kernels are fast and fragile; **microkernels** isolate faults and pay in messages.
+| Tempting idea | What is true |
+| --- | --- |
+| "A system call is a function call into a library." | It changes the CPU's mode, which a library call does not (section 3). |
+| "A program interrupted by the timer was stopped." | The kernel often returns straight to it (section 4). |
+| "Processes on different CPUs answer each other faster." | The ping-pong of section 6 got slower. |
+| "A loadable module runs outside the kernel, so its bugs are contained." | It runs with full kernel privilege (section 7). |
+
+## Key terms
+
+| Term | Meaning |
+| --- | --- |
+| **Privileged instruction** | an instruction only kernel mode may execute |
+| **Trap table** | the handler addresses the kernel installs at boot |
+| **vDSO** | kernel code mapped into each process; a few calls need no kernel entry |
+| **Preemptive** | the kernel can take the CPU without the program's consent |
+| **Involuntary switch** | a switch forced on a running process |
+| **Loadable module** | a driver added to a running kernel |
+
+## 9. The lecture on one page
+
+- The OS **virtualises**, **arbitrates** and **protects**.
+- Programs run directly; the system call is the only door a program opens on purpose, about 265 ns here, so I/O is buffered.
+- The timer gives the CPU back: 247 forced switches in 2 s for a busy loop with a rival.
+- Traps, exceptions and interrupts differ in who causes them and in being synchronous or not.
+- A context switch costs microseconds; monolithic kernels are fast and fragile, microkernels pay in messages.
+
+## Self-test
+
+Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
+
+1. Label each event trap, exception or interrupt, and synchronous or not: (a) integer division by zero; (b) a packet arrives; (c) a call to `write`; (d) a disk finishes a read. (5)
+2. A program calls `time.sleep(0.01)` 100 times. Predict the change in its voluntary and involuntary switch counts. (4)
+3. A ping-pong round trip takes 12.22 µs on one CPU and has four system calls at 298.8 ns each plus two context switches. What is the most one switch can cost? (6)
+4. A microkernel read goes application, file server, disk-driver server and back, with one switch per message on one CPU. How many switches is that, and how many on a monolithic kernel? (7)
+
+<details><summary>Answers with reasons</summary>
+
+1. (a) Exception, synchronous: that instruction caused it. (b) Interrupt, not synchronous. (c) Trap, synchronous: asked for on purpose. (d) Interrupt, not synchronous.
+2. About 100 voluntary and about 0 involuntary (measured: 100 and 0 on three runs). Each sleep gives the CPU up by choice, so the timer has nothing to take.
+3. 4 × 0.2988 = 1.195 µs for the calls, so two switches and Python's work share 11.025 µs, and one switch costs at most 5.51 µs.
+4. Four: to the file server, to the driver server, back, back. A monolithic kernel makes none for these crossings: the file system and driver are function calls inside one system call. (A read that misses the page cache still blocks the process, which costs a switch away and back in both designs.)
+
+</details>
+
+If all four are right, do [Lab 1](../labs/LAB1_A_Mini_Shell.md).
 
 **Next:** L02 follows one process from `fork` to `exit`, and builds the pieces you need for Lab 1's shell.
 
