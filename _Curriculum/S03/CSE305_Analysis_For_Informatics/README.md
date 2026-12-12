@@ -50,7 +50,18 @@ The labs use only Python's standard library: `fractions` for exact arithmetic an
 
 ## Reading
 
-The lectures are written to be read on their own. For a second explanation, two standard books fit this course: Stephen Abbott, *Understanding Analysis* (for lectures 1 to 10), and Kenneth A. Ross, *Elementary Analysis* (the same ground, more examples). Chapter references are added here only after they are checked against each book's own table of contents.
+The lectures are written to be read on their own. For a second explanation, two standard books fit this course: Stephen Abbott, *Understanding Analysis* (2nd edition, 2015), and Kenneth A. Ross, *Elementary Analysis: The Theory of Calculus* (2nd edition, 2013), which covers the same ground with more examples. The chapter titles below were read from the publisher's contents pages on 2026-12-12.
+
+| Lectures | Abbott | Ross |
+| --- | --- | --- |
+| 1 | Ch 1 *The Real Numbers* | Ch 1 *Introduction* |
+| 2 and 3 | Ch 2 *Sequences and Series* | Ch 2 *Sequences* (for lecture 2) |
+| 4 | Ch 4 *Functional Limits and Continuity* | Ch 3 *Continuity* |
+| 5 to 7 | Ch 5 *The Derivative* | Ch 5 *Differentiation* |
+| 8 and 9 | Ch 7 *The Riemann Integral* | Ch 6 *Integration* |
+| 10 | Ch 6 *Sequences and Series of Functions* | Ch 4 *Sequences and Series of Functions* |
+
+Neither book covers several variables, which is the subject of lectures 11 and 12.
 
 ## Where you meet this again
 
