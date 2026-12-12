@@ -27,7 +27,7 @@ Average the three lab scores equally. Use the chapter challenges to practice bef
 
 ## Verification
 
-All 19 chapter Python blocks ran in chapter order. Both TypeScript examples compiled in strict mode and passed numerical checks. All three lab references passed and their starters failed. The project reference passed seven test groups. The checker rejected wrong truncation, transposed factors, input mutation, invalid ranks, and an early exit. An independent calculation reproduced the Sheet 2 and exam answers and confirmed the marking totals.
+All 19 chapter Python blocks ran in chapter order. Both TypeScript examples compiled in strict mode and passed numerical checks. All three lab references passed and their starters failed. The project reference passed ten test groups. The checker rejected wrong truncation, transposed factors, input mutation, invalid ranks, and an early exit. An independent calculation reproduced the Sheet 2 and exam answers and confirmed the marking totals.
 
 ## Chapter reference
 

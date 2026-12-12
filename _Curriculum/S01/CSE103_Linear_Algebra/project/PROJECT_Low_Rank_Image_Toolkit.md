@@ -6,11 +6,11 @@ The [original capstone](../README.md#week-16--capstone) outlines several image o
 
 ## Interface and acceptance criteria
 
-Copy [the starter](compression.py) and implement `compress(image, rank)`. A valid image is a nonempty two-dimensional NumPy array of signed integers, unsigned integers, or real floating-point numbers. Entries are finite and between 0 and 255 inclusive. Rank is a built-in Python `int` between 0 and the smaller image dimension, inclusive. Raise `ValueError` for invalid inputs. Leave the input array unchanged.
+Copy [the starter](compression.py) and implement `compress(image, rank)`. A valid image is a nonempty two-dimensional NumPy array of signed integers, unsigned integers, or real floating-point numbers. Entries are finite and between 0 and 255 inclusive. Boolean images are invalid. Rank is a built-in Python `int` between 0 and the smaller image dimension, inclusive. Booleans and NumPy scalar integers are invalid ranks. Raise `ValueError` for invalid inputs. Reject nonfinite data before factorization. Leave the input array unchanged.
 
-Return a tuple `(left, singular_values, right_t)` of floating-point NumPy arrays. For an m-by-n image and rank k, shapes are (m, k), (k,), and (k, n). Keep the k largest singular values in descending order. Columns of `left` and rows of `right_t` are orthonormal. Reconstruct the approximation with `(left * singular_values) @ right_t`. With k = 0 this product gives the zero image. Keep the raw reconstruction for error measurement. Display clipping can change its error and rank.
+Return a tuple `(left, singular_values, right_t)` of NumPy arrays with dtype `float64`. For an m-by-n image and rank k, shapes are (m, k), (k,), and (k, n). Keep the k largest singular values in descending order. Columns of `left` and rows of `right_t` are orthonormal. Reconstruct the approximation with `(left * singular_values) @ right_t`. With k = 0 this product gives the zero image. Keep the raw reconstruction for error measurement. Display clipping can change its error and rank.
 
-From the course root, run the checker on your submission. Expect seven tests and `OK`.
+From the course root, run the checker on your submission. Expect ten tests, `OK`, and the completion message.
 
 ```text
 python project/check_project.py PATH_TO_YOUR_COPY
