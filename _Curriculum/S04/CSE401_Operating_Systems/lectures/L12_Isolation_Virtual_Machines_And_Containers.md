@@ -7,7 +7,7 @@
 | **Learning outcomes** | After this lecture you can (1) state the isolation problem and the three things a tenant must not be able to do to another; (2) explain how a hypervisor runs an unmodified operating system — trap-and-emulate, hardware virtualisation, nested page tables, paravirtual I/O; (3) build an isolated environment from Linux namespaces and show what each namespace changes; (4) limit its resources with cgroups and predict what happens at the limit; (5) explain why "root in a container" is not root on the host when user namespaces are used, and what is shared with the host either way; (6) choose between a virtual machine, a container and a sandboxed runtime for a given threat and workload. |
 | **Prerequisites** | L01 (privileged instructions, traps), L02 (processes, `fork`/`exec`, PID 1), L07–L08 (page tables, memory limits), L09 (file systems) |
 | **Reading** | OSTEP appendix *Virtual Machines* (unnumbered on the OSTEP page) |
-| **Why this matters** | A process started in five fresh namespaces took 3.72 ms against 1.02 ms for a plain one, and inside it a shell saw PID 1, uid 0 and its own hostname while the host still saw uid 1000 (sections 3.1 and 3.6). The kernel was the same one, so a 200 MiB allocation inside a 64 MiB group was killed with status 137 and nothing else was killed (section 3.4). This lecture shows what a container really is, what a virtual machine does differently, and which one fits which threat. |
+| **Why this matters** | A process started in five fresh namespaces took 3.72 ms against 1.02 ms for a plain one, and inside it a shell saw PID 1, uid 0 and its own hostname while the host still saw uid 1000 (sections 3.1 and 3.6). The kernel was the same one. A 200 MiB allocation inside a 64 MiB group was killed with status 137 and nothing else was killed (section 3.4). This lecture shows what a container really is, what a virtual machine does differently, and which one fits which threat. |
 | **Time and route** | 2 hours lecture, 3 hours reading. Core path: sections 1, 3 and 4. Deep dive: how a hypervisor works (section 2) and the layers and filters of section 3.5. Practice: five challenges, the self-test, then [Lab 7](../labs/LAB7_A_Container_By_Hand.md). |
 | **Verified on** | Every output below was produced on WSL2 Ubuntu 24.04 (kernel 6.6.87), Python 3.12.3, as an ordinary user (uid 1000, no `sudo`). WSL2 is itself a virtual machine (`systemd-detect-virt` prints `wsl`; the CPU flags include `hypervisor`), so this lecture's container experiments run inside a VM. The scripts are in [`../labs/lab7/`](../labs/lab7/); the container is the reference solution printed in [Lab 7](../labs/LAB7_A_Container_By_Hand.md). Process counts, namespace numbers, request counts and timings vary from run to run; the exit statuses, user IDs and kernel version do not. |
 
@@ -18,7 +18,7 @@
 - **Privileged instructions and traps (L01).** Some instructions work only in kernel mode; in user mode they trap into the kernel.
 - **`fork`, PID 1 and exit status (L02).** A process killed by signal n shows status 128 + n; PID 1 is the process that must reap orphans.
 - **Page tables and the TLB (L07).** A TLB miss makes the hardware walk the page tables.
-- **Memory limits (L08).** A cgroup has `memory.max`, and `memory.events` counts the times it forced a kill.
+- **Memory limits (L08).** A cgroup has `memory.max`, and `memory.events` counts what happened at the limit: `max` the times it was hit, `oom_kill` the kills.
 
 ## The big picture
 
@@ -162,7 +162,7 @@ mnt   host mnt:[4026532220]  container mnt:[4026532232]
 user  host user:[4026531837]  container user:[4026532227]
 ```
 
-Three of the four differ, and the fourth, the kernel version, does not. It is the **same kernel**:
+Of the four things you predicted, three differ, and the fourth, the kernel version, does not. It is the **same kernel**:
 
 ```text
 host: 6.6.87.2-microsoft-standard-WSL2
@@ -239,7 +239,7 @@ flowchart LR
 
 ### 3.5 Layers, and the remaining defences
 
-Two more pieces turn the namespaces-plus-cgroups recipe into what you use daily. **Layered root file systems** — a read-only image plus a thin writable layer, joined by **overlayfs** — let a hundred containers share one copy of an image; I02 measured overlayfs copy-up and whiteouts in [§4.2](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#42-which-file-system--at-the-level-an-architect-needs). And because every container shares the kernel, runtimes shrink the kernel surface each one can reach: dropping **capabilities** the workload does not need, a **seccomp** filter that rejects system calls it never makes, and a mandatory-access-control profile (AppArmor or SELinux). The everyday tools that package all of this are covered in [17 Docker](../../../../22_DevOps/17_Docker_Complete.md) (its [Part 2](../../../../22_DevOps/17_Docker_Complete.md#part-2-under-the-hood--namespaces--cgroups) shows the same namespaces and cgroups from the Docker side) and [18 Kubernetes](../../../../22_DevOps/18_Kubernetes_Complete.md). No chapter of `22_DevOps/internals` covers namespaces yet, so this lecture is where they are derived.
+Two more pieces turn the namespaces-plus-cgroups recipe into what you use daily. **Layered root file systems** — a read-only image plus a thin writable layer, joined by **overlayfs** — let a hundred containers share one copy of an image; I02 measured overlayfs copy-up and whiteouts in [§4.2](../../../../22_DevOps/internals/I02_Files_The_VFS_And_The_Page_Cache.md#42-which-file-system--at-the-level-an-architect-needs). And because every container shares the kernel, runtimes shrink the kernel surface each one can reach: dropping **capabilities** the workload does not need, a **seccomp** filter that rejects system calls it never makes, and a mandatory-access-control profile (AppArmor or SELinux). The everyday tools that package all of this are covered in [17 Docker](../../../../22_DevOps/17_Docker_Complete.md) (its [Part 2](../../../../22_DevOps/17_Docker_Complete.md#part-2-under-the-hood--namespaces--cgroups) shows the same namespaces and cgroups from the Docker side) and [18 Kubernetes](../../../../22_DevOps/18_Kubernetes_Complete.md). [I01](../../../../22_DevOps/internals/I01_What_Really_Happens_When_You_Type_ls.md) covers the PID-1 behaviour of a PID namespace; the other namespaces and cgroups are derived here.
 
 ### 3.6 What starting one costs
 
@@ -252,7 +252,7 @@ plain `true`:                                     1.02 ms per start
 Python interpreter start alone (for comparison):  19.06 ms per start
 ```
 
-Creating five fresh namespaces added under **3 ms** to starting a process. (The Python mini container is slower: about 19 ms of its 36 ms is starting the interpreter, and the other 17 ms, imports, two forks and the mounts, is not broken down here. A rerun gave 0.99, 3.44, 44.14 and 16.61 ms.) A virtual machine has to boot a kernel; the usual experience is that lightweight VMs take far longer than a few milliseconds and general-purpose VMs take seconds. Booting VMs was **not measured here** (`/dev/kvm` exists in this WSL2 guest, but this user cannot open it), so take the comparison as an order of magnitude: **containers start like processes, VMs start like computers.**
+Starting through `unshare` with five fresh namespaces added under **3 ms** to starting a process; a later run split it into about 1.6 ms for starting the `unshare` program and forking, and about 1.3 ms for the namespaces themselves. (The Python mini container is slower: about 19 ms of its 36 ms is starting the interpreter, and the other 17 ms, imports, two forks and the mounts, is not broken down here. A rerun gave 0.99, 3.44, 44.14 and 16.61 ms.) A virtual machine has to boot a kernel; the usual experience is that lightweight VMs take far longer than a few milliseconds and general-purpose VMs take seconds. Booting VMs was **not measured here** (`/dev/kvm` exists in this WSL2 guest, but this user cannot open it), so take the comparison as an order of magnitude: **containers start like processes, VMs start like computers.**
 
 ---
 
@@ -278,7 +278,7 @@ Right: with a **user namespace**, uid 0 inside maps to an unprivileged uid outsi
 
 <details><summary>Answer</summary>
 
-Namespaces added about 3.72 − 1.02 ≈ 2.7 ms per start: 40,000 × 2.7 ms ≈ **108 s of overhead per hour**, spread across the fleet. An environment that takes 1 s to start costs 40,000 s ≈ **11 hours of start-up per hour** — it would need about 11 machines doing nothing but starting environments. This is why CI systems and serverless platforms either use containers or invest heavily in fast-starting VMs and keep pools of pre-started environments.
+Starting through `unshare` added about 3.72 − 1.02 ≈ 2.7 ms per start, an upper bound for the namespaces (about 1.3 ms of it): 40,000 × 2.7 ms ≈ **108 s of overhead per hour**, spread across the fleet. An environment that takes 1 s to start costs 40,000 s ≈ **11 hours of start-up per hour** — it would need about 11 machines doing nothing but starting environments. This is why CI systems and serverless platforms either use containers or invest heavily in fast-starting VMs and keep pools of pre-started environments.
 
 </details>
 
@@ -294,7 +294,7 @@ Namespaces added about 3.72 − 1.02 ≈ 2.7 ms per start: 40,000 × 2.7 ms ≈ 
 | Short-lived functions with untrusted code at large scale | **Lightweight VMs** (microVMs: VMs with very few emulated devices) or a user-space kernel | VM-strength boundary with start-up times much closer to containers |
 | Strict, audited separation (regulated workloads) | **Separate VMs or machines** | The boundary is easier to argue and audit |
 
-The middle ground has well-known examples: **gVisor** re-implements much of the Linux system-call interface in a user-space "kernel" so that containers never talk to the host kernel directly; **Kata Containers** and **Firecracker** run each container or function inside a minimal virtual machine. They trade some performance and compatibility for a smaller attack surface. Their behaviour was **not tested here**; read each project's documentation before relying on a specific property.
+The middle ground has well-known examples: **gVisor** re-implements much of the Linux system-call interface in a user-space "kernel" so that containers reach the host kernel only through a small, filtered set of system calls; **Kata Containers** and **Firecracker** run each container or function inside a minimal virtual machine. They trade some performance and compatibility for a smaller attack surface. Their behaviour was **not tested here**; read each project's documentation before relying on a specific property.
 
 ```mermaid
 flowchart TD
@@ -353,19 +353,17 @@ flowchart TD
 
 Close the lecture. Do each task on paper, then open the answers. If one goes wrong, go back to the section in parentheses.
 
-1. A launcher calls `unshare(CLONE_NEWPID)` and then `exec`s `sh` with no second `fork`. The shell runs `echo $$`, and then runs `sh -c 'echo $$'` as a child. What does each print? (3.1)
-2. Inside a user namespace, `/proc/self/uid_map` reads `0 1000 1`. What owner does `ls -n` show there for a file owned by uid 1000 outside, and for a file owned by uid 0 outside? Can the process change the second file? (3.3)
-3. A cgroup has `cpu.max` of `150000 100000`, and four threads spin for 2 s of wall time. How much CPU time can they use in total? (3.4)
+1. Inside a user namespace, `/proc/self/uid_map` reads `0 1000 1`. What owner does `ls -n` show there for a file owned by uid 1000 outside, and for a file owned by uid 0 outside (an unmapped ID shows as the overflow ID 65534)? Can the process change the second file? (3.3)
+2. A cgroup has `cpu.max` of `150000 100000`, and four threads spin for 2 s of wall time. How much CPU time can they use in total? (3.4)
 
 <details><summary>Answers with reasons</summary>
 
-1. The shell itself stays in the old PID namespace, so it prints its ordinary host PID. Its child is the first process created after the `unshare`, so it is PID 1 of the new namespace and prints 1. A run here printed 391, then 1.
-2. The file owned by 1000 shows owner 0, because the map sends outside 1000 to inside 0. The file owned by uid 0 has no mapping, so it shows the overflow ID 65534 (`nobody`), and the process cannot change it. A run here showed 0 for a file of its own and 65534 for `/etc/shadow`.
-3. The quota is 150 ms of CPU per 100 ms period, which is 1.5 CPUs, so 1.5 × 2 s = 3.0 s in total, however many threads there are. A run here measured 3.13 s, a little over because of the period boundaries and the start-up.
+1. The file owned by 1000 shows owner 0, because the map sends outside 1000 to inside 0. The file owned by uid 0 has no mapping, so it shows the overflow ID 65534 (`nobody`), and the process cannot change it. A run here showed 0 for a file of its own and 65534 for `/etc/shadow`.
+2. The quota is 150 ms of CPU per 100 ms period, which is 1.5 CPUs, so 1.5 × 2 s = 3.0 s in total, however many threads there are. A run here measured 3.13 s, a little over because of the period boundaries and the start-up.
 
 </details>
 
-If all three are right, do [Lab 7](../labs/LAB7_A_Container_By_Hand.md).
+If both are right, do [Lab 7](../labs/LAB7_A_Container_By_Hand.md).
 
 **Next:** the course project and the exam bring the twelve lectures together.
 

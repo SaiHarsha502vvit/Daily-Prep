@@ -174,7 +174,7 @@ python3 ssd_model.py         # write amplification at 7% and 30% spare capacity 
 python3 raid5.py             # parity, rebuild, small-write cost
 ```
 
-**Check against L11:** `io_model.py` ends with the crossover at 5.0 µs and "DMA wins above N = 7000 bytes"; `hdd_access.py` prints 12.194 ms and 82 IOPS for 4 KiB on the 7,200 rpm disk and `447x`; `ssd_model.py` shows sequential 1.00 and, at 7% spare, random about 10.9; `raid5.py` prints `matches` for each of the four lost disks. Then measure *your* machine:
+**Check against L11:** `io_model.py` ends with the crossover at 5.0 µs and "DMA wins above N = 2000 bytes"; `hdd_access.py` prints 12.194 ms and 82 IOPS for 4 KiB on the 7,200 rpm disk and `447x`; `ssd_model.py` shows sequential 1.00 and, at 7% spare, random about 10.9; `raid5.py` prints `matches` for each of the four lost disks. Then measure *your* machine:
 
 ```bash
 python3 seq_vs_random.py 256       # takes a minute or two
